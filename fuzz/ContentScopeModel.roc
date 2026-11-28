@@ -1,4 +1,4 @@
-import fuzz.Model
+import star.Model
 import pdf.Color
 import pdf.Image
 import pdf.KernelContent
@@ -105,7 +105,7 @@ Action : [AddTransform, EnableActualText, SwapPaintOrder]
 machine : Model.Machine(World, Action)
 machine = {
 	init: { actual: False, artifact_first: False, depth: 0 },
-	actions: |world| {
+	enabled: |world| {
 		var $actions = []
 		if world.depth < 3 {
 			$actions = $actions.append(AddTransform)

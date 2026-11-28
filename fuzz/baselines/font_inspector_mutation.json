@@ -1,11 +1,11 @@
 {
-  "format": "roc-fuzz-baseline/1",
+  "format": "roc-star-baseline/1",
   "target": "roc-pdf-font-inspector-mutation",
   "entries": [
     {
       "host_target": "arm64mac",
       "profile": "llvm-fuzz",
-      "metric_version": "roc-fuzz-allocations/1",
+      "metric_version": "roc-star-allocations/1",
       "examples": [
         {
           "name": "valid-source",
@@ -62,7 +62,7 @@
     {
       "host_target": "x64musl",
       "profile": "llvm-fuzz",
-      "metric_version": "roc-fuzz-allocations/1",
+      "metric_version": "roc-star-allocations/1",
       "examples": [
         {
           "name": "valid-source",

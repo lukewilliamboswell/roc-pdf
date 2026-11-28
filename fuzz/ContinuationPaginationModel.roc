@@ -1,4 +1,4 @@
-import fuzz.Model
+import star.Model
 import pdf.KernelLineLayout
 import pdf.KernelPageLayout as Pagination
 import pdf.Layout
@@ -20,7 +20,7 @@ World : { rows : U64, opening : U64, continuation : U64, ending : [Unset, Set(En
 machine : Model.Machine(World, Action)
 machine = {
 	init: { rows: 0, opening: 0, continuation: 0, ending: Unset },
-	actions: |world| {
+	enabled: |world| {
 		if world.rows == 0 {
 			[Rows(4), Rows(5), Rows(7)]
 		} else if world.opening == 0 {

@@ -1,4 +1,4 @@
-import fuzz.Model
+import star.Model
 import pdf.KernelBidiBoundary
 import pdf.KernelInternationalText
 import pdf.KernelUnicode
@@ -26,7 +26,7 @@ Action : [Choose(Sample), Split(Bool), Wrap(U64)]
 machine : Model.Machine(State, Action)
 machine = {
 	init: Start,
-	actions: |state| match state {
+	enabled: |state| match state {
 		Start => [Choose(Latin), Choose(LatinBrackets), Choose(Hebrew), Choose(HebrewBrackets)]
 		Paragraph(_) => [Split(False), Split(True)]
 		Styled({ sample, .. }) => authored(sample).stops.map(|stop| Wrap(stop))

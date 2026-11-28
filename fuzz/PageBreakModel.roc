@@ -1,4 +1,4 @@
-import fuzz.Model
+import star.Model
 import pdf.KernelPageLayout
 import pdf.Layout
 import pdf.Semantics
@@ -17,7 +17,7 @@ World : { height : U64, kinds : List(Kind) }
 machine : Model.Machine(World, Action)
 machine = {
 	init: { height: 0, kinds: [] },
-	actions: |world| {
+	enabled: |world| {
 		if world.height == 0 {
 			[PageHeight(1), PageHeight(2), PageHeight(3), PageHeight(4)]
 		} else if world.kinds.len() < 3 {
@@ -43,7 +43,7 @@ machine = {
 	],
 }
 
-witness : Str, U64, List(Kind) -> Model.Rule(World, Action)
+witness : Str, U64, List(Kind) -> Model.Rule(World, Action, Bool)
 witness = |name, height, kinds| Model.sometimes(name, |world| world.height == height and world.kinds == kinds)
 
 Block : { rows : U64, minimum : U64, keep : KernelPageLayout.Keep, forced : Bool, atomic : Bool }

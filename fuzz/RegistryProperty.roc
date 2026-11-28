@@ -1,4 +1,4 @@
-import fuzz.Fuzz
+import star.Fuzz
 import RegistryTargets
 
 ## Every field is a small choice index into a ladder the property owns, so the

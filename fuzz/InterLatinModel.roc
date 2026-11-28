@@ -1,5 +1,5 @@
-import fuzz.Model
-import fuzz.Solve
+import star.Model
+import star.Solve
 import pdf.KernelBuiltInFontInspections
 import pdf.KernelBuiltInFonts
 import pdf.KernelLatinShape
@@ -22,7 +22,7 @@ choices = [AsciiArrow, KernedPair, LiteralArrow, UnsafeCut]
 machine : Model.Machine(List(Piece), Piece)
 machine = {
 	init: [],
-	actions: |pieces| if (pieces.len() < 3) choices else [],
+	enabled: |pieces| if (pieces.len() < 3) choices else [],
 	step: |pieces, piece| pieces.append(piece),
 	rules: [
 		Model.always("provider preserves the independent cluster partition and advance", adapter_agrees),

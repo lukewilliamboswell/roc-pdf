@@ -13,6 +13,7 @@ __pycache__/
 generated-docs/
 dist/
 .roc-pdf-tmp/
+.roc-star/
 .roc-fuzz/
 document_suite
 font_suite

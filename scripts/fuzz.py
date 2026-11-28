@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Build and run the property fuzz targets in `fuzz/`, as a smoke run or a campaign.
 
-The targets are evidence-only applications on the content-addressed `roc-fuzz`
-platform. They are software-quality tests for correctness, determinism, bounded
+The targets are evidence-only applications on the `roc-star` platform, bound
+by path to the sibling checkout `../roc-fuzz` until roc-star publishes a
+release. They are software-quality tests for correctness, determinism, bounded
 error handling, and invariant preservation; they do not make a security claim.
 
 `scripts/test.py` already applies `roc fmt --check`, `roc check`, and `roc test`
@@ -50,9 +51,17 @@ WORK = ROOT / ".roc-pdf-tmp" / "fuzz"
 SEEDS = ROOT / ".roc-pdf-tmp" / "fuzz-corpus"
 ARTIFACTS = ROOT / ".roc-pdf-tmp" / "fuzz-artifacts"
 BASELINES = ROOT / "fuzz" / "baselines"
-PLATFORM_RELEASE = "0.8.0"
-PLATFORM_SHA256 = "8d7a2df0c33658e33968e774f9b62669a290fbbf05d477982458a382b89fa664"
-PLATFORM_URL = "https://github.com/lukewilliamboswell/roc-fuzz/releases/download/0.8.0/BUNcJDHxCd7xLVSe3WBioyXqR6tm1MqXwzwGgtnmqK43.tar.zst"
+# roc-star has no release yet, so every target names the sibling checkout by
+# path, as written in `fuzz/*.roc`. Its identity is a digest of that checkout's
+# platform directory, including the prebuilt host libraries. Replace both with
+# the release URL and its archive digest once roc-star is released.
+PLATFORM_RELEASE = "local"
+PLATFORM_SOURCE = "../../roc-fuzz/platform/main.roc"
+PLATFORM_DIR = (ROOT / "fuzz" / PLATFORM_SOURCE).resolve().parent
+PLATFORM_SHA256 = ""
+FORMAT_QUALITY = "roc-star-quality/2"
+FORMAT_BASELINE = "roc-star-baseline/1"
+METRIC_VERSION = "roc-star-allocations/1"
 PROFILE = "llvm-fuzz"
 # Cache-enabled builds can reuse procedures with different allocation behavior.
 # Keep the measured build policy in the executable identity as well as the command.
@@ -125,6 +134,20 @@ class LaneFailure(Exception):
     pass
 
 
+def resolve_platform() -> str:
+    """Digest the local roc-star platform directory and record it as the platform identity."""
+    global PLATFORM_SHA256
+    if not PLATFORM_SHA256:
+        if not (PLATFORM_DIR / "main.roc").is_file():
+            raise SystemExit(f"roc-star platform checkout not found at {PLATFORM_DIR}")
+        digest = hashlib.sha256()
+        for path in sorted(item for item in PLATFORM_DIR.rglob("*") if item.is_file() and item.name != ".DS_Store"):
+            digest.update(path.relative_to(PLATFORM_DIR).as_posix().encode() + b"\0")
+            digest.update(path.read_bytes())
+        PLATFORM_SHA256 = digest.hexdigest()
+    return PLATFORM_SHA256
+
+
 class CommandFailed(LaneFailure):
     def __init__(self, returncode: int, command: str):
         super().__init__(f"failed ({returncode}): {command}")
@@ -138,9 +161,9 @@ def validate_suite_inventory(suite: str, names: list[str]) -> None:
 
 
 def validate_platform_header(source: str) -> None:
-    declared = re.findall(r'\bfuzz\s*:\s*platform\s*"([^"]+)"', source)
-    if declared != [PLATFORM_URL]:
-        raise LaneFailure("application platform header differs from the verified release")
+    declared = re.findall(r'\bstar\s*:\s*platform\s*"([^"]+)"', source)
+    if declared != [PLATFORM_SOURCE]:
+        raise LaneFailure("application platform header differs from the bound roc-star platform")
 
 
 def validate_build_identity(recorded: dict, expected: dict, binary_sha256: str) -> None:
@@ -231,7 +254,7 @@ def host_target(container: str | None) -> str:
         return "x64musl"
     if sys.platform == "darwin" and platform.machine() == "arm64":
         return "arm64mac"
-    raise SystemExit("roc-fuzz evidence supports Apple Silicon macOS and Linux x86-64")
+    raise SystemExit("roc-star evidence supports Apple Silicon macOS and Linux x86-64")
 
 
 def source_digest(target: Target) -> str:
@@ -302,7 +325,7 @@ def invocation(binary: Path, arguments: list[str], container: str | None) -> lis
 def validate_report(report: dict, target: Target, host: str, command: str, *, provenance: dict, configuration: dict, baseline: str, changed: bool = False) -> None:
     """Validate the supervisor report for the selected phase."""
     baseline_status = {"accept": "accepted", "check": "matched", "run": "matched", "explore": "not_checked"}
-    expected = {"format": "roc-fuzz-quality/2", "metric_version": "roc-fuzz-allocations/1",
+    expected = {"format": FORMAT_QUALITY, "metric_version": METRIC_VERSION,
                 "target": target.declared_name, "host_target": host,
                 "profile": PROFILE, "command": command,
                 "outcome": "baseline_changed" if changed else "passed",
@@ -342,7 +365,7 @@ def validate_allocation_ratchet(baseline: dict, report: dict) -> None:
     target = report["target"]
     entries = [entry for entry in baseline["entries"] if entry["host_target"] == report["host_target"]
                and entry["profile"] == report["profile"] and entry["metric_version"] == report["metric_version"]]
-    if baseline["format"] != "roc-fuzz-baseline/1" or baseline["target"] != target or len(entries) != 1:
+    if baseline["format"] != FORMAT_BASELINE or baseline["target"] != target or len(entries) != 1:
         raise LaneFailure(f"{target}: the reviewed native allocation baseline is missing")
     reference = entries[0]
     reviewed = {example["name"]: example for example in reference["examples"]}
@@ -460,7 +483,7 @@ def self_test() -> None:
             else:
                 raise SystemExit("suite inventory accepted a missing, duplicate or unknown property")
     target = TARGETS[0]
-    passed = {"format": "roc-fuzz-quality/2", "metric_version": "roc-fuzz-allocations/1",
+    passed = {"format": FORMAT_QUALITY, "metric_version": METRIC_VERSION,
               "target": "roc-pdf-font-inspector-mutation", "host_target": "arm64mac", "profile": PROFILE,
               "command": "run", "outcome": "passed", "baseline_status": "matched",
               "preparation": {"status": "passed"}, "configuration": {"leak_detection": True},
@@ -511,7 +534,7 @@ def self_test() -> None:
              "exit_live_bytes": 0, "peak_live_bytes": 100}
     example = {"name": "valid", "revision": "1", "input_sha256": "a" * 64,
                "observations": [{"name": "$property", "complete": True, "stats": stats}]}
-    ratchet = {"format": "roc-fuzz-baseline/1", "target": passed["target"], "entries": [
+    ratchet = {"format": FORMAT_BASELINE, "target": passed["target"], "entries": [
         {key: passed[key] for key in ("host_target", "profile", "metric_version")} | {"examples": [example]}
     ]}
     observed = copy.deepcopy(passed)
@@ -536,9 +559,10 @@ def self_test() -> None:
         pass
     else:
         raise SystemExit("ratchet self-test accepted a different named input")
-    validate_platform_header('app [target] { fuzz: platform "' + PLATFORM_URL + '" }')
-    for source in ('app [target] { fuzz: platform "other" }',
-                   '# fuzz: platform "' + PLATFORM_URL + '"\napp [target] { fuzz: platform "other" }',
+    validate_platform_header('app [target] { star: platform "' + PLATFORM_SOURCE + '" }')
+    for source in ('app [target] { star: platform "other" }',
+                   '# star: platform "' + PLATFORM_SOURCE + '"\napp [target] { star: platform "other" }',
+                   'app [target] { fuzz: platform "' + PLATFORM_SOURCE + '" }',
                    'app [target] {}'):
         try:
             validate_platform_header(source)
@@ -622,6 +646,7 @@ def main() -> None:
     parser.add_argument("--timeout", type=int, default=10, help="seconds per target call")
     parser.add_argument("--memory-limit", type=int, default=2048, help="MB per target process")
     args = parser.parse_args()
+    resolve_platform()
     self_test()
     if args.self_test:
         return

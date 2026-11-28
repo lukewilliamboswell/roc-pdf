@@ -1,4 +1,4 @@
-import fuzz.Model
+import star.Model
 import pdf.Document
 import pdf.KernelFacadeSemantics
 import pdf.KernelFacadeSources
@@ -17,7 +17,7 @@ Action : [Order(Bool), Cite(Label)]
 machine : Model.Machine(History, Action)
 machine = {
 	init: Begin,
-	actions: |state| match state {
+	enabled: |state| match state {
 		Begin => [Order(False), Order(True)]
 		Authored({ citations, .. }) if citations.len() < 3 => [Cite(Checklist), Cite(Policy), Cite(Missing)]
 		Authored(_) => []

@@ -1,4 +1,4 @@
-import fuzz.Model
+import star.Model
 import pdf.KernelObject
 import pdf.KernelOutline
 import pdf.Document
@@ -14,7 +14,7 @@ Parent : [Root, Item(U64)]
 machine : Model.Machine(List(Entry), Entry)
 machine = {
 	init: [],
-	actions: |entries| {
+	enabled: |entries| {
 		if entries.len() == 5 {
 			return []
 		}

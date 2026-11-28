@@ -1,4 +1,4 @@
-import fuzz.Model
+import star.Model
 import pdf.Font
 import pdf.KernelInternationalSelection
 import pdf.KernelInternationalText
@@ -20,7 +20,7 @@ Action : [ChooseSource(Content), ChooseOrder(List(Candidate))]
 machine : Model.Machine(State, Action)
 machine = {
 	init: Begin,
-	actions: |state| match state {
+	enabled: |state| match state {
 		Begin => [ChooseSource(Latin), ChooseSource(Hebrew), ChooseSource(Hindi)]
 		Source(_) => [ChooseOrder([Inter]), ChooseOrder([ScriptFont]), ChooseOrder([Inter, ScriptFont]), ChooseOrder([ScriptFont, Inter])]
 		Policy(_) => []

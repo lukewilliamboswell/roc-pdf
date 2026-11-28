@@ -1,4 +1,4 @@
-import fuzz.Model
+import star.Model
 import pdf.KernelReferenceLayout as ReferenceLayout
 import pdf.Layout
 
@@ -21,7 +21,7 @@ choices = [AllowOne, HoldOne, BreakTwo, RefTwo, HoldZero]
 machine : Model.Machine(List(Item), Item)
 machine = {
 	init: [],
-	actions: |items| if (items.len() < 4) choices else [],
+	enabled: |items| if (items.len() < 4) choices else [],
 	step: |items, item| items.append(item),
 	rules: [
 		Model.always("intrinsic widths equal sums over mandatory and unbreakable partitions", intrinsic_matches),

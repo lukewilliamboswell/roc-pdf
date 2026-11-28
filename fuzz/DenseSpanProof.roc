@@ -1,4 +1,4 @@
-import fuzz.Solve
+import star.Solve
 import pdf.KernelScene
 import pdf.KernelSpan
 import pdf.Layout

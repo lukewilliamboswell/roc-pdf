@@ -1,4 +1,4 @@
-import fuzz.Fuzz
+import star.Fuzz
 import "../package/RocPdfSans-Regular.ttf" as valid_bytes : List(U8)
 import FontTargets
 

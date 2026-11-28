@@ -1,4 +1,4 @@
-import fuzz.Model
+import star.Model
 import pdf.Color
 import pdf.Layout
 import pdf.Pdf
@@ -19,7 +19,7 @@ Action : [Capacity(U64), Drawing(U64), Lines(U64), Before(U64)]
 machine : Model.Machine(State, Action)
 machine = {
 	init: { capacity: 0, drawing: 0, lines: 0, lead: Pending },
-	actions: |state| {
+	enabled: |state| {
 		if state.capacity == 0 {
 			[Capacity(82000), Capacity(96000), Capacity(113999), Capacity(114000)]
 		} else if state.drawing == 0 {
@@ -52,7 +52,7 @@ machine = {
 	],
 }
 
-witness : Str, U64, U64, U64, U64 -> Model.Rule(State, Action)
+witness : Str, U64, U64, U64, U64 -> Model.Rule(State, Action, Bool)
 witness = |name, capacity, drawing, lines, spacer| Model.sometimes(name, |state| state == { capacity, drawing, lines, lead: Lead(spacer) })
 
 agrees : State, U64, { force_break : Bool, emit : Bool } -> Bool

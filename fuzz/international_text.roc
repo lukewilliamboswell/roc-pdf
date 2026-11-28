@@ -1,9 +1,10 @@
 app [target] {
-	fuzz: platform "https://github.com/lukewilliamboswell/roc-fuzz/releases/download/0.8.0/BUNcJDHxCd7xLVSe3WBioyXqR6tm1MqXwzwGgtnmqK43.tar.zst",
+	star: platform "../../roc-fuzz/platform/main.roc",
 	pdf: "../package/all.roc",
 }
 
-import fuzz.Fuzz
+import star.Fuzz
+import star.Star
 import pdf.Font
 import pdf.KernelBidiBoundary
 import pdf.KernelInternationalBatch
@@ -27,7 +28,7 @@ Input := { sample : U8, width : U8, repeats : U8, styled : U8 }.{
 	generator_for = |_| { sample: Fuzz.u8, width: Fuzz.u8, repeats: Fuzz.u8, styled: Fuzz.u8 }.Fuzz
 }
 
-target = Fuzz.suite([
+target = Star.suite([
 	Fuzz.target({
 		name: "roc-pdf-international-text",
 		examples: [

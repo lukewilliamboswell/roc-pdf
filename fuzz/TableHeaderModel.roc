@@ -1,4 +1,4 @@
-import fuzz.Model
+import star.Model
 import pdf.Document
 import pdf.KernelFacadeSemantics
 import pdf.KernelFacadeSources
@@ -19,7 +19,7 @@ Action : [Arrange(Sections), Append(Row)]
 machine : Model.Machine(World, Action)
 machine = {
 	init: { sections: Unset, rows: [] },
-	actions: |world| match world.sections {
+	enabled: |world| match world.sections {
 		Unset => [Arrange(BodyOnly), Arrange(HeadBodyFoot)]
 		Set(_) if world.rows.len() == 3 => []
 		Set(_) => {
@@ -54,7 +54,7 @@ machine = {
 unheaded : Row -> Bool
 unheaded = |row| row == FullData or row == NarrowData
 
-witness : Str, Sections, List(Row) -> Model.Rule(World, Action)
+witness : Str, Sections, List(Row) -> Model.Rule(World, Action, Bool)
 witness = |name, sections, rows| Model.sometimes(name, |world| world.sections == Set(sections) and world.rows == rows)
 
 Cell : { role : [Data, Header(Document.HeaderScope)], width : U64 }
@@ -238,7 +238,7 @@ PlacedSpan : { cell : SpanCell, column : U64, ordinal : U64, row : U64 }
 span_machine : Model.Machine(SpanWorld, SpanAction)
 span_machine = {
 	init: { partition: Unset, rows: [] },
-	actions: |world| match world.partition {
+	enabled: |world| match world.partition {
 		Unset => [Partition(AllBody), Partition(HeadAndBody), Partition(HeadBodyFoot)]
 		Partition(_) => if (world.rows.len() < 3) [Left, Inner, FullHeight, Wide, Two, One, None].map(|row| AppendSpan(row)) else []
 	},
@@ -265,7 +265,7 @@ span_machine = {
 	],
 }
 
-span_witness : Str, SpanPartition, List(SpanRow) -> Model.Rule(SpanWorld, SpanAction)
+span_witness : Str, SpanPartition, List(SpanRow) -> Model.Rule(SpanWorld, SpanAction, Bool)
 span_witness = |name, partition, rows| Model.sometimes(name, |world| world.partition == Partition(partition) and world.rows == rows)
 
 span_cells : SpanRow -> List(SpanCell)
