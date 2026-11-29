@@ -96,12 +96,12 @@
     ],
     "skips": [
       {
-        "pattern": "benchmarks/Bench.roc",
+        "pattern": "benchmarks/[A-Z]*.roc",
         "actions": [
           "check",
           "test"
         ],
-        "reason": "Benchmark entry points provide the shared CLI helper with package aliases and a platform."
+        "reason": "Shared benchmark modules are compiled through the benchmark apps that provide package aliases and a platform."
       },
       {
         "pattern": "fuzz/[A-Z]*.roc",
