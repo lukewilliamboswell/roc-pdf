@@ -1,4 +1,4 @@
-import fuzz.Model
+import star.Model
 import pdf.Document
 
 DocumentBuilderModel := [].{}
@@ -57,7 +57,7 @@ choices = [
 machine : Model.Machine(World, Action)
 machine = {
 	init: { builder: Document.builder(metadata), reference: { leaves: [], authored: 0, sources: 0, next_list: 0 }, history: [] },
-	actions: |world| if (world.history.len() < 3) choices else [],
+	enabled: |world| if (world.history.len() < 3) choices else [],
 	step: |world, action| {
 		builder: apply_builder(world.builder, action),
 		reference: apply_reference(world.reference, action),

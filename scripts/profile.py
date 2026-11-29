@@ -77,7 +77,7 @@ def measure(binary: Path, report_root: Path, container: str | None) -> dict[str,
             raise SystemExit(f"{name}: supervised measurement failed ({result.returncode})")
         observations = json.loads(result.stdout)
         report = json.loads((report_dir / "report.json").read_text())
-        if report.get("outcome") != "passed" or report.get("metric_version") != "roc-fuzz-allocations/1":
+        if report.get("outcome") != "passed" or report.get("metric_version") != fuzz_lane.METRIC_VERSION:
             raise SystemExit(f"{name}: incomplete or failed supervisor report")
         named = {region["name"]: region["stats"]["allocs"] + region["stats"]["reallocs"] for region in observations if region["name"] != "$property"}
         if index < 4:
@@ -140,10 +140,10 @@ def main() -> None:
     except fuzz_lane.LaneFailure as error:
         raise SystemExit(f"Profiler {error}") from error
     host = fuzz_lane.host_target(args.linux_x64_container)
-    binary = WORK / f"allocation_profile-{host}-{args.opt}-roc-fuzz-{fuzz_lane.PLATFORM_RELEASE}"
+    binary = WORK / f"allocation_profile-{host}-{args.opt}-roc-star-{fuzz_lane.PLATFORM_RELEASE}"
     stamp = binary.with_name(binary.name + ".build.json")
     profile_target = fuzz_lane.Target("allocation_profile", 1, "allocation_profile")
-    compiler = subprocess.check_output([ROC, "version"], text=True).strip()
+    compiler = fuzz_lane.compiler_version()
     build_identity = {"source_sha256": fuzz_lane.source_digest(profile_target), "compiler": compiler,
                       "target": host, "platform_sha256": fuzz_lane.PLATFORM_SHA256, "profile": args.opt,
                       "specialization": "yes"}
@@ -162,13 +162,13 @@ def main() -> None:
     report_root = WORK / f"measure-{host}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}-{os.getpid()}"
     report_root.mkdir()
     current = measure(binary, report_root, args.linux_x64_container)
-    identity = {"format": "roc-pdf-profile/1", "metric_version": "roc-fuzz-allocations/1",
+    identity = {"format": "roc-pdf-profile/1", "metric_version": fuzz_lane.METRIC_VERSION,
                 "platform_release": fuzz_lane.PLATFORM_RELEASE, "platform_sha256": fuzz_lane.PLATFORM_SHA256,
                 "allocation_count": "roc_alloc+roc_realloc",
                 "compiler": recorded_build["compiler"], "host": host, "backend": args.opt,
                 "specialization": "yes"}
     record = {**identity, "build": recorded_build, "workloads": current}
-    last = WORK / f"last-{host}-{args.opt}-roc-fuzz-{fuzz_lane.PLATFORM_RELEASE}.json"
+    last = WORK / f"last-{host}-{args.opt}-roc-star-{fuzz_lane.PLATFORM_RELEASE}.json"
     reference = args.compare or last
     previous_record = json.loads(reference.read_text()) if reference.is_file() else None
     if previous_record is not None and {k: previous_record.get(k) for k in identity} != identity:

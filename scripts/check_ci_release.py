@@ -95,7 +95,7 @@ def fetch_asset(asset_id: int, size: int) -> bytes:
 
 
 def check_ci_release(requested: str, explicit_release: str, latest: dict, candidate: Path,
-                     *, strict=check_version, fetch=fetch_asset) -> None:
+                     *, strict=check_version, fetch=fetch_asset) -> bool:
     previous = latest["tag_name"]
     assets = [asset for asset in latest["assets"] if asset["name"].endswith(".tar.zst")]
     if len(assets) != 1:
@@ -106,7 +106,7 @@ def check_ci_release(requested: str, explicit_release: str, latest: dict, candid
         raise ValueError("the explicit release input differs from the checked version")
     if explicit_release or requested != previous:
         strict(requested, previous, url)
-        return
+        return False
 
     # Equality is an ordinary-CI identity proof, never release eligibility.
     if latest.get("immutable") is not True or latest.get("draft") is not False or latest.get("prerelease") is not False:
@@ -138,6 +138,14 @@ def check_ci_release(requested: str, explicit_release: str, latest: dict, candid
     if candidate_bytes != released_bytes:
         raise ValueError("fresh and published package bytes differ")
     print(f"PASS ordinary CI: complete fresh bundle bytes equal immutable {previous} asset {asset['id']}")
+    return True
+
+
+def published_compiler(body: str) -> str:
+    records = re.findall(r"(?m)^Compiler: ` *(Roc compiler version [A-Za-z0-9._-]+) *`\.[ \t]*$", body)
+    if len(records) != 1:
+        raise ValueError("published release must contain one compiler record")
+    return records[0]
 
 
 def main() -> None:
@@ -146,8 +154,12 @@ def main() -> None:
     parser.add_argument("--explicit-release", default="")
     parser.add_argument("--bundle", type=Path, required=True)
     options = parser.parse_args()
-    check_ci_release(options.requested, options.explicit_release,
-                     fetch_latest(), options.bundle)
+    latest = fetch_latest()
+    matches_published = check_ci_release(options.requested, options.explicit_release, latest, options.bundle)
+    if matches_published and (output := os.environ.get("GITHUB_OUTPUT")):
+        compiler = published_compiler(latest["body"])
+        with Path(output).open("a") as stream:
+            stream.write(f"published-compiler={compiler}\n")
 
 
 if __name__ == "__main__":

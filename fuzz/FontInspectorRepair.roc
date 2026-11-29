@@ -1,4 +1,4 @@
-import fuzz.Fuzz
+import star.Fuzz
 import FontTargets
 
 Input := { edits : List(FontTargets.Edit), font : U8 }.{

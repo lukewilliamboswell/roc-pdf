@@ -1,10 +1,11 @@
 app [target] {
 	deflate: "https://github.com/lukewilliamboswell/roc-deflate/releases/download/0.4.0-rc4/FoGWbhCP9K1Qk7HA9wcSxHYTpiwTHmCpfNUZx7rAGSSk.tar.zst",
-	fuzz: platform "https://github.com/lukewilliamboswell/roc-fuzz/releases/download/0.8.0/BUNcJDHxCd7xLVSe3WBioyXqR6tm1MqXwzwGgtnmqK43.tar.zst",
 	pdf: "../package/all.roc",
+	star: platform "https://github.com/lukewilliamboswell/roc-star/releases/download/0.9.0-rc1/47WEERg4Tv2vSQ2YZhenqkxy2TEE38sJpfUkX1UgsRR8.tar.zst",
 }
 
-import fuzz.Fuzz
+import star.Fuzz
+import star.Star
 import JpegInspectorMutation
 import AssociatedFilesProperty
 import WidgetFormsProperty
@@ -52,7 +53,7 @@ import TableHeaderModel
 import TableSpanPaginationModel
 import XrefSlotProof
 
-target = Fuzz.suite([
+target = Star.suite([
 	JpegInspectorMutation.target,
 	AssociatedFilesProperty.target,
 	WidgetFormsProperty.target,

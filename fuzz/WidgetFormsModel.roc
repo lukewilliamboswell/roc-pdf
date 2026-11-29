@@ -1,5 +1,5 @@
-import fuzz.Model
-import fuzz.Solve
+import star.Model
+import star.Solve
 import pdf.Document
 import pdf.KernelSpan
 import pdf.KernelWidgetFields
@@ -18,7 +18,7 @@ Action : [Append(U8), Finalize]
 machine : Model.Machine(World, Action)
 machine = {
 	init: { fields: [], closed: False },
-	actions: |world| if world.closed {
+	enabled: |world| if world.closed {
 		[]
 	} else if world.fields.len() == 3 {
 		[Finalize]

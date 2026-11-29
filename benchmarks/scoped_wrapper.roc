@@ -4,7 +4,7 @@ app [main!] {
 	weaver: "https://github.com/lukewilliamboswell/weaver/releases/download/0.11.0/7CdYzjBAJmprmnK45oTpmH6BXt76ZASN2Ck5uZQEoWsK.tar.zst",
 }
 
-import Bench
+import Harness
 import pdf.Color
 import pdf.Document
 import pdf.Pdf
@@ -13,8 +13,8 @@ import weaver.Opt
 
 main! = |args| {
 	depth = Opt.u64({ short: "", long: "scope-depth", help: "Inherited wrappers between the colored scope and the body.", default: Value(0) })
-	builder = Cli.weave(Bench.common_args(64), depth, |common, workload| { common, workload })
-	Bench.run_configured!(
+	builder = Cli.weave(Harness.common_args(64), depth, |common, workload| { common, workload })
+	Harness.run_configured!(
 		args,
 		{ name: "pdf-scoped-wrapper-bench", description: "Prepare identical paragraphs below a configurable chain of inherited scopes." },
 		builder,

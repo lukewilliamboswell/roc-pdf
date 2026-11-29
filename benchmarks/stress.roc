@@ -4,7 +4,7 @@ app [main!] {
 	weaver: "https://github.com/lukewilliamboswell/weaver/releases/download/0.11.0/7CdYzjBAJmprmnK45oTpmH6BXt76ZASN2Ck5uZQEoWsK.tar.zst",
 }
 
-import Bench
+import Harness
 import pdf.Document
 import pdf.Image
 import pdf.Layout
@@ -30,11 +30,11 @@ main! = |args| {
 		|detail_every, { generated_contents, flow_references, index_targets }| { detail_every, generated_contents, flow_references, index_targets },
 	)
 	builder = Cli.weave(
-		Bench.common_args(128),
+		Harness.common_args(128),
 		workload_args,
 		|common, workload| { common, workload },
 	)
-	Bench.run_with!(
+	Harness.run_with!(
 		args,
 		{
 			name: "pdf-stress-bench",

@@ -118,6 +118,9 @@ jobs:
       - name: Run spec-defined e2e evidence
         run: blueprint run test -- --compare-baselines --baseline-report .roc-pdf-tmp/ci-baselines.json --improvement-report .roc-pdf-tmp/ci-allocation-improvements.json
 
+      - name: Run benchmark workload smoke
+        run: blueprint run bench-smoke
+
       - name: Preserve exact allocation and functional diagnostics
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -128,6 +131,7 @@ jobs:
             .roc-pdf-tmp/ci-baselines.json
             .roc-pdf-tmp/ci-allocation-improvements.json
             .roc-pdf-tmp/logs/
+            .roc-pdf-tmp/bench/smoke.*/report/bench.json
           if-no-files-found: warn
           retention-days: 14
 
@@ -253,6 +257,7 @@ jobs:
               output.write(f'bundle={bundles[0]}\n')
           PYTHON
       - name: Check release version or exact published package identity
+        id: release-check
         if: ${{ !inputs.nightly_validation && steps.version.outputs.version != 'unreleased' }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -274,6 +279,7 @@ jobs:
           SOURCE_SHA: ${{ inputs.source_sha }}
           NIGHTLY_VALIDATION: ${{ inputs.nightly_validation }}
           RELEASE_PAYLOAD: ${{ inputs.release_payload }}
+          PUBLISHED_COMPILER: ${{ steps.release-check.outputs.published-compiler }}
           ROC_DOCS_BINARY: ${{ steps.release-renderer.outputs.binary }}
         run: |
           ROC=roc python3 scripts/check_gallery.py --bundle-path "$CANDIDATE_BUNDLE"
@@ -283,7 +289,7 @@ jobs:
           # An explicit release rehearsal builds the same publication files.
           # Untagged compiler candidates can retain notes for the published pin.
           if [[ "$NIGHTLY_VALIDATION" != true || "$RELEASE_PAYLOAD" == true ]]; then
-            ROC=roc python3 scripts/release_artifacts.py --tag "$RELEASE_VERSION" --bundle "$CANDIDATE_BUNDLE" --revision "$SOURCE_SHA"
+            ROC=roc python3 scripts/release_artifacts.py --tag "$RELEASE_VERSION" --bundle "$CANDIDATE_BUNDLE" --revision "$SOURCE_SHA" --published-compiler "$PUBLISHED_COMPILER"
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

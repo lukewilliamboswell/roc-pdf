@@ -1,4 +1,4 @@
-import fuzz.Model
+import star.Model
 import pdf.KernelSemantics
 import pdf.Semantics
 
@@ -18,7 +18,7 @@ slots = [{ node: 1, scope: 0 }, { node: 3, scope: 2 }, { node: 5, scope: 4 }, { 
 machine : Model.Machine(World, Heading)
 machine = {
 	init: [],
-	actions: |world| if (world.len() == slots.len()) [] else [Generic, LevelOne, LevelTwo],
+	enabled: |world| if (world.len() == slots.len()) [] else [Generic, LevelOne, LevelTwo],
 	step: |world, heading| world.append(heading),
 	rules: [
 		Model.always("each document and fragment has one heading family", agrees),

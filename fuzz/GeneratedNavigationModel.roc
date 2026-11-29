@@ -1,4 +1,4 @@
-import fuzz.Model
+import star.Model
 import pdf.Document
 import pdf.KernelContentsSelection
 import pdf.KernelStabilization
@@ -59,7 +59,7 @@ expected = |transitions, budget| {
 transitions : Model.Machine(List(U64), U64)
 transitions = {
 	init: [],
-	actions: |state| if (state.len() < 4) [0, 1, 2, 3] else [],
+	enabled: |state| if (state.len() < 4) [0, 1, 2, 3] else [],
 	step: |state, next| state.append(next),
 	rules: [
 		Model.always("complete states follow the exact finite orbit", |table| table.len() < 4 or [1, 2, 3, 4].all(|budget| actual(table, budget) == expected(table, budget))),
@@ -112,7 +112,7 @@ headings_match = |headings, depth| {
 headings : Model.Machine(List(Heading), Heading)
 headings = {
 	init: [],
-	actions: |state| [First, Deeper, Anonymous, End].keep_if(|choice| !state.contains(choice)),
+	enabled: |state| [First, Deeper, Anonymous, End].keep_if(|choice| !state.contains(choice)),
 	step: |state, choice| state.append(choice),
 	rules: [
 		Model.always("scope and relative depth preserve authored heading order", |state| headings_match(state, 1) and headings_match(state, 2)),
@@ -157,7 +157,7 @@ index_matches = |terms| {
 index_terms : Model.Machine(List(U64), U64)
 index_terms = {
 	init: [],
-	actions: |state| if (state.len() < 3) [0, 1, 2, 3] else [],
+	enabled: |state| if (state.len() < 3) [0, 1, 2, 3] else [],
 	step: |state, ordinal| state.append(ordinal),
 	rules: [
 		Model.always("index order depends on term bytes and preserves authored positions", index_matches),

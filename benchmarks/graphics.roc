@@ -4,7 +4,7 @@ app [main!] {
 	weaver: "https://github.com/lukewilliamboswell/weaver/releases/download/0.11.0/7CdYzjBAJmprmnK45oTpmH6BXt76ZASN2Ck5uZQEoWsK.tar.zst",
 }
 
-import Bench
+import Harness
 import pdf.Document
 import pdf.Image
 import pdf.Layout
@@ -15,11 +15,11 @@ import weaver.Opt
 
 main! = |args| {
 	builder = Cli.weave(
-		Bench.common_args(32),
+		Harness.common_args(32),
 		Opt.u64({ short: "", long: "rasters", help: "Distinct raster sources to cycle through. Zero uses one per figure.", default: Value(1) }),
 		|common, workload| { common, workload },
 	)
-	Bench.run_with!(
+	Harness.run_with!(
 		args,
 		{
 			name: "pdf-graphics-bench",

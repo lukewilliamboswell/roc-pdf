@@ -99,6 +99,7 @@ jobs:
           assert manifest['schema_version'] == 1
           assert manifest['revision'] == os.environ['SOURCE_SHA']
           assert manifest['version'] == os.environ['RELEASE_VERSION']
+          assert manifest['notes_compiler'] == manifest['compiler']
           assert hashlib.sha256((root / 'release-notes.md').read_bytes()).hexdigest() == manifest['notes_sha256']
           assets = manifest['assets']
           assert len(assets) == 4 and len({item['name'] for item in assets}) == 4

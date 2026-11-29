@@ -1,4 +1,4 @@
-import fuzz.Model
+import star.Model
 import pdf.Document
 import pdf.KernelNavigation
 import pdf.KernelPageLabels
@@ -17,7 +17,7 @@ flavors = [Decimal, UpperRoman, LowerRoman, UpperLetters, LowerLetters, PrefixOn
 machine : Model.Machine(List(RangeChoice), RangeChoice)
 machine = {
 	init: [],
-	actions: |ranges| match ranges.len() {
+	enabled: |ranges| match ranges.len() {
 		0 => actions([0, 1])
 		1 => actions([0, 2, 4, 5])
 		_ => []
@@ -37,7 +37,7 @@ machine = {
 actions : List(U64) -> List(RangeChoice)
 actions = |starts| starts.map(|page| flavors.map(|flavor| { page, flavor })).join()
 
-witness : Str, List(RangeChoice) -> Model.Rule(List(RangeChoice), RangeChoice)
+witness : Str, List(RangeChoice) -> Model.Rule(List(RangeChoice), RangeChoice, Bool)
 witness = |name, example| Model.sometimes(name, |ranges| ranges == example)
 
 # The writer's signed integer bound is represented here as a literal

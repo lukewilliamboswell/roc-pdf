@@ -1,4 +1,4 @@
-import fuzz.Model
+import star.Model
 import pdf.Font
 import pdf.KernelFacadeFragments
 import pdf.KernelFacadeText
@@ -25,7 +25,7 @@ Group : { owner : U64, page : U64, regions : List(Bounds) }
 machine : Model.Machine(World, Action)
 machine = {
 	init: { wrap: False, continuation: False, repeated_header: False },
-	actions: |world| {
+	enabled: |world| {
 		var $actions = []
 		if !world.wrap {
 			$actions = $actions.append(AddWrap)

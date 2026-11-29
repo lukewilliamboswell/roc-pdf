@@ -22,13 +22,14 @@ config = [
 	Task("fuzz", [Use("dev"), Run(["python3", "scripts/fuzz.py", "--mode", "smoke"])]),
 	Task("fuzz-campaign", [Use("dev"), Run(["python3", "scripts/fuzz.py", "--mode", "campaign"])]),
 	Task("fuzz-accept", [Use("dev"), Run(["python3", "scripts/fuzz.py", "--accept-baselines"])]),
+	Task("bench-smoke", [Use("package"), Run(["bash", "scripts/bench_smoke.sh"])]),
 	Task("gallery", [Use("package"), Run(["python3", "scripts/check_gallery.py"])]),
 	Task("bundle", [Use("package"), Run(["bash", "scripts/bundle.sh"])]),
 	Task("bundle-consumer", [Use("dev"), Run(["python3", "scripts/test_bundle_consumer.py"])]),
 	Task("docs", [Use("docs"), Run(["bash", "scripts/docs.sh"])]),
 	Task("docs-path", [Use("docs"), Run(["sh", "-c", "realpath \"$(command -v roc-docs)\""])]),
 	# Local package checks; GitHub adds docs, independent oracles and archives.
-	Workflow("check", [RunTask("test", []), RunTask("fuzz", []), RunTask("bundle-consumer", []), RunTask("gallery", [])]),
+	Workflow("check", [RunTask("test", []), RunTask("fuzz", []), RunTask("bench-smoke", []), RunTask("bundle-consumer", []), RunTask("gallery", [])]),
 ]
 
 zig : System -> Config.Download

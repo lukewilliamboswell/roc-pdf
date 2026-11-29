@@ -1,4 +1,4 @@
-import fuzz.Model
+import star.Model
 import pdf.Color
 import pdf.Document
 import pdf.Layout
@@ -14,7 +14,7 @@ Action : [Start({ placements : U64, underlay : Bool, overlay : Bool }), Append(U
 machine : Model.Machine(World, Action)
 machine = {
 	init: { placements: 0, order: [], closed: False, underlay: False, overlay: False },
-	actions: |world| {
+	enabled: |world| {
 		if world.placements == 0 {
 			var $choices = []
 			for placements in [1, 2, 3, 4] {

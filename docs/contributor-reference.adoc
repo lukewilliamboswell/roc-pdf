@@ -196,6 +196,9 @@ complete package matches the uniquely selected immutable published asset by
 name, length, SHA-256 and complete downloaded bytes. The same admitted file
 then runs through the gallery and archived-example consumers. This establishes
 package identity, not a new API-compatibility or release-eligibility claim.
+CI renders the historical notes with the compiler recorded by the immutable
+release and records the current validation compiler separately in its manifest.
+For a new version, the notes and validation use the same pinned compiler.
 Changed or unverifiable packages fail. Every explicit release request and every
 new-version comparison still uses the strict forward-version/API check above;
 an already published version cannot become a new release through this path.
@@ -243,7 +246,7 @@ machine.
 
 The package compiler is deliberately not fetched by Blueprint. `.roc-version`
 stays its single pin, because the allocation baselines are exact for one build
-and compiler changes require the baseline review described in `testing.md`.
+and compiler changes require the xref:testing.adoc#review-fixture-changes[baseline review].
 CI installs that nightly with the shared verified installer. A matching
 archive in the Actions cache skips the release download. The installer
 checks the archive size and SHA-256 and extracts it outside the checkout.
@@ -278,6 +281,7 @@ blueprint run test                  # ./scripts/test.py
 blueprint run test -- --compare-baselines --jobs 6
 blueprint run fuzz                  # fuzz smoke run (what pull requests run)
 blueprint run fuzz-campaign         # bounded fuzz campaign (scheduled in CI)
+blueprint run bench-smoke           # one small case per benchmark workload
 blueprint run gallery               # scripts/check_gallery.py
 blueprint run bundle                # scripts/bundle.sh
 blueprint run bundle-consumer       # scripts/test_bundle_consumer.py
@@ -623,13 +627,16 @@ combining members nor selecting a subset changes a property's input encoding
 or measurement boundary.
 
 Builds use `--fuzz --specialize=yes --no-cache`, the compiler in
-https://github.com/lukewilliamboswell/roc-pdf/blob/main/.roc-version[`.roc-version`], and the platform pinned by
-https://github.com/lukewilliamboswell/roc-pdf/blob/main/scripts/fuzz.py[`scripts/fuzz.py`]. The executable stamp binds the
+https://github.com/lukewilliamboswell/roc-pdf/blob/main/.roc-version[`.roc-version`], and the
+https://github.com/lukewilliamboswell/roc-star[roc-star] platform bound by
+https://github.com/lukewilliamboswell/roc-pdf/blob/main/scripts/fuzz.py[`scripts/fuzz.py`].
+The fuzz, profile and benchmark apps import roc-star by immutable release URL.
+Roc checks the content hash in the URL when it unpacks the download. The
+platform SHA-256 recorded by the supervisor identifies the published archive.
+The executable stamp binds the
 complete local source/asset closure, compiler, target, platform SHA-256, flags
 and executable digest. `--no-build` rejects a changed identity. The suite's
 source closure includes every member, even when only one member is selected.
-
-
 The baseline retains each reviewed example's name, revision, original input
 digest and complete allocation observation for the measured property. The
 harness uses those measurements as ceilings and verifies the property, trace
@@ -924,7 +931,7 @@ are checked when a release version is selected.
 === Prepare and validate
 
 [arabic]
-. Move the changes being released into `docs/releases/<version>.adoc` and add
+. Use `docs/releases/template.adoc` to author `docs/releases/<version>.adoc`. Add
 the pinned nightly and literal
 `{package-url}` and `{bundle-sha256}` placeholders. Describe user-visible
 behavior and migration; keep the authored placeholders in Git.

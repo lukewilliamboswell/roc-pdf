@@ -1,4 +1,4 @@
-import fuzz.Model
+import star.Model
 import pdf.KernelAssociatedFiles
 
 AssociatedFilesModel := [].{}
@@ -13,7 +13,7 @@ Action : [Add(U8), Finalize]
 machine : Model.Machine(World, Action)
 machine = {
 	init: { authored: [], closed: False },
-	actions: |world| if world.closed {
+	enabled: |world| if world.closed {
 		[]
 	} else if world.authored.len() == 4 {
 		[Finalize]

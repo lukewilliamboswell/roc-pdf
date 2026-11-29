@@ -1,5 +1,5 @@
-import fuzz.Model
-import fuzz.Solve
+import star.Model
+import star.Solve
 import pdf.KernelPageLayout
 import pdf.KernelSpan
 import pdf.Layout
@@ -14,7 +14,7 @@ Action : [Add(U8), Finalize(U64)]
 machine : Model.Machine(World, Action)
 machine = {
 	init: { rows: [], height: 0 },
-	actions: |world| if world.height > 0 {
+	enabled: |world| if world.height > 0 {
 		[]
 	} else if world.rows.len() < 3 {
 		[Add(0), Add(1), Add(2), Add(3), Add(4), Finalize(8000), Finalize(9000), Finalize(16000)]

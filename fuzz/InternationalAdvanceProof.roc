@@ -1,4 +1,4 @@
-import fuzz.Solve
+import star.Solve
 import pdf.Font
 import pdf.KernelBidiBoundary
 import pdf.KernelInternationalLine

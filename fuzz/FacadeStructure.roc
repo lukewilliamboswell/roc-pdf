@@ -1,4 +1,4 @@
-import fuzz.Fuzz
+import star.Fuzz
 import InputBounds
 import pdf.Document
 import pdf.Pdf

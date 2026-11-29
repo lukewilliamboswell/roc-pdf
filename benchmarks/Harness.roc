@@ -8,7 +8,7 @@ import pdf.Pdf
 import weaver.Cli
 import weaver.Opt
 
-Bench :: [].{
+Harness :: [].{
 	common_args = |default_units| {
 		units: Opt.u64({ short: "n", long: "units", help: "Workload size.", default: Value(default_units) }),
 		iterations: Opt.u64({ short: "i", long: "iterations", help: "Number of documents to process.", default: Value(1) }),
@@ -24,12 +24,12 @@ Bench :: [].{
 	}.Cli
 
 	run! = |args, { name, description, default_units }, build_document| {
-		builder = Cli.map(Bench.common_args(default_units), |common| { common, workload: {} })
-		Bench.run_with!(args, { name, description }, builder, |units, iteration, _| build_document(units, iteration))
+		builder = Cli.map(Harness.common_args(default_units), |common| { common, workload: {} })
+		Harness.run_with!(args, { name, description }, builder, |units, iteration, _| build_document(units, iteration))
 	}
 
 	run_with! = |args, program, builder, build_document|
-		Bench.run_configured!(args, program, builder, { defaults: Pdf.Options.default, max_units: U64.highest }, build_document)
+		Harness.run_configured!(args, program, builder, { defaults: Pdf.Options.default, max_units: U64.highest }, build_document)
 
 	run_configured! = |args, { name, description }, builder, { defaults, max_units }, build_document| {
 		parser = Cli.assert_valid(
@@ -160,8 +160,8 @@ Bench :: [].{
 					Chunked(retention) => {
 						encoder = Pdf.to_chunks_prepared(prepared, retention) ? EmitFailed
 						match config.output {
-							Ok(path) => File.with_writer!(Path.utf8(path), Truncate, {}, |writer| Bench.drain!(encoder, |chunk| writer.write_bytes!(chunk))) ? WriteFailed
-							Err(NoValue) => Bench.drain!(encoder, |_| Ok({})) ? WriteFailed
+							Ok(path) => File.with_writer!(Path.utf8(path), Truncate, {}, |writer| Harness.drain!(encoder, |chunk| writer.write_bytes!(chunk))) ? WriteFailed
+							Err(NoValue) => Harness.drain!(encoder, |_| Ok({})) ? WriteFailed
 						}
 					}
 				}

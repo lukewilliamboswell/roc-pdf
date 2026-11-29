@@ -1,4 +1,4 @@
-import fuzz.Fuzz
+import star.Fuzz
 import "../tests/assets/jpeg-fuzz-corpus/rgb-exif-orientation-6.jpg" as valid_bytes : List(U8)
 import JpegTargets
 

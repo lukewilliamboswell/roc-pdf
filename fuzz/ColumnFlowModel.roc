@@ -1,4 +1,4 @@
-import fuzz.Model
+import star.Model
 import pdf.Document
 import pdf.Layout
 import pdf.Pdf
@@ -12,7 +12,7 @@ Action : [Choose({ tokens : U64, capacity : U64, keep : Bool })]
 machine : Model.Machine(State, Action)
 machine = {
 	init: { tokens: 0, capacity: 0, keep: False, chosen: False },
-	actions: |state| {
+	enabled: |state| {
 		var $actions = []
 		if !state.chosen {
 			for tokens in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] {

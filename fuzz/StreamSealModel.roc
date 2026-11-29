@@ -1,4 +1,4 @@
-import fuzz.Model
+import star.Model
 import pdf.KernelObject
 import pdf.KernelSeal
 
@@ -38,7 +38,7 @@ machine = {
 		ledger: { objects: [], sources: [], payloads: 0 },
 		history: [],
 	},
-	actions,
+	enabled: actions,
 	step,
 	rules: [
 		Model.always("the sealer agrees with the authored object and stream ledger", agrees),

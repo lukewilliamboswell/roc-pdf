@@ -2073,17 +2073,19 @@ not evidence about its property, and a raw-byte inspector reached from an empty
 corpus never leaves its reject paths, so the raw-byte targets carry seed corpora
 and every target is executed rather than merely type-checked. The bounded
 search campaign is a separate scheduled job on the default branch, never a
-pull-request check, so its cost does not grow the ordinary lane. The local
-suite and CI use project-owned checks through `./scripts/test.py`. Local
-independent tools operate on the same original output when enabled.
+pull-request check, so its cost does not grow the ordinary lane. The
+benchmark suite also runs one small case per workload to check execution.
+The local suite and CI use project-owned checks through `./scripts/test.py`.
+Local independent tools operate on the same original output when enabled.
 
 Contributor and CI tooling is declared in `Blueprint.roc` and locked in
 `Blueprint.lock` without a package provider: fixed tools such as Zig are
 fetched by committed digest, the remaining host tools are expected, and the
 test, fuzz, gallery, bundle and docs scripts are exposed as named tasks
-(`docs/contributor-reference.adoc#contributor-blueprint`). The package compiler is not a Blueprint input:
-`.roc-version` remains its single pin, because allocation baselines are exact
-for one compiler build and the nightly updater changes only that file.
+(`docs/contributor-reference.adoc#contributor-blueprint`). `.roc-version`
+sets the compiler for repository validation because allocation evidence is
+specific to the measured compiler. The separate published-release
+compatibility workflow tests consumers against the moving nightly.
 
 When using veraPDF locally, select the intended `4`, `ua2` or `wt1a` profile
 explicitly. Record which tool and version produced an observation. Machine

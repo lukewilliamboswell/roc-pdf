@@ -1,4 +1,4 @@
-import fuzz.Fuzz
+import star.Fuzz
 import FontTargets
 
 ## Glyph choices and the retained budget are sized against the widest fixture,

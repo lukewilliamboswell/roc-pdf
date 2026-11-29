@@ -1,16 +1,17 @@
 app [target] {
-	fuzz: platform "https://github.com/lukewilliamboswell/roc-fuzz/releases/download/0.8.0/BUNcJDHxCd7xLVSe3WBioyXqR6tm1MqXwzwGgtnmqK43.tar.zst",
 	pdf: "../package/all.roc",
+	star: platform "https://github.com/lukewilliamboswell/roc-star/releases/download/0.9.0-rc1/47WEERg4Tv2vSQ2YZhenqkxy2TEE38sJpfUkX1UgsRR8.tar.zst",
 }
 
-import fuzz.Fuzz
+import star.Fuzz
+import star.Star
 import pdf.Color
 import pdf.Document
 import pdf.Layout
 import pdf.Pdf
 import pdf.Scene
 
-target = Fuzz.suite([
+target = Star.suite([
 	Fuzz.target({
 		name: "roc-pdf-fixed-figure",
 		examples: [

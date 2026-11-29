@@ -1,4 +1,4 @@
-import fuzz.Model
+import star.Model
 import pdf.Color
 import pdf.KernelColor
 import pdf.KernelFixture
@@ -26,7 +26,7 @@ Outcome : [Allowed, ConflictingAlpha, ConflictingMask]
 machine : { colors : KernelColor.Plan, images : KernelImage.Plan } -> Model.Machine(World, Action)
 machine = |stores| {
 	init: { ambient: Unplaced, boundary: Unselected, effect: Unpainted },
-	actions: |world| match (world.ambient, world.boundary, world.effect) {
+	enabled: |world| match (world.ambient, world.boundary, world.effect) {
 		(Unplaced, _, _) => [Place(Alpha), Place(Mask), Place(AlphaAndMask)]
 		(_, Unselected, _) => [Isolate(NoBoundary), Isolate(Left), Isolate(Right), Isolate(Relay), Isolate(Leaf)]
 		(_, _, Unpainted) => [Paint(Opaque), Paint(LocalAlpha), Paint(LocalMask)]

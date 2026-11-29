@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Build and run the property fuzz targets in `fuzz/`, as a smoke run or a campaign.
 
-The targets are evidence-only applications on the content-addressed `roc-fuzz`
-platform. They are software-quality tests for correctness, determinism, bounded
+The targets are evidence-only applications on the published `roc-star` platform. They are software-quality tests for correctness, determinism, bounded
 error handling, and invariant preservation; they do not make a security claim.
 
 `scripts/test.py` already applies `roc fmt --check`, `roc check`, and `roc test`
@@ -50,9 +49,12 @@ WORK = ROOT / ".roc-pdf-tmp" / "fuzz"
 SEEDS = ROOT / ".roc-pdf-tmp" / "fuzz-corpus"
 ARTIFACTS = ROOT / ".roc-pdf-tmp" / "fuzz-artifacts"
 BASELINES = ROOT / "fuzz" / "baselines"
-PLATFORM_RELEASE = "0.8.0"
-PLATFORM_SHA256 = "8d7a2df0c33658e33968e774f9b62669a290fbbf05d477982458a382b89fa664"
-PLATFORM_URL = "https://github.com/lukewilliamboswell/roc-fuzz/releases/download/0.8.0/BUNcJDHxCd7xLVSe3WBioyXqR6tm1MqXwzwGgtnmqK43.tar.zst"
+PLATFORM_RELEASE = "0.9.0-rc1"
+PLATFORM_SOURCE = "https://github.com/lukewilliamboswell/roc-star/releases/download/0.9.0-rc1/47WEERg4Tv2vSQ2YZhenqkxy2TEE38sJpfUkX1UgsRR8.tar.zst"
+PLATFORM_SHA256 = "b14963b02642ba07638876f10a590c19f0a758dac93528ecb72a9773dbba63a6"
+FORMAT_QUALITY = "roc-star-quality/2"
+FORMAT_BASELINE = "roc-star-baseline/1"
+METRIC_VERSION = "roc-star-allocations/1"
 PROFILE = "llvm-fuzz"
 # Cache-enabled builds can reuse procedures with different allocation behavior.
 # Keep the measured build policy in the executable identity as well as the command.
@@ -131,6 +133,14 @@ class CommandFailed(LaneFailure):
         self.returncode = returncode
 
 
+def compiler_version() -> str:
+    version = subprocess.check_output([ROC, "version"], text=True).strip()
+    pin = (ROOT / ".roc-version").read_text().strip()
+    if version != f"Roc compiler version {pin}":
+        raise SystemExit(f"Expected Roc {pin}, got {version}")
+    return version
+
+
 def validate_suite_inventory(suite: str, names: list[str]) -> None:
     expected = sorted(target.declared_name for target in TARGETS if target.suite == suite)
     if sorted(names) != expected:
@@ -138,9 +148,9 @@ def validate_suite_inventory(suite: str, names: list[str]) -> None:
 
 
 def validate_platform_header(source: str) -> None:
-    declared = re.findall(r'\bfuzz\s*:\s*platform\s*"([^"]+)"', source)
-    if declared != [PLATFORM_URL]:
-        raise LaneFailure("application platform header differs from the verified release")
+    declared = re.findall(r'\bstar\s*:\s*platform\s*"([^"]+)"', source)
+    if declared != [PLATFORM_SOURCE]:
+        raise LaneFailure("application platform header differs from the bound roc-star platform")
 
 
 def validate_build_identity(recorded: dict, expected: dict, binary_sha256: str) -> None:
@@ -218,9 +228,9 @@ def corpus_for(target: Target) -> Path:
 
 @dataclass(frozen=True)
 class Budget:
-    """How long one target searches: a run count and an optional time cap."""
+    """One target's search limits and its independent supervisor deadline."""
 
-    runs: int
+    runs: int | None
     seconds: int | None
     seed: int | None
     deadline: float
@@ -231,7 +241,7 @@ def host_target(container: str | None) -> str:
         return "x64musl"
     if sys.platform == "darwin" and platform.machine() == "arm64":
         return "arm64mac"
-    raise SystemExit("roc-fuzz evidence supports Apple Silicon macOS and Linux x86-64")
+    raise SystemExit("roc-star evidence supports Apple Silicon macOS and Linux x86-64")
 
 
 def source_digest(target: Target) -> str:
@@ -299,17 +309,28 @@ def invocation(binary: Path, arguments: list[str], container: str | None) -> lis
             "--workdir", str(ROOT), container, *command]
 
 
-def validate_report(report: dict, target: Target, host: str, command: str, *, provenance: dict, configuration: dict, baseline: str, changed: bool = False) -> None:
+def validate_report(report: dict, target: Target, host: str, command: str, *, provenance: dict, configuration: dict, baseline: str, exceeded: bool = False) -> None:
     """Validate the supervisor report for the selected phase."""
-    baseline_status = {"accept": "accepted", "check": "matched", "run": "matched", "explore": "not_checked"}
-    expected = {"format": "roc-fuzz-quality/2", "metric_version": "roc-fuzz-allocations/1",
+    baseline_status = {"accept": ("accepted",), "check": ("matched", "improved"),
+                       "run": ("matched", "improved"), "explore": ("not_checked",)}
+    expected = {"format": FORMAT_QUALITY, "metric_version": METRIC_VERSION,
                 "target": target.declared_name, "host_target": host,
                 "profile": PROFILE, "command": command,
-                "outcome": "baseline_changed" if changed else "passed",
-                "baseline_status": "changed" if changed else baseline_status[command]}
+                "outcome": "finding" if exceeded else "passed"}
     for key, value in expected.items():
         if report.get(key) != value:
             raise LaneFailure(f"{target.name}: report {key}: expected {value!r}, got {report.get(key)!r}")
+    allowed_statuses = ("exceeded",) if exceeded else baseline_status[command]
+    if report.get("baseline_status") not in allowed_statuses:
+        raise LaneFailure(f"{target.name}: unexpected baseline status {report.get('baseline_status')!r}")
+    if exceeded:
+        comparison = report.get("baseline_comparison", {})
+        if not comparison.get("exceeded") or comparison.get("changed_examples") != []:
+            raise LaneFailure(f"{target.name}: supervisor found changes beyond allocation ceilings")
+        exploration = report.get("exploration", {})
+        if (exploration.get("status") != "skipped" or exploration.get("skipped_reason") != "baseline_exceeded"
+                or exploration.get("attempted") != 0 or exploration.get("accepted") != 0):
+            raise LaneFailure(f"{target.name}: exploration was interrupted by a property failure")
     for key, value in {"provenance": provenance, "configuration": configuration, "baseline_path": baseline}.items():
         if report.get(key) != value:
             raise LaneFailure(f"{target.name}: report {key} differs from the requested invocation")
@@ -328,13 +349,9 @@ def validate_report(report: dict, target: Target, host: str, command: str, *, pr
             raise LaneFailure(f"{target.name}: example has no allocator observations")
     if report.get("configuration", {}).get("leak_detection") is not True:
         raise LaneFailure(f"{target.name}: invocation leak checking is disabled")
-    if command in ("run", "explore"):
+    if command in ("run", "explore") and not exceeded:
         exploration = report.get("exploration", {})
-        if changed:
-            if (exploration.get("status") != "skipped" or exploration.get("skipped_reason") != "baseline_changed"
-                    or exploration.get("attempted") != 0 or exploration.get("accepted") != 0):
-                raise LaneFailure(f"{target.name}: exploration was interrupted by a property failure")
-        elif exploration.get("status") != "passed" or exploration.get("accepted", 0) == 0:
+        if exploration.get("status") != "passed" or exploration.get("accepted", 0) == 0:
             raise LaneFailure(f"{target.name}: exploration did not exercise any accepted input")
 
 
@@ -342,7 +359,7 @@ def validate_allocation_ratchet(baseline: dict, report: dict) -> None:
     target = report["target"]
     entries = [entry for entry in baseline["entries"] if entry["host_target"] == report["host_target"]
                and entry["profile"] == report["profile"] and entry["metric_version"] == report["metric_version"]]
-    if baseline["format"] != "roc-fuzz-baseline/1" or baseline["target"] != target or len(entries) != 1:
+    if baseline["format"] != FORMAT_BASELINE or baseline["target"] != target or len(entries) != 1:
         raise LaneFailure(f"{target}: the reviewed native allocation baseline is missing")
     reference = entries[0]
     reviewed = {example["name"]: example for example in reference["examples"]}
@@ -393,14 +410,19 @@ def fuzz_target(target: Target, binary: Path, budget: Budget, timeout: int, memo
     provenance = {"source_revision": revision, "roc_version": compiler,
                   "platform_release": PLATFORM_RELEASE, "platform_sha256": PLATFORM_SHA256}
     configuration = {"invocation_deadline_ms": timeout * 1000, "campaign_deadline_ms": None,
-                     "leak_detection": True, "detailed_capture": False, "corpus": None, "exploration_options": []}
+                     "leak_detection": True, "detailed_capture": False, "corpus": None, "exploration_options": [],
+                     "performance_options": []}
     if command == "run":
         corpus = corpus_for(target)
         configuration["corpus"] = str(corpus)
         configuration["campaign_deadline_ms"] = (budget.seconds + timeout + 5) * 1000 if budget.seconds else None
-        native_options = [f"-timeout={timeout}", f"-runs={budget.runs}",
-                          f"-max_total_time={budget.seconds if budget.seconds is not None else 0}",
-                          f"-max_len={target.max_input_size}", f"-rss_limit_mb={memory_limit}"]
+        native_options = [f"-timeout={timeout}"]
+        arguments.append(str(corpus))
+        if budget.runs is not None:
+            native_options.append(f"-runs={budget.runs}")
+            arguments.append(f"--runs={budget.runs}")
+        native_options.extend([f"-max_total_time={budget.seconds or 0}",
+                               f"-max_len={target.max_input_size}", f"-rss_limit_mb={memory_limit}"])
         if budget.seed is not None:
             native_options.append(f"-seed={budget.seed}")
         # The pinned supervisor explicitly records its default timeout in addition
@@ -408,33 +430,34 @@ def fuzz_target(target: Target, binary: Path, budget: Budget, timeout: int, memo
         if timeout == 10:
             native_options.append("-timeout=10")
         configuration["exploration_options"] = native_options
-        arguments.extend([str(corpus), f"--runs={budget.runs}",
-                          f"--time={budget.seconds if budget.seconds is not None else 0}",
+        arguments.extend([f"--time={budget.seconds or 0}",
                           f"--max-input-size={target.max_input_size}", f"--memory-limit={memory_limit}"])
         if budget.seed is not None:
             arguments.append(f"--seed={budget.seed}")
     started = time.monotonic()
     reviewed_baseline = BASELINES / (target.name + ".json")
 
-    def read_report(directory: Path, phase: str, *, changed: bool = False) -> dict:
+    def read_report(directory: Path, phase: str, *, exceeded: bool = False) -> dict:
         try:
             report = json.loads((directory / "report.json").read_text())
         except (OSError, ValueError) as error:
             raise LaneFailure(f"{target.name}: unreadable supervisor report: {error}") from error
         validate_report(report, target, host, phase, provenance=provenance, configuration=configuration,
-                        baseline=str(reviewed_baseline), changed=changed)
+                        baseline=str(reviewed_baseline), exceeded=exceeded)
         return report
+
+    def check_ratchet(report: dict) -> None:
+        try:
+            validate_allocation_ratchet(json.loads(reviewed_baseline.read_text()), report)
+        except (OSError, ValueError, KeyError, TypeError) as invalid:
+            raise LaneFailure(f"{target.name}: invalid ratchet evidence: {invalid}") from invalid
 
     try:
         run(invocation(binary, arguments, container), deadline=budget.deadline)
     except CommandFailed as error:
         if error.returncode != 1 or command == "accept":
             raise
-        report = read_report(report_dir, command, changed=True)
-        try:
-            validate_allocation_ratchet(json.loads(reviewed_baseline.read_text()), report)
-        except (OSError, ValueError, KeyError, TypeError) as invalid:
-            raise LaneFailure(f"{target.name}: invalid ratchet evidence: {invalid}") from invalid
+        check_ratchet(read_report(report_dir, command, exceeded=True))
         if command == "run":
             retry_dir = report_root / "ratchet" / target.name
             retry_dir.parent.mkdir(exist_ok=True)
@@ -444,7 +467,9 @@ def fuzz_target(target: Target, binary: Path, budget: Budget, timeout: int, memo
             read_report(retry_dir, "explore")
         print(f"PASS {target.name}: named observations within the reviewed native ceilings", flush=True)
     else:
-        read_report(report_dir, command)
+        report = read_report(report_dir, command)
+        if command != "accept":
+            check_ratchet(report)
     return time.monotonic() - started
 
 
@@ -460,7 +485,7 @@ def self_test() -> None:
             else:
                 raise SystemExit("suite inventory accepted a missing, duplicate or unknown property")
     target = TARGETS[0]
-    passed = {"format": "roc-fuzz-quality/2", "metric_version": "roc-fuzz-allocations/1",
+    passed = {"format": FORMAT_QUALITY, "metric_version": METRIC_VERSION,
               "target": "roc-pdf-font-inspector-mutation", "host_target": "arm64mac", "profile": PROFILE,
               "command": "run", "outcome": "passed", "baseline_status": "matched",
               "preparation": {"status": "passed"}, "configuration": {"leak_detection": True},
@@ -471,13 +496,14 @@ def self_test() -> None:
                   "platform_release": PLATFORM_RELEASE, "platform_sha256": PLATFORM_SHA256}
     configuration = {"invocation_deadline_ms": 10000, "campaign_deadline_ms": 16000,
                      "leak_detection": True, "detailed_capture": False, "corpus": "selected-corpus",
-                     "exploration_options": ["-runs=64", "-max_len=524288"]}
+                     "exploration_options": ["-runs=64", "-max_len=524288"], "performance_options": []}
     passed["configuration"] = configuration
     baseline = "example-baseline.json"
     passed.update(provenance=provenance, baseline_path=baseline)
     validate = lambda value: validate_report(value, target, "arm64mac", "run", provenance=provenance,
                                             configuration=configuration, baseline=baseline)
     validate(passed)
+    validate({**passed, "baseline_status": "improved"})
     mutations = [("baseline_status", "unbaselined"), ("outcome", "baseline_changed"),
                  ("host_target", "x64musl"), ("examples", []),
                  ("exploration", {"status": "passed", "accepted": 0}),
@@ -497,6 +523,22 @@ def self_test() -> None:
             pass
         else:
             raise SystemExit(f"report self-test failed to reject {key}")
+    exceeded_kwargs = {"provenance": provenance, "configuration": configuration, "baseline": baseline,
+                       "exceeded": True}
+    exceeded_report = {**passed, "outcome": "finding", "baseline_status": "exceeded",
+                       "baseline_comparison": {"exceeded": [{"metric": "requested_bytes"}], "changed_examples": []},
+                       "exploration": {"status": "skipped", "skipped_reason": "baseline_exceeded",
+                                       "attempted": 0, "accepted": 0}}
+    validate_report(exceeded_report, target, "arm64mac", "run", **exceeded_kwargs)
+    for comparison in ({"exceeded": [], "changed_examples": []},
+                       {"exceeded": [{"metric": "requested_bytes"}], "changed_examples": ["valid"]}):
+        try:
+            validate_report({**exceeded_report, "baseline_comparison": comparison},
+                            target, "arm64mac", "run", **exceeded_kwargs)
+        except LaneFailure:
+            pass
+        else:
+            raise SystemExit("report self-test accepted a finding beyond the ceiling comparison")
     for key in ("metric_valid", "trace_rules_passed", "capture_complete"):
         broken = copy.deepcopy(passed)
         broken["examples"][0][key] = False
@@ -511,7 +553,7 @@ def self_test() -> None:
              "exit_live_bytes": 0, "peak_live_bytes": 100}
     example = {"name": "valid", "revision": "1", "input_sha256": "a" * 64,
                "observations": [{"name": "$property", "complete": True, "stats": stats}]}
-    ratchet = {"format": "roc-fuzz-baseline/1", "target": passed["target"], "entries": [
+    ratchet = {"format": FORMAT_BASELINE, "target": passed["target"], "entries": [
         {key: passed[key] for key in ("host_target", "profile", "metric_version")} | {"examples": [example]}
     ]}
     observed = copy.deepcopy(passed)
@@ -536,9 +578,10 @@ def self_test() -> None:
         pass
     else:
         raise SystemExit("ratchet self-test accepted a different named input")
-    validate_platform_header('app [target] { fuzz: platform "' + PLATFORM_URL + '" }')
-    for source in ('app [target] { fuzz: platform "other" }',
-                   '# fuzz: platform "' + PLATFORM_URL + '"\napp [target] { fuzz: platform "other" }',
+    validate_platform_header('app [target] { star: platform "' + PLATFORM_SOURCE + '" }')
+    for source in ('app [target] { star: platform "other" }',
+                   '# star: platform "' + PLATFORM_SOURCE + '"\napp [target] { star: platform "other" }',
+                   'app [target] { fuzz: platform "' + PLATFORM_SOURCE + '" }',
                    'app [target] {}'):
         try:
             validate_platform_header(source)
@@ -601,7 +644,9 @@ def main() -> None:
         help="smoke: replay seeds plus a few fixed-seed inputs within one second per target (default); "
         f"campaign: a bounded search of --runs inputs per target (default {CAMPAIGN_RUNS})",
     )
-    parser.add_argument("--runs", type=int, help="campaign executions per target")
+    campaign_budget = parser.add_mutually_exclusive_group()
+    campaign_budget.add_argument("--runs", type=int, help="campaign executions per target")
+    campaign_budget.add_argument("--seconds-per-target", type=int, help="campaign search time per target in seconds")
     parser.add_argument("--self-test", action="store_true", help="check report rejection policy without compiling targets")
     parser.add_argument("--no-build", action="store_true", help="reuse only an executable whose source/compiler stamp still matches")
     parser.add_argument("--linux-x64-container", metavar="IMAGE", help="cross-build x64musl and execute in the named Linux container")
@@ -628,7 +673,7 @@ def main() -> None:
     if args.timeout < 1 or args.memory_limit < 1:
         parser.error("--timeout and --memory-limit must be positive")
     host = host_target(args.linux_x64_container)
-    compiler = subprocess.check_output([ROC, "version"], text=True).strip()
+    compiler = compiler_version()
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     if subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True).strip():
         revision += "-dirty"
@@ -648,9 +693,13 @@ def main() -> None:
         selected = list(TARGETS)
 
     if args.mode == "smoke":
-        if args.runs is not None:
-            raise SystemExit("--runs applies to --mode campaign; smoke runs are fixed")
+        if args.runs is not None or args.seconds_per_target is not None:
+            parser.error("--runs and --seconds-per-target apply to --mode campaign")
         budget = Budget(SMOKE_RUNS, SMOKE_SECONDS, SMOKE_SEED, SMOKE_DEADLINE_SECONDS)
+    elif args.seconds_per_target is not None:
+        if args.seconds_per_target < 1:
+            parser.error("--seconds-per-target must be positive")
+        budget = Budget(None, args.seconds_per_target, None, args.seconds_per_target + args.timeout + 60)
     else:
         runs = CAMPAIGN_RUNS if args.runs is None else args.runs
         if runs < 1:
@@ -701,7 +750,7 @@ def main() -> None:
             print(f"FAIL {target.name}: {error}", flush=True)
             failures.append(target.name)
         else:
-            print(f"PASS {target.name} ({command}, {args.mode}, {budget.runs} run cap, workload {elapsed:.1f}s)", flush=True)
+            print(f"PASS {target.name} ({command}, {args.mode}, workload {elapsed:.1f}s)", flush=True)
     (report_root / "lane-summary.json").write_text(json.dumps({"failed_targets": failures,
         "passed_targets": [target.name for target in selected if target.name not in failures]}, indent=2) + "\n")
     if failures:

@@ -1,4 +1,4 @@
-import fuzz.Model
+import star.Model
 import pdf.KernelResourceGraph as Graph
 
 ResourceGraphModel := [].{}
@@ -18,7 +18,7 @@ authored = [2, 1, 2]
 machine : Model.Machine(List(Action), Action)
 machine = {
 	init: [],
-	actions: |history| if (history.len() < 3) edges.map(|edge| Connect(edge)).concat([Use(0), Use(1), Use(2), Retain(0), Retain(1), Retain(2)]) else [],
+	enabled: |history| if (history.len() < 3) edges.map(|edge| Connect(edge)).concat([Use(0), Use(1), Use(2), Retain(0), Retain(1), Retain(2)]) else [],
 	step: |history, action| history.append(action),
 	rules: [
 		Model.always("plan or exact diagnostic agrees with the authored graph", |history| check(authored, history)),

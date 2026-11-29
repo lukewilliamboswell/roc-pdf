@@ -1,4 +1,4 @@
-import fuzz.Fuzz
+import star.Fuzz
 import pdf.Pdf
 
 AssociatedFilesProperty :: [].{

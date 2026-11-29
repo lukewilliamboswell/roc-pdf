@@ -1,4 +1,4 @@
-import fuzz.Model
+import star.Model
 import pdf.KernelContent
 import pdf.KernelFixture
 import pdf.KernelScene
@@ -17,7 +17,7 @@ World : List(Affine)
 machine : Model.Machine(World, Affine)
 machine = {
 	init: [],
-	actions: |world| match world.len() {
+	enabled: |world| match world.len() {
 		0 | 1 => [Rotate, Scale]
 		2 => [Shear, Reflect]
 		_ => []

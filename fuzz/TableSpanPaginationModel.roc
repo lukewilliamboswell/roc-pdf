@@ -1,4 +1,4 @@
-import fuzz.Model
+import star.Model
 import pdf.Document
 import pdf.KernelFacadePages
 import pdf.KernelFacadeTableGrid
@@ -18,7 +18,7 @@ World : { capacity : U64, first : U64, note : U64, footer : [Pending, Set(Bool)]
 machine : Model.Machine(World, Action)
 machine = {
 	init: { capacity: 0, first: 0, note: 0, footer: Pending, policy: Pending },
-	actions: |world| {
+	enabled: |world| {
 		if world.policy == Pending {
 			[Policy(KeepRows), Policy(SplitSpans)]
 		} else if world.capacity == 0 {

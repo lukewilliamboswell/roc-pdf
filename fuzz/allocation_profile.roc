@@ -1,16 +1,17 @@
 app [target] {
-	fuzz: platform "https://github.com/lukewilliamboswell/roc-fuzz/releases/download/0.8.0/BUNcJDHxCd7xLVSe3WBioyXqR6tm1MqXwzwGgtnmqK43.tar.zst",
 	pdf: "../package/all.roc",
+	star: platform "https://github.com/lukewilliamboswell/roc-star/releases/download/0.9.0-rc1/47WEERg4Tv2vSQ2YZhenqkxy2TEE38sJpfUkX1UgsRR8.tar.zst",
 }
 
-import fuzz.Fuzz
+import star.Fuzz
+import star.Star
 import pdf.Pdf
 import ProfileKernels
 import ProfileWorkloads
 
 ## Allocation profiling, not a property campaign. The first input byte selects
 ## one workload: a document (`ProfileWorkloads`), each of whose stages is
-## measured with named `Fuzz.measure!` regions, or, past the documents, a single
+## measured with named `Star.measure!` regions, or, past the documents, a single
 ## kernel (`ProfileKernels`). An empty input runs every workload. `./scripts/profile.py` replays one input
 ## per workload and tabulates the printed `PROFILE` lines, so a change to one
 ## stage can be checked in isolation without the end-to-end suite.
@@ -46,22 +47,22 @@ target = Fuzz.from_bytes!({
 run! : ProfileWorkloads.Workload => U8
 run! = |workload| {
 	name = ProfileWorkloads.name(workload)
-	fonts = Fuzz.measure!("fonts", || ProfileWorkloads.fonts(workload))
+	fonts = Star.measure!("fonts", || ProfileWorkloads.fonts(workload))
 	font_allocs = (fonts.stats.allocs + fonts.stats.reallocs)
 	report!(name, "fonts", font_allocs)
 	match fonts.value {
 		Err(_) => crash "${name}: font registration failed"
 		Ok(setup) => {
-			document = Fuzz.measure!("author", || ProfileWorkloads.document(workload, setup))
+			document = Star.measure!("author", || ProfileWorkloads.document(workload, setup))
 			author_allocs = (document.stats.allocs + document.stats.reallocs)
 			report!(name, "author", author_allocs)
-			prepared = Fuzz.measure!("prepare", || Pdf.prepare(document.value, setup.options))
+			prepared = Star.measure!("prepare", || Pdf.prepare(document.value, setup.options))
 			prepare_allocs = (prepared.stats.allocs + prepared.stats.reallocs)
 			report!(name, "prepare", prepare_allocs)
 			match prepared.value {
 				Err(_) => crash "${name}: prepare failed"
 				Ok(ready) => {
-					emitted = Fuzz.measure!("emit", || Pdf.to_bytes_prepared(ready))
+					emitted = Star.measure!("emit", || Pdf.to_bytes_prepared(ready))
 					emit_allocs = (emitted.stats.allocs + emitted.stats.reallocs)
 					report!(name, "emit", emit_allocs)
 					match emitted.value {
@@ -83,7 +84,7 @@ run! = |workload| {
 run_kernel! : ProfileKernels.Kernel => U8
 run_kernel! = |kernel| {
 	input = (kernel.input)(1)
-	measured = Fuzz.measure!(kernel.name, || (kernel.run)(input))
+	measured = Star.measure!(kernel.name, || (kernel.run)(input))
 	report!(kernel.name, "total", (measured.stats.allocs + measured.stats.reallocs))
 	report!(kernel.name, "output", measured.value)
 	0

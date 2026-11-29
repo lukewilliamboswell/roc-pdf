@@ -1,4 +1,4 @@
-import fuzz.Model
+import star.Model
 import pdf.Color
 import pdf.Image
 import pdf.KernelColor
@@ -22,7 +22,7 @@ World : { leaf : [NoLeaf, Leaf(Leaf)], owners : [Unattached, Owners(Owners)], wr
 machine : Model.Machine(World, Action)
 machine = {
 	init: { leaf: NoLeaf, owners: Unattached, wrappers: 0 },
-	actions: |world| match (world.leaf, world.owners) {
+	enabled: |world| match (world.leaf, world.owners) {
 		(NoLeaf, _) => [Paint(Opaque), Paint(ConstantAlpha), Paint(Isolated), Paint(ImageMask)]
 		(_, Owners(_)) => []
 		(_, Unattached) => {

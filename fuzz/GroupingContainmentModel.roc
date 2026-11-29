@@ -1,4 +1,4 @@
-import fuzz.Model
+import star.Model
 import pdf.KernelSemantics
 import pdf.Semantics
 
@@ -15,7 +15,7 @@ World : { path : List(Role), done : Bool }
 machine : Model.Machine(World, Action)
 machine = {
 	init: { path: [Document], done: False },
-	actions: |world| {
+	enabled: |world| {
 		if world.done {
 			return []
 		}
