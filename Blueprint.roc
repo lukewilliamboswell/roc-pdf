@@ -3,8 +3,8 @@
 # The package compiler is not fetched here. `.roc-version` stays its only pin:
 # CI installs that nightly with the shared verified installer, contributors put it on PATH
 # as `roc`, and the scripts refuse any other compiler. Zig is fetched by digest
-# because the test platform hosts need exactly 0.16.0, and ripgrep because the
-# docs audit needs it and the CI runners do not ship it.
+# for the test platform and the separate roc-star host build, and ripgrep
+# because the docs audit needs it and the CI runners do not ship it.
 app [config] { pf: platform "https://github.com/lukewilliamboswell/roc-blueprint/releases/download/0.15.0-rc.1/FwWWY6PczB7QsUoWKgaLTuBGGajLjfA4MhaLD36sJxrN.tar.zst" }
 
 import pf.Config
@@ -16,8 +16,10 @@ config = [
 	Systems(["x86_64-linux", "aarch64-darwin"]),
 	Environment("package", [Expect(["roc", "python3", "bash", "tar"])]),
 	Environment("dev", [Extend("package"), Programs([Fetch("zig", zig)])]),
+	Environment("roc-star", [Extend("package"), Programs([Fetch("zig-roc-star", zig_roc_star)]), Expect(["curl", "git"])]),
 	Environment("docs", [Extend("package"), Programs([Fetch("rg", ripgrep), Fetch("roc-docs", Recipes.file("https://github.com/lukewilliamboswell/roc-automation/releases/download/tools-0.12.0/roc-docs-{system}"))]), Expect(["realpath", "sh"])]),
 	Shell("default", [Use("dev")]),
+	Task("setup-ci-roc-star", [Use("roc-star"), Run(["bash", "scripts/setup_ci_roc_star.sh"])]),
 	Task("test", [Use("dev"), Run(["python3", "scripts/test.py"])]),
 	Task("fuzz", [Use("dev"), Run(["python3", "scripts/fuzz.py", "--mode", "smoke"])]),
 	Task("fuzz-campaign", [Use("dev"), Run(["python3", "scripts/fuzz.py", "--mode", "campaign"])]),
@@ -39,6 +41,18 @@ zig = |system| {
 		"aarch64-darwin" => Mirrored(Archive("https://pkg.hexops.org/zig/zig-aarch64-macos-0.16.0.tar.xz", TarXz, "zig-aarch64-macos-0.16.0/zig"), ["${base}/zig-aarch64-macos-0.16.0.tar.xz"])
 		_ => Unavailable
 	}
+}
+
+zig_roc_star : System -> Config.Download
+zig_roc_star = |system| {
+	version = "0.17.1"
+	machine = match system {
+		"x86_64-linux" => "x86_64-linux"
+		"aarch64-darwin" => "aarch64-macos"
+		_ => return Unavailable
+	}
+	name = "zig-${machine}-${version}"
+	Archive("https://ziglang.org/download/${version}/${name}.tar.xz", TarXz, "${name}/zig")
 }
 
 ripgrep : System -> Config.Download

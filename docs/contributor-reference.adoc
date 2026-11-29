@@ -233,7 +233,8 @@ machine.
 [cols="1,1",options="header"]
 |===
 |Tool |Source
-|Zig 0.16.0 |Fetched from Hexops with ziglang.org as fallback on `x86_64-linux` and `aarch64-darwin`. Both archives are checked against `Blueprint.lock`.
+|Fixture Zig |Fetched from Hexops with ziglang.org as fallback on `x86_64-linux` and `aarch64-darwin`. Both archives are checked against `Blueprint.lock`.
+|roc-star host Zig |Fetched from ziglang.org and checked against `Blueprint.lock` for `setup-ci-roc-star`.
 |`roc` |Expected on `PATH`; it must be the nightly named in `.roc-version`
 |`python3`, `bash`, `tar` |Expected on `PATH`
 |ripgrep 15.2.0 (`rg`) |Fetched from its GitHub release for the `docs` task, checked against `Blueprint.lock`
@@ -626,12 +627,17 @@ Builds use `--fuzz --specialize=yes --no-cache`, the compiler in
 https://github.com/lukewilliamboswell/roc-pdf/blob/main/.roc-version[`.roc-version`], and the
 https://github.com/lukewilliamboswell/roc-star[roc-star] platform bound by
 https://github.com/lukewilliamboswell/roc-pdf/blob/main/scripts/fuzz.py[`scripts/fuzz.py`].
-The targets name the platform of a roc-star checkout at `../roc-fuzz`, beside
-this repository, with the prebuilt host libraries for your target in
-`platform/targets/`. The platform SHA-256 is the digest of that `platform`
-directory. The executable stamp binds the
-complete local source/asset closure, compiler, target, platform SHA-256, flags
-and executable digest. `--no-build` rejects a changed identity. The suite's
+The fuzz and benchmark apps use the platform at `../roc-fuzz`, with host
+libraries for the current target in `platform/targets/`. On a fresh workspace,
+run `blueprint run setup-ci-roc-star` to fetch the pinned source revision into
+that sibling directory and build the native inputs using roc-star's source
+recipe. The same task provisions CI. For an existing checkout, use its
+`scripts/build_platform.roc` with `--libraries source` and the Zig version in
+that checkout's `Blueprint.lock`.
+
+The platform SHA-256 is the digest of its `platform` directory. The executable
+stamp binds the complete local source/asset closure, compiler, target, platform
+SHA-256, flags and executable digest. `--no-build` rejects a changed identity. The suite's
 source closure includes every member, even when only one member is selected.
 
 
