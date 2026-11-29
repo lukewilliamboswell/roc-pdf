@@ -189,8 +189,8 @@ blueprint run fuzz -- --no-build --jobs 1
 ----
 
 `--no-build` requires the current source closure, compiler, host, uncached
-fuzz flags and binary digest to match the build stamp. Pull request CI runs the
-named observations on Linux. Full CI also validates the native Apple Silicon
-macOS entries. `scripts/profile.py` can measure named allocation regions when
-diagnosing a specific case. Compare profiles only under the same compiler,
-backend, host and counting definition.
+fuzz flags and binary digest to match the build stamp. Linux CI runs the
+same named observations as the local Linux lane. Full CI also validates the
+native Apple Silicon macOS entries. `scripts/profile.py` can measure named
+allocation regions when diagnosing a specific case. Compare profiles only
+under the same compiler, backend, host and counting definition.

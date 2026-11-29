@@ -115,9 +115,6 @@ jobs:
           python3 scripts/test_prepare_ci_source.py
           python3 scripts/prepare_ci_source.py
 
-      - name: Build the pinned roc-star checkout
-        run: blueprint run setup-ci-roc-star
-
       - name: Run spec-defined e2e evidence
         run: blueprint run test -- --compare-baselines --baseline-report .roc-pdf-tmp/ci-baselines.json --improvement-report .roc-pdf-tmp/ci-allocation-improvements.json
 
@@ -185,9 +182,6 @@ jobs:
         run: |
           python3 scripts/test_prepare_ci_source.py
           python3 scripts/prepare_ci_source.py
-
-      - name: Build the pinned roc-star checkout
-        run: blueprint run setup-ci-roc-star
 
       - name: Run property fuzz smoke
         run: blueprint run fuzz

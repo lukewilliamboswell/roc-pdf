@@ -59,9 +59,6 @@ jobs:
         env:
           RUNS: ${{ inputs.runs || '2000' }}
 
-      - name: Build the pinned roc-star checkout
-        run: blueprint run setup-ci-roc-star
-
       - name: Run the bounded campaign
         run: blueprint run fuzz-campaign -- --runs "$RUNS"
         env:
