@@ -38,11 +38,11 @@ class AdmissionTests(unittest.TestCase):
         return self.payload
 
     def check(self, requested="0.3.0", explicit="", **kwargs):
-        check_ci_release(requested, explicit, self.metadata, self.candidate,
-                         fetch=kwargs.pop("fetch", self.fetch), **kwargs)
+        return check_ci_release(requested, explicit, self.metadata, self.candidate,
+                                fetch=kwargs.pop("fetch", self.fetch), **kwargs)
 
     def test_exact_complete_bytes_are_admitted_only_for_ordinary_ci(self):
-        self.check()
+        self.assertTrue(self.check())
         self.assertEqual(self.fetches, [(7, len(self.payload))])
         with self.assertRaisesRegex(ValueError, "move forward"):
             self.check(explicit="0.3.0")
@@ -106,9 +106,17 @@ class AdmissionTests(unittest.TestCase):
         for explicit in ("", "0.3.1"):
             calls = []
             def strict(*args): calls.append(args)
-            self.check("0.3.1", explicit, strict=strict)
+            self.assertFalse(self.check("0.3.1", explicit, strict=strict))
             self.assertEqual(calls, [("0.3.1", "0.3.0", self.metadata["assets"][0]["browser_download_url"])])
         self.assertEqual(self.fetches, [])
+
+    def test_published_compiler_record(self):
+        record = "Compiler: ` Roc compiler version nightly-2026-11-25-d5a4f1e `."
+        self.assertEqual(admission.published_compiler(f"# Release\n\n{record}\n"),
+                         "Roc compiler version nightly-2026-11-25-d5a4f1e")
+        for invalid in ("", f"{record}\n{record}", record.replace(" `.", "\nother=value `.")):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                admission.published_compiler(invalid)
 
     def test_strict_api_failures_propagate_and_breaking_proof_is_retained(self):
         def failed(*_): raise subprocess.CalledProcessError(1, ["roc", "bump"])

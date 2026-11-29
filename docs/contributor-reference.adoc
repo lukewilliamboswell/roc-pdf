@@ -196,6 +196,9 @@ complete package matches the uniquely selected immutable published asset by
 name, length, SHA-256 and complete downloaded bytes. The same admitted file
 then runs through the gallery and archived-example consumers. This establishes
 package identity, not a new API-compatibility or release-eligibility claim.
+CI renders the historical notes with the compiler recorded by the immutable
+release and records the current validation compiler separately in its manifest.
+For a new version, the notes and validation use the same pinned compiler.
 Changed or unverifiable packages fail. Every explicit release request and every
 new-version comparison still uses the strict forward-version/API check above;
 an already published version cannot become a new release through this path.

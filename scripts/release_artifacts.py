@@ -56,18 +56,25 @@ def render_notes(source: str, tag: str) -> str:
     return body
 
 
-def build(tag: str, bundle: Path, docs: Path, revision: str, output: Path) -> None:
+def validate_notes_compiler(notes: str, pinned: str, compiler: str, published_compiler: str) -> str:
+    if compiler != f"Roc compiler version {pinned}":
+        raise ValueError("release compiler differs from .roc-version")
+    notes_compiler = published_compiler or compiler
+    match = re.fullmatch(r"Roc compiler version ([A-Za-z0-9._-]+)", notes_compiler)
+    if not match or f"`{match[1]}`" not in notes:
+        raise ValueError("release notes must state the compiler used for that release")
+    return notes_compiler
+
+
+def build(tag: str, bundle: Path, docs: Path, revision: str, output: Path, *, published_compiler: str = "") -> None:
     version_key(tag)
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise ValueError("release revision must be one full recorded commit SHA")
     source_path = f"docs/releases/{tag}.adoc"
     notes = (ROOT / source_path).read_text()
     pinned = (ROOT / ".roc-version").read_text().strip()
-    if pinned not in notes:
-        raise ValueError("release notes must state the pinned compiler")
     compiler = subprocess.check_output([os.environ.get("ROC", "roc"), "version"], text=True).strip()
-    if pinned not in compiler:
-        raise ValueError("release compiler differs from .roc-version")
+    notes_compiler = validate_notes_compiler(notes, pinned, compiler, published_compiler)
     manual_inventory = json.loads((docs / "manual/source-digests.json").read_text())
     assert manual_inventory["revision"] == revision, "manual source links do not describe the release commit"
     bindings = manual_inventory["release_bindings"][source_path]
@@ -78,7 +85,7 @@ def build(tag: str, bundle: Path, docs: Path, revision: str, output: Path) -> No
     assert f'<span id="revnumber">{tag}</span>' in (docs / "manual/index.html").read_text(), "release manual has the wrong version label"
     output.mkdir(parents=True, exist_ok=True)
     authored = bind_notes(notes, tag, bundle, revision)
-    (output / "release-notes.md").write_text(render_notes(authored + f"\n\nCompiler: `{compiler}`.\n", tag))
+    (output / "release-notes.md").write_text(render_notes(authored + f"\n\nCompiler: `{notes_compiler}`.\n", tag))
     archive = output / f"roc-pdf-docs-{tag}.zip"
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zipped:
         for path in sorted(docs.rglob("*")):
@@ -109,7 +116,7 @@ def build(tag: str, bundle: Path, docs: Path, revision: str, output: Path) -> No
     if len(expanded) > 10 * 1024 * 1024:
         raise ValueError("release package exceeds the compiler's default 10 MiB decompressed-package limit")
     manifest = {"schema_version": 1, "revision": revision, "version": tag, "compiler": compiler,
-                "bundle_expanded_bytes": len(expanded),
+                "notes_compiler": notes_compiler, "bundle_expanded_bytes": len(expanded),
                 "notes_sha256": digest(output / "release-notes.md"),
                 "assets": [{"name": path.name, "size": path.stat().st_size, "sha256": digest(path)} for path in assets]}
     (output / "release-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
@@ -132,7 +139,20 @@ def self_test() -> None:
                 pass
             else:
                 raise AssertionError("invalid release notes admitted")
-    print("PASS release artifact self-test: placeholders, pinned links and incomplete-note rejection")
+    pinned, old = "nightly-current", "nightly-published"
+    compiler = f"Roc compiler version {pinned}"
+    published = f"Roc compiler version {old}"
+    assert validate_notes_compiler(f"`{pinned}`", pinned, compiler, "") == compiler
+    assert validate_notes_compiler(f"`{old}`", pinned, compiler, published) == published
+    for notes, running, published_record in ((f"`{old}`", compiler, ""), (f"`{pinned}`", compiler, published),
+                                              (f"`{old}`", published, published)):
+        try:
+            validate_notes_compiler(notes, pinned, running, published_record)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("incorrect release notes compiler admitted")
+    print("PASS release artifact self-test: placeholders, source links and compiler records")
 
 
 def main() -> None:
@@ -142,6 +162,7 @@ def main() -> None:
     parser.add_argument("--docs", type=Path, default=ROOT / "generated-docs")
     parser.add_argument("--revision")
     parser.add_argument("--output", type=Path, default=ROOT / "dist")
+    parser.add_argument("--published-compiler", default="", help="compiler recorded by the CI check for an identical published bundle")
     parser.add_argument("--latest-notes", action="store_true")
     parser.add_argument("--self-test", action="store_true")
     options = parser.parse_args()
@@ -152,7 +173,8 @@ def main() -> None:
     elif not all((options.tag, options.bundle, options.revision)):
         parser.error("--tag, --bundle and --revision are required")
     else:
-        build(options.tag, options.bundle, options.docs, options.revision, options.output)
+        build(options.tag, options.bundle, options.docs, options.revision, options.output,
+              published_compiler=options.published_compiler)
 
 
 if __name__ == "__main__":
