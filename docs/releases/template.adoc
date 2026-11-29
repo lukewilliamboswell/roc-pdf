@@ -1,0 +1,22 @@
+= roc-pdf <version>
+
+// Copy to <version>.adoc. Remove the prompts and any unused sections.
+// Open with one or two sentences about what changes for document authors.
+
+== Use this release
+
+Install the tested package with Roc `TODO(release)`.
+
+[source,roc]
+----
+pdf: "{package-url}",
+----
+
+Bundle SHA-256 is `{bundle-sha256}`.
+
+// Link a checked example from the manual and describe its expected result.
+
+== Changes
+
+// Describe changed behavior by authoring task. Include migration steps
+// when an existing application needs to change.

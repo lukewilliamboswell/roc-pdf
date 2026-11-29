@@ -1,6 +1,6 @@
 app [target] {
 	pdf: "../package/main.roc",
-	star: platform "../../roc-fuzz/platform/main.roc",
+	star: platform "https://github.com/lukewilliamboswell/roc-star/releases/download/0.9.0-rc1/47WEERg4Tv2vSQ2YZhenqkxy2TEE38sJpfUkX1UgsRR8.tar.zst",
 }
 
 # Sized workloads over the sample documents of the command-line benchmarks.
@@ -36,31 +36,31 @@ defaults = Pdf.Options.default
 target = Star.suite([
 	Bench.workload({
 		name: "flow",
-		sizes: [16, 32, 64, 128, 256],
+		cases: [16, 32, 64, 128, 256],
 		setup: |units| Documents.flow(units, 0),
 		run: |document| generate(document, defaults),
 	}),
 	Bench.workload({
 		name: "flow prepare",
-		sizes: [16, 32, 64, 128, 256],
+		cases: [16, 32, 64, 128, 256],
 		setup: |units| Documents.flow(units, 0),
 		run: |document| prepare(document, defaults),
 	}),
 	Bench.workload({
 		name: "wide table",
-		sizes: [1024, 4096, 16384, 65535],
+		cases: [1024, 4096, 16384, 65535],
 		setup: |units| Documents.wide_table(units, 0),
 		run: |document| generate(document, Documents.wide_table_options),
 	}),
 	Bench.workload({
 		name: "shared jpeg",
-		sizes: [4, 8, 16, 32, 64],
+		cases: [4, 8, 16, 32, 64],
 		setup: |units| Documents.jpeg(units, 0),
 		run: |document| generate(document, defaults),
 	}),
 	Bench.workload({
 		name: "mixed script paragraph",
-		sizes: [512, 1024, 2048, 4096, 8192],
+		cases: [512, 1024, 2048, 4096, 8192],
 		setup: |units| {
 			default_options = match Documents.mixed_script_options() {
 				Ok(options) => options
@@ -74,19 +74,20 @@ target = Star.suite([
 	}),
 	Bench.workload({
 		name: "source block",
-		sizes: [256, 512, 1024, 2048, 4096],
+		cases: [256, 512, 1024, 2048, 4096],
 		setup: |units| Documents.source(units, 0, { lines_per_block: 0, highlight: Bool.True }),
 		run: |document| generate(document, defaults),
 	}),
 	Bench.workload({
 		name: "styled paragraph",
-		sizes: [32, 64, 128, 256, 512],
+		cases: [32, 64, 128, 256, 512],
 		setup: |units| Documents.style(units, 0, 0),
 		run: |document| generate(document, defaults),
 	}),
-	Bench.scenario({
+	Bench.workload({
 		name: "maintenance report",
-		setup: || Documents.flow(128, 0),
+		cases: [128],
+		setup: |units| Documents.flow(units, 0),
 		run: |document| generate(document, defaults),
 	}),
 ])

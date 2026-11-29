@@ -13,7 +13,7 @@ import subprocess
 import tempfile
 import zipfile
 
-from prepare_manual import PROJECT_URL, ROOT, pin_source_links, version_key
+from prepare_manual import PROJECT_URL, ROOT, pin_source_links, release_notes, version_key
 
 
 def digest(path: Path) -> str:
@@ -21,8 +21,7 @@ def digest(path: Path) -> str:
 
 
 def latest_notes() -> str:
-    return max((path.stem for path in (ROOT / "docs/releases").glob("*.adoc")
-                if path.stem != "unreleased"), key=version_key)
+    return release_notes(ROOT / "docs/releases")[0].stem
 
 
 def bind_notes(source: str, tag: str, bundle: Path, revision: str) -> str:

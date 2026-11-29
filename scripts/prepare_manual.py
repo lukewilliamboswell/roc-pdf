@@ -32,6 +32,14 @@ def version_key(version: str) -> tuple[int, int, int, int]:
     return int(major), int(minor), int(patch), int(candidate) if candidate else 10**9
 
 
+def release_notes(directory: Path) -> list[Path]:
+    return sorted(
+        (path for path in directory.glob("*.adoc") if path.stem not in {"unreleased", "template"}),
+        key=lambda path: version_key(path.stem),
+        reverse=True,
+    )
+
+
 def pin_source_links(text: str, revision: str) -> str:
     for route in ("blob", "tree"):
         text = text.replace(f"{PROJECT_URL}/{route}/main/", f"{PROJECT_URL}/{route}/{revision}/")
@@ -98,8 +106,7 @@ def prepare(destination: Path, revision: str, release_version: str | None = None
         record(path)
 
     draft = docs / "releases/unreleased.adoc"
-    releases = sorted((path for path in (docs / "releases").glob("*.adoc") if path != draft),
-                      key=lambda path: version_key(path.stem), reverse=True)
+    releases = release_notes(docs / "releases")
     bindings: dict[str, dict[str, str]] = {}
     listing = []
     if release_version:

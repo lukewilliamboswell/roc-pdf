@@ -130,12 +130,12 @@ allocation and work checks.
 https://github.com/lukewilliamboswell/roc-star[roc-star] `Bench` workloads.
 Each sized workload authors its document outside the measurement, then
 prepares and emits it at four or five sizes. The suite also has a prepare-only
-flow workload and a fixed maintenance report scenario. Each case returns
+flow workload and a maintenance report with one default size. Each case returns
 the prepared plan or emitted bytes to the measurement boundary so the result
 stays live until counting finishes. The command-line apps and the suite build
 the same documents from `benchmarks/Documents.roc`.
 
-The suite builds against the roc-star checkout described in
+The suite builds against the pinned roc-star release described in
 xref:contributor-reference.adoc#contributor-fuzz-suites[fuzz suite ownership].
 Build for speed with debug information and without fuzz instrumentation. Give
 each build a fresh output path:
@@ -156,6 +156,10 @@ contains `bench.json` and a browsable `bench.app.html`. Name workloads to run
 a subset. For repeatability, compare instruction and allocation counts across
 runs and measure time on a quiet machine. Confirm a super-linear growth
 estimate with the command-line app at larger sizes.
+
+Run `blueprint run bench-smoke` to execute one small case of every workload
+with profiling disabled. The smoke task checks for execution failures and
+retains its report under `.roc-pdf-tmp/bench/`.
 
 [#sample-pdf-generation]
 == Sample PDF generation

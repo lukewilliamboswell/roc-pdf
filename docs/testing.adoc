@@ -160,6 +160,11 @@ For a longer local search, choose a target and execution cap explicitly:
 blueprint run fuzz -- --mode campaign --targets jpeg_inspector_mutation --runs 2000 --jobs 1
 ----
 
+Use `--seconds-per-target` in place of `--runs` to spend a fixed amount of
+search time on each selected property. The 20-target inventory takes 30
+minutes of search with `blueprint run fuzz-campaign -- --seconds-per-target 90`.
+Builds and named-example checks take additional time.
+
 Read the run directory printed under `.roc-pdf-tmp/fuzz-artifacts/`. Review
 the build stamp, native host and compiler, target's `report.json`, observation
 completeness and any saved original input. Use the supervisor's `show`,
@@ -174,9 +179,11 @@ raw seeds into writable scratch corpora.
 The native fuzz ratchet limits the combined allocation and reallocation events
 in each named region. Requested and peak live bytes have 10% headroom. The
 named inputs, region inventory, and live allocation and byte counts at region
-boundaries must match. When observations differ within the ceilings, the
-harness records the named measurements and runs exploration separately.
-Both phases must pass. Review repeatable improvements from
+boundaries must match. The harness checks those requirements against each
+supervisor report. If the supervisor's per-metric ceilings stop a run but
+the observations meet the repository's combined event and byte ceilings,
+the harness runs exploration separately. Both phases must pass.
+Review repeatable improvements from
 independent uncached builds before accepting tighter native baselines.
 Explain any raised ceiling in terms of the source or ownership change. The dev
 PDF fixture ledger records separate allocation, byte and work evidence.

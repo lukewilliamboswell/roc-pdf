@@ -135,7 +135,6 @@ def main() -> None:
     args = parser.parse_args()
 
     WORK.mkdir(parents=True, exist_ok=True)
-    fuzz_lane.resolve_platform()
     try:
         fuzz_lane.validate_platform_header(SOURCE.read_text())
     except fuzz_lane.LaneFailure as error:
@@ -144,7 +143,7 @@ def main() -> None:
     binary = WORK / f"allocation_profile-{host}-{args.opt}-roc-star-{fuzz_lane.PLATFORM_RELEASE}"
     stamp = binary.with_name(binary.name + ".build.json")
     profile_target = fuzz_lane.Target("allocation_profile", 1, "allocation_profile")
-    compiler = subprocess.check_output([ROC, "version"], text=True).strip()
+    compiler = fuzz_lane.compiler_version()
     build_identity = {"source_sha256": fuzz_lane.source_digest(profile_target), "compiler": compiler,
                       "target": host, "platform_sha256": fuzz_lane.PLATFORM_SHA256, "profile": args.opt,
                       "specialization": "yes"}

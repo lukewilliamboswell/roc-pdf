@@ -118,6 +118,9 @@ jobs:
       - name: Run spec-defined e2e evidence
         run: blueprint run test -- --compare-baselines --baseline-report .roc-pdf-tmp/ci-baselines.json --improvement-report .roc-pdf-tmp/ci-allocation-improvements.json
 
+      - name: Run benchmark workload smoke
+        run: blueprint run bench-smoke
+
       - name: Preserve exact allocation and functional diagnostics
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -128,6 +131,7 @@ jobs:
             .roc-pdf-tmp/ci-baselines.json
             .roc-pdf-tmp/ci-allocation-improvements.json
             .roc-pdf-tmp/logs/
+            .roc-pdf-tmp/bench/smoke.*/report/bench.json
           if-no-files-found: warn
           retention-days: 14
 
