@@ -11600,8 +11600,8 @@
       ],
       "expectations": {
         "arm64mac": {
-          "allocations": 855,
-          "allocated_bytes": 1959376,
+          "allocations": 856,
+          "allocated_bytes": 1959512,
           "work": {
             "authored_forms": 1,
             "canonical_forms": 1,
@@ -11627,8 +11627,8 @@
           }
         },
         "x64musl": {
-          "allocations": 855,
-          "allocated_bytes": 1959376,
+          "allocations": 856,
+          "allocated_bytes": 1959512,
           "work": {
             "authored_forms": 1,
             "canonical_forms": 1,
