@@ -21,6 +21,9 @@ tools against `Blueprint.lock`. The
 xref:contributor-reference.adoc#contributor-blueprint[tooling reference]
 lists host prerequisites and the available tasks.
 
+Set up the xref:contributor-reference.adoc#contributor-fuzz-suites[local roc-star platform]
+before running the test and fuzz tasks.
+
 [source,sh]
 ----
 blueprint check
