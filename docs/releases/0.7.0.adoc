@@ -1,0 +1,22 @@
+[#release-0-7-0]
+= roc-pdf 0.7.0
+
+This release updates the tested Roc compiler to
+`nightly-2026-11-27-f79ae91`. Existing `Pdf` calls and the checked example
+outputs carry over from 0.6.0.
+
+== Use this release
+
+Install Roc `nightly-2026-11-27-f79ae91` and update the package entry in
+your application header.
+
+[source,roc]
+----
+pdf: "{package-url}",
+----
+
+Bundle SHA-256 is `{bundle-sha256}`.
+
+Download the examples archive from this release and run `roc run main.roc`
+in `examples/audit-log/`. It writes `audit-log.pdf` with 72 audit lines
+and PDF/A-4 and PDF/UA-2 declarations.
