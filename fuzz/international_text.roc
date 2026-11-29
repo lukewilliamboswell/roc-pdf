@@ -1,6 +1,6 @@
 app [target] {
-	star: platform "../../roc-fuzz/platform/main.roc",
 	pdf: "../package/all.roc",
+	star: platform "../../roc-fuzz/platform/main.roc",
 }
 
 import star.Fuzz

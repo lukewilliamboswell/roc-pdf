@@ -81,8 +81,8 @@ https://pdf-issues.pdfa.org/32000-2-2020/clause07.html#H7.9.6[ISO 32000-2 §7.9.
   output scopes. The concatenated replacement text can be correct even when a
   character belongs to the wrong marked-content sequence.
 . *Match the tool to the domain.* Model exhausts small histories. Record
-  action and depth bounds, check exhaustion and meaningful goals, and key
-  states by every fact needed by later actions or observations. Solve
+  event and depth bounds, check exhaustion and meaningful goals, and key
+  states by every fact needed by later events or observations. Solve
   proves integer laws over a declared domain. Use the production arithmetic
   terms where practical and pass a concrete boundary value or a solver
   witness through the actual caller. The dense-span proof passes both a

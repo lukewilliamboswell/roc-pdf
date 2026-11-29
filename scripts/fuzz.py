@@ -416,7 +416,8 @@ def fuzz_target(target: Target, binary: Path, budget: Budget, timeout: int, memo
     provenance = {"source_revision": revision, "roc_version": compiler,
                   "platform_release": PLATFORM_RELEASE, "platform_sha256": PLATFORM_SHA256}
     configuration = {"invocation_deadline_ms": timeout * 1000, "campaign_deadline_ms": None,
-                     "leak_detection": True, "detailed_capture": False, "corpus": None, "exploration_options": []}
+                     "leak_detection": True, "detailed_capture": False, "corpus": None, "exploration_options": [],
+                     "performance_options": []}
     if command == "run":
         corpus = corpus_for(target)
         configuration["corpus"] = str(corpus)
@@ -494,7 +495,7 @@ def self_test() -> None:
                   "platform_release": PLATFORM_RELEASE, "platform_sha256": PLATFORM_SHA256}
     configuration = {"invocation_deadline_ms": 10000, "campaign_deadline_ms": 16000,
                      "leak_detection": True, "detailed_capture": False, "corpus": "selected-corpus",
-                     "exploration_options": ["-runs=64", "-max_len=524288"]}
+                     "exploration_options": ["-runs=64", "-max_len=524288"], "performance_options": []}
     passed["configuration"] = configuration
     baseline = "example-baseline.json"
     passed.update(provenance=provenance, baseline_path=baseline)

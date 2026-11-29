@@ -48,7 +48,7 @@ target = Star.suite([
 	}),
 	Bench.workload({
 		name: "wide table",
-		sizes: [256, 512, 1024, 2048, 4096],
+		sizes: [1024, 4096, 16384, 65535],
 		setup: |units| Documents.wide_table(units, 0),
 		run: |document| generate(document, Documents.wide_table_options),
 	}),
@@ -60,10 +60,11 @@ target = Star.suite([
 	}),
 	Bench.workload({
 		name: "mixed script paragraph",
-		sizes: [128, 256, 512, 1024, 2048],
-		setup: |units| { document: Documents.mixed_script(units, 0), options: Documents.mixed_script_options() },
+		sizes: [512, 1024, 2048, 4096, 8192],
+		setup: |units| { units, document: Documents.mixed_script(units, 0), options: Documents.mixed_script_options() },
 		run: |input| match input.options {
-			Ok(options) => generate(input.document, options)
+			# Every Latin or Han character starts a script run.
+			Ok(options) => generate(input.document, { ..options, budgets: { ..options.budgets, max_source_script_runs: 4 * input.units } })
 			Err(error) => crash "font registration failed: ${Str.inspect(error)}"
 		},
 	}),
