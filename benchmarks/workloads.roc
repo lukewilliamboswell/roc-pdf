@@ -13,20 +13,20 @@ import pdf.Document
 import pdf.Pdf
 import Documents
 
-## Prepare and emit `document` with `options`, returning the emitted length.
-generate : Document, Pdf.Options -> U64
+## Prepare and emit `document` with `options`.
+generate : Document, Pdf.Options -> List(U8)
 generate = |document, options| match Pdf.prepare(document, options) {
 	Ok(prepared) => match Pdf.to_bytes_prepared(prepared) {
-		Ok(bytes) => bytes.len()
+		Ok(bytes) => bytes
 		Err(error) => crash "emission failed: ${Str.inspect(error)}"
 	}
 	Err(error) => crash "preparation failed: ${Str.inspect(error)}"
 }
 
 ## Prepare `document` with `options` and stop before emission.
-prepare : Document, Pdf.Options -> U64
+prepare : Document, Pdf.Options -> Pdf.Prepared
 prepare = |document, options| match Pdf.prepare(document, options) {
-	Ok(_) => 1
+	Ok(prepared) => prepared
 	Err(error) => crash "preparation failed: ${Str.inspect(error)}"
 }
 
@@ -61,12 +61,16 @@ target = Star.suite([
 	Bench.workload({
 		name: "mixed script paragraph",
 		sizes: [512, 1024, 2048, 4096, 8192],
-		setup: |units| { units, document: Documents.mixed_script(units, 0), options: Documents.mixed_script_options() },
-		run: |input| match input.options {
+		setup: |units| {
+			default_options = match Documents.mixed_script_options() {
+				Ok(options) => options
+				Err(error) => crash "font registration failed: ${Str.inspect(error)}"
+			}
 			# Every Latin or Han character starts a script run.
-			Ok(options) => generate(input.document, { ..options, budgets: { ..options.budgets, max_source_script_runs: 4 * input.units } })
-			Err(error) => crash "font registration failed: ${Str.inspect(error)}"
+			options = { ..default_options, budgets: { ..default_options.budgets, max_source_script_runs: 4 * units } }
+			{ document: Documents.mixed_script(units, 0), options }
 		},
+		run: |{ document, options }| generate(document, options),
 	}),
 	Bench.workload({
 		name: "source block",

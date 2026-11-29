@@ -129,10 +129,11 @@ allocation and work checks.
 `benchmarks/workloads.roc` measures the sample documents as
 https://github.com/lukewilliamboswell/roc-star[roc-star] `Bench` workloads.
 Each sized workload authors its document outside the measurement, then
-prepares and emits it at five sizes, so the report shows how each cost and
-each Roc function grows with the size. The suite also has a prepare-only
-flow workload and a fixed maintenance report scenario. The documents are the
-ones the command-line apps below build, from `benchmarks/Documents.roc`.
+prepares and emits it at four or five sizes. The suite also has a prepare-only
+flow workload and a fixed maintenance report scenario. Each case returns
+the prepared plan or emitted bytes to the measurement boundary so the result
+stays live until counting finishes. The command-line apps and the suite build
+the same documents from `benchmarks/Documents.roc`.
 
 The suite builds against the roc-star checkout described in
 xref:contributor-reference.adoc#contributor-fuzz-suites[fuzz suite ownership].
@@ -143,17 +144,17 @@ without fuzz instrumentation, and give each build a fresh output path:
 ----
 mkdir -p .roc-pdf-tmp/bench
 roc build --debug benchmarks/workloads.roc --output=.roc-pdf-tmp/bench/workloads-01
-.roc-pdf-tmp/bench/workloads-01 bench
-.roc-pdf-tmp/bench/workloads-01 bench flow "wide table"
+.roc-pdf-tmp/bench/workloads-01 bench --output=.roc-pdf-tmp/bench/all-01
+.roc-pdf-tmp/bench/workloads-01 bench flow "wide table" --output=.roc-pdf-tmp/bench/selected-01
 ----
 
-`bench` prints, for each case, the median retired instructions, time, cycles
-and allocations of the measured run, then the fitted growth of each workload
-and its fastest-growing functions. It writes `bench.json` and a browsable
-`bench.app.html` under `.roc-star/bench/`. Name workloads to run a subset.
-Instruction and allocation counts repeat closely from run to run; compare
-times only on a quiet machine. A super-linear verdict is a lead to confirm
-with the command-line app at larger sizes, not a pass or fail result.
+`bench` prints median retired instructions, time, cycles, allocation events
+and requested bytes for each case. It reports fitted growth for each workload
+and highlights the fastest-growing functions. The chosen output directory
+contains `bench.json` and a browsable `bench.app.html`. Name workloads to run
+a subset. For repeatability, compare instruction and allocation counts across
+runs and measure time on a quiet machine. Confirm a super-linear growth
+estimate with the command-line app at larger sizes.
 
 [#sample-pdf-generation]
 == Sample PDF generation
