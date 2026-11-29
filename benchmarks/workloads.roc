@@ -1,0 +1,87 @@
+app [target] {
+	pdf: "../package/main.roc",
+	star: platform "../../roc-fuzz/platform/main.roc",
+}
+
+# Sized workloads over the sample documents of the command-line benchmarks.
+# Each case authors its document outside the measurement, then prepares and
+# emits it. See docs/contributor-benchmarks.adoc#benchmark-workloads.
+
+import star.Bench
+import star.Star
+import pdf.Document
+import pdf.Pdf
+import Documents
+
+## Prepare and emit `document` with `options`, returning the emitted length.
+generate : Document, Pdf.Options -> U64
+generate = |document, options| match Pdf.prepare(document, options) {
+	Ok(prepared) => match Pdf.to_bytes_prepared(prepared) {
+		Ok(bytes) => bytes.len()
+		Err(error) => crash "emission failed: ${Str.inspect(error)}"
+	}
+	Err(error) => crash "preparation failed: ${Str.inspect(error)}"
+}
+
+## Prepare `document` with `options` and stop before emission.
+prepare : Document, Pdf.Options -> U64
+prepare = |document, options| match Pdf.prepare(document, options) {
+	Ok(_) => 1
+	Err(error) => crash "preparation failed: ${Str.inspect(error)}"
+}
+
+defaults : Pdf.Options
+defaults = Pdf.Options.default
+
+target = Star.suite([
+	Bench.workload({
+		name: "flow",
+		sizes: [16, 32, 64, 128, 256],
+		setup: |units| Documents.flow(units, 0),
+		run: |document| generate(document, defaults),
+	}),
+	Bench.workload({
+		name: "flow prepare",
+		sizes: [16, 32, 64, 128, 256],
+		setup: |units| Documents.flow(units, 0),
+		run: |document| prepare(document, defaults),
+	}),
+	Bench.workload({
+		name: "wide table",
+		sizes: [256, 512, 1024, 2048, 4096],
+		setup: |units| Documents.wide_table(units, 0),
+		run: |document| generate(document, Documents.wide_table_options),
+	}),
+	Bench.workload({
+		name: "shared jpeg",
+		sizes: [4, 8, 16, 32, 64],
+		setup: |units| Documents.jpeg(units, 0),
+		run: |document| generate(document, defaults),
+	}),
+	Bench.workload({
+		name: "mixed script paragraph",
+		sizes: [128, 256, 512, 1024, 2048],
+		setup: |units| { document: Documents.mixed_script(units, 0), options: Documents.mixed_script_options() },
+		run: |input| match input.options {
+			Ok(options) => generate(input.document, options)
+			Err(error) => crash "font registration failed: ${Str.inspect(error)}"
+		},
+	}),
+	Bench.workload({
+		name: "source block",
+		sizes: [256, 512, 1024, 2048, 4096],
+		setup: |units| Documents.source(units, 0, { lines_per_block: 0, highlight: Bool.True }),
+		run: |document| generate(document, defaults),
+	}),
+	Bench.workload({
+		name: "styled paragraph",
+		sizes: [32, 64, 128, 256, 512],
+		setup: |units| Documents.style(units, 0, 0),
+		run: |document| generate(document, defaults),
+	}),
+	Bench.scenario({
+		name: "maintenance report",
+		setup: || Documents.flow(128, 0),
+		run: |document| generate(document, defaults),
+	}),
+])

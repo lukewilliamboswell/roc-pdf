@@ -4,7 +4,7 @@ app [main!] {
 	weaver: "https://github.com/lukewilliamboswell/weaver/releases/download/0.11.0/7CdYzjBAJmprmnK45oTpmH6BXt76ZASN2Ck5uZQEoWsK.tar.zst",
 }
 
-import Bench
+import Harness
 import pdf.Document
 import pdf.Pdf
 import weaver.Cli
@@ -12,11 +12,11 @@ import weaver.Opt
 
 main! = |args| {
 	builder = Cli.weave(
-		Bench.common_args(8),
+		Harness.common_args(8),
 		Opt.number_single({ short: "", long: "slots", help: "Reserved-width scalar slots in the running header, from 1 to 1024.", default: Value(256) }, parse_slots),
 		|common, workload| { common, workload },
 	)
-	Bench.run_configured!(
+	Harness.run_configured!(
 		args,
 		{
 			name: "pdf-furniture-bench",
