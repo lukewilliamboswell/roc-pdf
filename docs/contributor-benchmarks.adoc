@@ -137,20 +137,21 @@ the same documents from `benchmarks/Documents.roc`.
 
 The suite builds against the roc-star checkout described in
 xref:contributor-reference.adoc#contributor-fuzz-suites[fuzz suite ownership].
-Measurement runs on Apple Silicon macOS. Build with debug information and
-without fuzz instrumentation, and give each build a fresh output path:
+Build for speed with debug information and without fuzz instrumentation. Give
+each build a fresh output path:
 
 [source,sh]
 ----
 mkdir -p .roc-pdf-tmp/bench
-roc build --debug benchmarks/workloads.roc --output=.roc-pdf-tmp/bench/workloads-01
+roc build --opt=speed --debug benchmarks/workloads.roc --output=.roc-pdf-tmp/bench/workloads-01
 .roc-pdf-tmp/bench/workloads-01 bench --output=.roc-pdf-tmp/bench/all-01
 .roc-pdf-tmp/bench/workloads-01 bench flow "wide table" --output=.roc-pdf-tmp/bench/selected-01
 ----
 
-`bench` prints median retired instructions, time, cycles, allocation events
-and requested bytes for each case. It reports fitted growth for each workload
-and highlights the fastest-growing functions. The chosen output directory
+`bench` prints median time, allocation events and requested bytes for each
+case. On Apple Silicon macOS it also reports retired instructions and cycles.
+It reports fitted growth for each workload and highlights the fastest-growing
+functions. The chosen output directory
 contains `bench.json` and a browsable `bench.app.html`. Name workloads to run
 a subset. For repeatability, compare instruction and allocation counts across
 runs and measure time on a quiet machine. Confirm a super-linear growth
