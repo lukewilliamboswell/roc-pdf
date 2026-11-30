@@ -161,6 +161,27 @@ Run `blueprint run bench-smoke` to execute one small case of every workload
 with profiling disabled. The smoke task checks for execution failures and
 retains its report under `.roc-pdf-tmp/bench/`.
 
+[#interactive-benchmark-suite-report]
+=== Open an interactive suite report
+
+Place a roc-star checkout beside roc-pdf in a directory named `roc-star`.
+Use a checkout with the
+https://github.com/lukewilliamboswell/roc-star/pull/133[suite reporting changes]
+and the native platform built for your machine. From roc-pdf, use the compiler
+pinned in `.roc-version`:
+
+[source,sh]
+----
+mkdir -p .roc-pdf-tmp/bench
+roc build --opt=speed --debug benchmarks/suite_report.roc --output=.roc-pdf-tmp/bench/suite-report
+.roc-pdf-tmp/bench/suite-report suite --db=.roc-pdf-tmp/bench/pdf-suite.sqlite --source-dir="$PWD"
+.roc-pdf-tmp/bench/suite-report serve .roc-pdf-tmp/bench/pdf-suite.sqlite
+----
+
+Open a workload in the report to compare case sizes, allocation counts and
+sampled functions. Use a fresh database path for each run or reopen an existing
+database with `serve`.
+
 [#sample-pdf-generation]
 == Sample PDF generation
 
