@@ -29,6 +29,10 @@ KernelLatinShape :: [].{
 		range : KernelUnicode.UnicodeRange,
 	}
 
+	## The source walk validates both endpoints. The Inter Latin proof
+	## uses the same subtraction on symbolic offsets.
+	span_length = |{ start, end }| end.minus_wrap(start)
+
 	default_max_scalars : U64
 	default_max_scalars = 16384
 
