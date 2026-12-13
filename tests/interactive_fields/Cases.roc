@@ -118,38 +118,38 @@ rejections : U64 -> Try(Cases.Stats, Pdf.Error)
 rejections = |count| {
 	origin = { x: Layout.Unit.points(56), y: Layout.Unit.points(650) }
 	samples = [
-		(Intake.document(False), Pdf.Options.{}, "form.profile", "pages[0].placements[2].field"),
-		(Intake.document(False), Pdf.Options.{ profile: Archive }, "form.profile", "pages[0].placements[2].field"),
-		(Intake.document(False), Pdf.Options.{ profile: Standard }, "form.profile", "pages[0].placements[2].field"),
-		(Intake.document(True), options, "form.text.duplicate_id", "pages[0].placements[3].field.id"),
-		(single({ id: "name.with.dot", label: "Name", width: 200 }, origin), options, "form.text.id", "pages[0].placements[1].field.id"),
-		(single({ id: "name", label: " ", width: 200 }, origin), options, "form.text.label", "pages[0].placements[1].field.label"),
-		(single({ id: "name", label: "Name", width: 200, value: Prefilled("é") }, origin), options, "form.text.value", "pages[0].placements[1].field.value"),
-		(single({ id: "name", label: "Name", width: 200, value: Prefilled(Str.from_utf8(List.repeat(65, 65)) ?? "") }, origin), options, "form.text.value", "pages[0].placements[1].field.value"),
-		(single({ id: "name", label: "Name", width: 48, value: Prefilled("WWWWWWWW") }, origin), options, "form.text.fit", "pages[0].placements[1].field.value"),
-		(single({ id: "name", label: "Name", width: 47.999 }, origin), options, "form.text.frame", "pages[0].placements[1]"),
-		(single({ id: "name", label: "Name", width: 48 }, { x: Layout.Unit.millipoints(547001), y: 794 }), options, "form.text.frame", "pages[0].placements[1]"),
-		(Pdf.document({ title: "No fields", language: "en", contents: [Pdf.paragraph("No fields")] }), options, "form.fields_required", "options.profile"),
+		{ document: Intake.document(False), selection: Pdf.Options.{}, feature: "form.profile", path: "pages[0].placements[2].field" },
+		{ document: Intake.document(False), selection: Pdf.Options.{ profile: Archive }, feature: "form.profile", path: "pages[0].placements[2].field" },
+		{ document: Intake.document(False), selection: Pdf.Options.{ profile: Standard }, feature: "form.profile", path: "pages[0].placements[2].field" },
+		{ document: Intake.document(True), selection: options, feature: "form.text.duplicate_id", path: "pages[0].placements[3].field.id" },
+		{ document: single({ id: "name.with.dot", label: "Name", width: 200 }, origin), selection: options, feature: "form.text.id", path: "pages[0].placements[1].field.id" },
+		{ document: single({ id: "name", label: " ", width: 200 }, origin), selection: options, feature: "form.text.label", path: "pages[0].placements[1].field.label" },
+		{ document: single({ id: "name", label: "Name", width: 200, value: Prefilled("é") }, origin), selection: options, feature: "form.text.value", path: "pages[0].placements[1].field.value" },
+		{ document: single({ id: "name", label: "Name", width: 200, value: Prefilled(Str.repeat("A", 65)) }, origin), selection: options, feature: "form.text.value", path: "pages[0].placements[1].field.value" },
+		{ document: single({ id: "name", label: "Name", width: 48, value: Prefilled("WWWWWWWW") }, origin), selection: options, feature: "form.text.fit", path: "pages[0].placements[1].field.value" },
+		{ document: single({ id: "name", label: "Name", width: 47.999 }, origin), selection: options, feature: "form.text.frame", path: "pages[0].placements[1]" },
+		{ document: single({ id: "name", label: "Name", width: 48 }, { x: Layout.Unit.millipoints(547001), y: 794 }), selection: options, feature: "form.text.frame", path: "pages[0].placements[1]" },
+		{ document: Pdf.document({ title: "No fields", language: "en", contents: [Pdf.paragraph("No fields")] }), selection: options, feature: "form.fields_required", path: "options.profile" },
 	]
-	for (document, selection, feature, path) in samples {
-		if !rejects(Pdf.prepare(document, selection), feature, path)
-			or !rejects(Pdf.to_bytes_with(document, selection), feature, path)
-			or !rejects(Pdf.to_chunks_with(document, selection), feature, path)
-			or !rejects(Pdf.prepare_with_report(document, { options: selection }), feature, path) {
+	for { document, selection, feature, path } in samples {
+		if !has_rejection(Pdf.prepare(document, selection), feature, path)
+			or !has_rejection(Pdf.to_bytes_with(document, selection), feature, path)
+			or !has_rejection(Pdf.to_chunks_with(document, selection), feature, path)
+			or !has_rejection(Pdf.prepare_with_report(document, { options: selection }), feature, path) {
 			crash "expected atomic form rejection: ${feature} at ${path}"
 		}
 	}
 	# The width and both page endpoint checks meet at an accepted boundary.
 	_ = Pdf.prepare(single({ id: "name", label: "Name", width: 48 }, { x: Layout.Unit.points(547), y: 794 }), options)?
 	_ = Pdf.prepare(scale_document(128), options)?
-	if !rejects(Pdf.prepare(scale_document(count), options), "form.text.count", "pages") {
+	if !has_rejection(Pdf.prepare(scale_document(count), options), "form.text.count", "pages") {
 		crash "form field-count budget must reject"
 	}
 	evidence(Intake.document(False), options, samples.len() * 4 + 1)
 }
 
-rejects : Try(a, Pdf.Error), Str, Str -> Bool
-rejects = |result, feature, path| match result {
+has_rejection : Try(a, Pdf.Error), Str, Str -> Bool
+has_rejection = |result, feature, path| match result {
 	Err(InvalidDocument({ diagnostics: [{ feature: Feature(actual), details: [location], .. }], truncation: Complete, .. })) => actual == feature and location == path
 	_ => False
 }
@@ -208,19 +208,19 @@ checkbox_rejections = |_| {
 	field = Pdf.CheckboxProps.{ id: "visit", label: "Request a site visit" }
 	valid = one_checkbox(field, origin)
 	samples = [
-		(valid, Pdf.Options.{}, "form.profile", "pages[0].placements[1].field"),
-		(valid, Pdf.Options.{ profile: Standard }, "form.profile", "pages[0].placements[1].field"),
-		(Intake.mixed_document(True), options, "form.checkbox.duplicate_id", "pages[0].placements[5].field.id"),
-		(one_checkbox({ id: "visit.option", label: "Request a site visit" }, origin), options, "form.checkbox.id", "pages[0].placements[1].field.id"),
-		(one_checkbox({ id: "visit", label: "   " }, origin), options, "form.checkbox.label", "pages[0].placements[1].field.label"),
-		(one_checkbox(field, { x: Layout.Unit.millipoints(329001), y: 650 }), options, "form.checkbox.frame", "pages[0].placements[1]"),
-		(one_checkbox(field, { x: 56, y: Layout.Unit.millipoints(818001) }), options, "form.checkbox.frame", "pages[0].placements[1]"),
-		(mixed_scale(129), options, "form.count", "pages"),
+		{ document: valid, selection: Pdf.Options.{}, feature: "form.profile", path: "pages[0].placements[1].field" },
+		{ document: valid, selection: Pdf.Options.{ profile: Standard }, feature: "form.profile", path: "pages[0].placements[1].field" },
+		{ document: Intake.mixed_document(True), selection: options, feature: "form.checkbox.duplicate_id", path: "pages[0].placements[5].field.id" },
+		{ document: one_checkbox({ id: "visit.option", label: "Request a site visit" }, origin), selection: options, feature: "form.checkbox.id", path: "pages[0].placements[1].field.id" },
+		{ document: one_checkbox({ id: "visit", label: "   " }, origin), selection: options, feature: "form.checkbox.label", path: "pages[0].placements[1].field.label" },
+		{ document: one_checkbox(field, { x: Layout.Unit.millipoints(329001), y: 650 }), selection: options, feature: "form.checkbox.frame", path: "pages[0].placements[1]" },
+		{ document: one_checkbox(field, { x: 56, y: Layout.Unit.millipoints(818001) }), selection: options, feature: "form.checkbox.frame", path: "pages[0].placements[1]" },
+		{ document: mixed_scale(129), selection: options, feature: "form.count", path: "pages" },
 	]
-	for (document, selection, feature, path) in samples {
-		if !rejects(Pdf.prepare(document, selection), feature, path)
-			or !rejects(Pdf.to_bytes_with(document, selection), feature, path)
-			or !rejects(Pdf.to_chunks_with(document, selection), feature, path) {
+	for { document, selection, feature, path } in samples {
+		if !has_rejection(Pdf.prepare(document, selection), feature, path)
+			or !has_rejection(Pdf.to_bytes_with(document, selection), feature, path)
+			or !has_rejection(Pdf.to_chunks_with(document, selection), feature, path) {
 			crash "expected atomic checkbox rejection: ${feature} at ${path}"
 		}
 	}
