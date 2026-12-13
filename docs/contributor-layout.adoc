@@ -227,7 +227,7 @@ for the pinned dev backend. No other backend result is used or claimed.
 [#contributor-roc-font]
 === Packaged roc-font families and asset provenance
 
-The facade gets its packaged static font programs and shaping tables from roc-font 0.2.0. The immutable source-oracle assets in `vendor/fonts/roc-font/static/` let independent checks compare emitted subsets with the exact package inputs. Preserve the license and source pins with those assets.
+The facade gets its packaged static font programs and shaping tables from roc-font. The immutable source-oracle assets in `vendor/fonts/roc-font/static/` let independent checks compare emitted subsets with the exact package inputs. Preserve the license and source pins with those assets.
 
 The ordinary facade resolves exact family and style requirements before shaping. A fixed demand set records the needed package faces and only those faces are inspected. Registry construction consumes its accumulator and extracts the scalar handle before the next append. Exact work records count inspections, registered font bytes and inline and source traversal. Font descriptors consume validated source style-link, fixed-pitch and italic-angle facts. Keep the exact 16.16 angle in font-leaf identity and emission rather than converting to whole degrees.
 
@@ -560,7 +560,7 @@ Logical requests preserve authored text and semantic ownership across line wrapp
 
 The bilingual invoice uses Unicode 18.0.0 analysis from Unicode 4.4.0
 (UAX #9 revision 52, UAX #14 revision 57 and UAX #29 revision 49) and
-roc-font 0.2.0 shaping. Earlier checked-in Unicode vectors continue to
+roc-font shaping. Earlier checked-in Unicode vectors continue to
 exercise their pinned cases. UAX #24 script facts are intersected with
 paragraph levels and authored occurrences. Coverage then uses the caller's
 ordered exact faces. The shaper uses the provider's default features with
@@ -596,7 +596,7 @@ The exact UTF-8 inputs and profile cases are in https://github.com/lukewilliambo
 
 The supplier invoice exercises initial, medial, final and isolated forms
 with the audited IBM Plex Sans Arabic Regular font. The Arabic shaper uses
-Unicode 18.0.0 DerivedJoiningType supplied by roc-font 0.2.0 and OpenType
+Unicode 18.0.0 DerivedJoiningType supplied by roc-font and OpenType
 Arabic joining and contextual substitutions. The production adapter checks
 all positions, glyph IDs and cluster ranges in `U+0627 U+0644 U+0633 U+0644 U+0627 U+0645` against HarfBuzz
 14.6.0 with the exact face, Arab, ar, RTL and default features. The checked

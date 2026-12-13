@@ -31,11 +31,11 @@ satisfy the pin. `package/main.roc` and `package/all.roc` declare the same depen
 | `roc-lang/unicode` | 4.4.0 | [9qGDBYdjWTJFMhauxdUMpWHDQuzRd4E4E2dtBDHNffnS.tar.zst](https://github.com/roc-lang/unicode/releases/download/4.4.0/9qGDBYdjWTJFMhauxdUMpWHDQuzRd4E4E2dtBDHNffnS.tar.zst) | `73a7d30b8e93e08bab73b9f548df3416bda3a06c6358ba020e12c2d4d5eaddbc` | UPL-1.0 | Scalar, segmentation, bidirectional, and case analysis |
 | `lukewilliamboswell/roc-deflate` | 0.4.0-rc4 | [FoGWbhCP9K1Qk7HA9wcSxHYTpiwTHmCpfNUZx7rAGSSk.tar.zst](https://github.com/lukewilliamboswell/roc-deflate/releases/download/0.4.0-rc4/FoGWbhCP9K1Qk7HA9wcSxHYTpiwTHmCpfNUZx7rAGSSk.tar.zst) | `ef6d916b1629440ef0dab40e8416014dac227aeb60c2ecf19f2a28ecddf6d77d` | Apache-2.0 | DEFLATE compression behind `package/KernelDeflate.roc` |
 
-`roc-font` 0.2.0 resolves to commit
-[`e9f8dbc3302fb59b9172710f8c01da51bcd8b999`](https://github.com/lukewilliamboswell/roc-font/tree/e9f8dbc3302fb59b9172710f8c01da51bcd8b999)
-and the [immutable package archive](https://github.com/lukewilliamboswell/roc-font/releases/download/0.2.0/FQLdPYwz6xJD3n7Bg3Y8ACd3Aym4aYvBGybd9Z3tAnjN.tar.zst)
-(SHA-256 `a094838edc5f3943c889f52761ecaf724f5d268e1294136d055fd817a6f54f59`).
-The release's [license and notices](https://github.com/lukewilliamboswell/roc-font/tree/e9f8dbc3302fb59b9172710f8c01da51bcd8b999#license)
+`roc-font` 0.3.0 resolves to commit
+[`088422d75e87392799faba085c9e2fd21a9683f1`](https://github.com/lukewilliamboswell/roc-font/tree/088422d75e87392799faba085c9e2fd21a9683f1)
+and the [immutable package archive](https://github.com/lukewilliamboswell/roc-font/releases/download/0.3.0/2ofTgesjS6payq9QQBJF3azSxoDW4EEjmvLVYDC8xJN8.tar.zst)
+(SHA-256 `7f007de06031413bb02f1fb33b50f1c3d80fe29611827e1976899fbfca95fdcc`).
+The release's [license and notices](https://github.com/lukewilliamboswell/roc-font/blob/088422d75e87392799faba085c9e2fd21a9683f1/THIRD_PARTY_LICENSES.md)
 govern the shaper and its Unicode 18.0.0 data. The PDF adapter uses the
 already registered exact Inter Regular bytes. The optional differential
 oracle uses HarfBuzz 14.6.0 via uharfbuzz 0.56.3 and never runs from the package.

@@ -7013,8 +7013,8 @@
       "redistribution_permitted": true,
       "origin": {
         "kind": "external",
-        "source_url": "https://github.com/lukewilliamboswell/roc-font/blob/0.1.0-rc4/package/fonts/FiraCode-Bold.ttf",
-        "upstream_revision": "0.1.0-rc4"
+        "source_url": "https://github.com/lukewilliamboswell/roc-font/blob/0.3.0/package/fonts/FiraCode-Bold.ttf",
+        "upstream_revision": "0.3.0"
       }
     },
     {
@@ -7029,8 +7029,8 @@
       "redistribution_permitted": true,
       "origin": {
         "kind": "external",
-        "source_url": "https://github.com/lukewilliamboswell/roc-font/blob/0.1.0-rc4/package/fonts/FiraCode-Regular.ttf",
-        "upstream_revision": "0.1.0-rc4"
+        "source_url": "https://github.com/lukewilliamboswell/roc-font/blob/0.3.0/package/fonts/FiraCode-Regular.ttf",
+        "upstream_revision": "0.3.0"
       }
     },
     {
@@ -7045,8 +7045,8 @@
       "redistribution_permitted": true,
       "origin": {
         "kind": "external",
-        "source_url": "https://github.com/lukewilliamboswell/roc-font/blob/0.1.0-rc4/package/fonts/Inter-Bold.ttf",
-        "upstream_revision": "0.1.0-rc4"
+        "source_url": "https://github.com/lukewilliamboswell/roc-font/blob/0.3.0/package/fonts/Inter-Bold.ttf",
+        "upstream_revision": "0.3.0"
       }
     },
     {
@@ -7061,8 +7061,8 @@
       "redistribution_permitted": true,
       "origin": {
         "kind": "external",
-        "source_url": "https://github.com/lukewilliamboswell/roc-font/blob/0.1.0-rc4/package/fonts/Inter-BoldItalic.ttf",
-        "upstream_revision": "0.1.0-rc4"
+        "source_url": "https://github.com/lukewilliamboswell/roc-font/blob/0.3.0/package/fonts/Inter-BoldItalic.ttf",
+        "upstream_revision": "0.3.0"
       }
     },
     {
@@ -7077,8 +7077,8 @@
       "redistribution_permitted": true,
       "origin": {
         "kind": "external",
-        "source_url": "https://github.com/lukewilliamboswell/roc-font/blob/0.1.0-rc4/package/fonts/Inter-Italic.ttf",
-        "upstream_revision": "0.1.0-rc4"
+        "source_url": "https://github.com/lukewilliamboswell/roc-font/blob/0.3.0/package/fonts/Inter-Italic.ttf",
+        "upstream_revision": "0.3.0"
       }
     },
     {
@@ -7093,8 +7093,8 @@
       "redistribution_permitted": true,
       "origin": {
         "kind": "external",
-        "source_url": "https://github.com/lukewilliamboswell/roc-font/blob/0.1.0-rc4/package/fonts/Inter-Regular.ttf",
-        "upstream_revision": "0.1.0-rc4"
+        "source_url": "https://github.com/lukewilliamboswell/roc-font/blob/0.3.0/package/fonts/Inter-Regular.ttf",
+        "upstream_revision": "0.3.0"
       }
     },
     {
@@ -7109,8 +7109,8 @@
       "redistribution_permitted": true,
       "origin": {
         "kind": "external",
-        "source_url": "https://github.com/lukewilliamboswell/roc-font/blob/0.1.0-rc4/package/fonts/Merriweather-Bold.ttf",
-        "upstream_revision": "0.1.0-rc4"
+        "source_url": "https://github.com/lukewilliamboswell/roc-font/blob/0.3.0/package/fonts/Merriweather-Bold.ttf",
+        "upstream_revision": "0.3.0"
       }
     },
     {
@@ -7125,8 +7125,8 @@
       "redistribution_permitted": true,
       "origin": {
         "kind": "external",
-        "source_url": "https://github.com/lukewilliamboswell/roc-font/blob/0.1.0-rc4/package/fonts/Merriweather-BoldItalic.ttf",
-        "upstream_revision": "0.1.0-rc4"
+        "source_url": "https://github.com/lukewilliamboswell/roc-font/blob/0.3.0/package/fonts/Merriweather-BoldItalic.ttf",
+        "upstream_revision": "0.3.0"
       }
     },
     {
@@ -7141,8 +7141,8 @@
       "redistribution_permitted": true,
       "origin": {
         "kind": "external",
-        "source_url": "https://github.com/lukewilliamboswell/roc-font/blob/0.1.0-rc4/package/fonts/Merriweather-Italic.ttf",
-        "upstream_revision": "0.1.0-rc4"
+        "source_url": "https://github.com/lukewilliamboswell/roc-font/blob/0.3.0/package/fonts/Merriweather-Italic.ttf",
+        "upstream_revision": "0.3.0"
       }
     },
     {
@@ -7157,8 +7157,8 @@
       "redistribution_permitted": true,
       "origin": {
         "kind": "external",
-        "source_url": "https://github.com/lukewilliamboswell/roc-font/blob/0.1.0-rc4/package/fonts/Merriweather-Regular.ttf",
-        "upstream_revision": "0.1.0-rc4"
+        "source_url": "https://github.com/lukewilliamboswell/roc-font/blob/0.3.0/package/fonts/Merriweather-Regular.ttf",
+        "upstream_revision": "0.3.0"
       }
     },
     {
