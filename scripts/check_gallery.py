@@ -219,7 +219,7 @@ def main() -> None:
     if args.update and not args.update_reason:
         parser.error("--update requires the reviewed architectural cause in --update-reason")
     pinned = (ROOT / ".roc-version").read_text().strip()
-    if pinned not in subprocess.check_output([ROC, "version"], text=True):
+    if subprocess.check_output([ROC, "version"], text=True).strip() != f"Roc compiler version {pinned}":
         parser.error(f"gallery checks require {pinned}")
     if args.update:
         version = subprocess.run(["pdftoppm", "-v"], capture_output=True, text=True, check=True)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bind the verified runner-installed nightly to the clean measured source."""
+"""Bind the verified runner-installed compiler to the clean measured source."""
 from __future__ import annotations
 
 import hashlib
@@ -38,16 +38,19 @@ def prepare(root: Path, compiler: Path, runner_temp: Path, expected_sha: str,
     if revision != expected_sha:
         raise ValueError("checkout differs from the requested source revision")
     tag = (root / ".roc-version").read_text().strip()
-    if not re.fullmatch(r"nightly-\d{4}-\d{2}-\d{2}-[0-9a-f]{7,40}", tag):
-        raise ValueError("invalid pinned nightly tag")
     system = {("Linux", "x86_64"): "linux_x86_64",
               ("Darwin", "arm64"): "macos_apple_silicon"}.get(
                   (platform.system(), platform.machine()))
-    expected_name = f"roc_nightly-{system}-{tag.removeprefix('nightly-')}"
+    if re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", tag):
+        expected_name = f"roc-{system}-{tag}"
+    elif re.fullmatch(r"nightly-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]{7,40}", tag):
+        expected_name = f"roc_nightly-{system}-{tag.removeprefix('nightly-')}"
+    else:
+        raise ValueError("invalid pinned compiler tag")
     install = compiler.parent
     if (system is None or compiler.name != "roc" or install.name != expected_name
             or not compiler.is_relative_to(runner_temp) or compiler.is_relative_to(root)):
-        raise ValueError("installed compiler is not the exact pinned nightly outside the checkout")
+        raise ValueError("installed compiler is not the exact pinned compiler outside the checkout")
     if diff:
         raise ValueError("tracked source changed before measurement")
     if receipt["status_before"]:
@@ -57,7 +60,7 @@ def prepare(root: Path, compiler: Path, runner_temp: Path, expected_sha: str,
     receipt["compiler"] = {"original_path": str(compiler), "version": version,
                            "sha256": compiler_hash}
     if version != "Roc compiler version " + tag:
-        raise ValueError("installed compiler differs from the pinned nightly")
+        raise ValueError("installed compiler differs from the pinned compiler")
     receipt["compiler"]["path"] = str(compiler)
     if hashlib.sha256(compiler.read_bytes()).hexdigest() != compiler_hash:
         raise ValueError("compiler bytes changed while recording identity")

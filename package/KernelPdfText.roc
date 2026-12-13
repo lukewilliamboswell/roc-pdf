@@ -1085,7 +1085,7 @@ expect {
 		while $within_half_step and $distance <= 256 {
 			steps = round_half_up($distance, $size)?
 			twice_error = ($distance - steps * $size) * 2
-			$within_half_step = twice_error >= -$size and twice_error < $size
+			$within_half_step = twice_error >= 0 - $size and twice_error < $size
 			$distance = $distance + 1
 		}
 		$size = $size + 1
