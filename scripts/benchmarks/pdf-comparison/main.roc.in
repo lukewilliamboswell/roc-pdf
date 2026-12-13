@@ -5,17 +5,23 @@ app [main!] {
 
 import pdf.Pdf
 import pdf.Font
+import pf.OsStr
 import pf.Path
 import pf.Stdout
 import pf.Monotonic
 import Workload
 
+main! : List(OsStr) => Try({}, _)
 main! = |_args| {
 	start = Monotonic.now!()
 	font_path : Path
 	font_path = "font.ttf"
-	font_bytes = font_path.read_bytes!().map_err(|err| ReadFailed(err))?
-	registered = Font.Registry.empty.register(font_bytes, { provision: BuiltIn, scripts: ["Latn"] }, Font.ValidationLimits.default).map_err(|err| FontFailed(err))?
+	font_bytes = font_path.read_bytes!() ? ReadFailed
+	registered = Font.Registry.empty.register({
+		bytes: font_bytes,
+		registration: { provision: BuiltIn, scripts: ["Latn"] },
+		limits: Font.ValidationLimits.default,
+	}) ? FontFailed
 	font_ready = Monotonic.now!()
 	var $blocks = [Pdf.title(Workload.title)]
 	for paragraph in Workload.paragraphs {
@@ -45,7 +51,7 @@ main! = |_args| {
 		fonts: Registered(registered.registry),
 		theme: {
 			face: registered.face,
-			title: { size: 18, leading: 22 },
+			title: { face: Face(registered.face), size: 18, leading: 22 },
 			body: { size: 11, leading: 15 },
 			page_margin: { top: 50, right: 50, bottom: 50, left: 50 },
 			paragraph_spacing: 10,
@@ -54,15 +60,25 @@ main! = |_args| {
 		},
 	}
 	authored = Monotonic.now!()
-	prepared = Pdf.prepare(document, options).map_err(|err| PrepareFailed(err))?
+	prepared = Pdf.prepare(document, options) ? PrepareFailed
 	prepared_at = Monotonic.now!()
-	bytes = Pdf.to_bytes_prepared(prepared).map_err(|err| EmitFailed(err))?
+	bytes = Pdf.to_bytes_prepared(prepared) ? EmitFailed
 	emitted = Monotonic.now!()
 	byte_count = bytes.len()
 	output : Path
 	output = "report.pdf"
-	output.write_bytes!(bytes).map_err(|err| WriteFailed(err))?
+	output.write_bytes!(bytes) ? WriteFailed
 	written = Monotonic.now!()
-	Stdout.line!("PDF_BENCH {\"schema\":1,\"font_setup_ns\":${font_ready.since(start).to_nanos().to_str()},\"authoring_ns\":${authored.since(font_ready).to_nanos().to_str()},\"prepare_ns\":${prepared_at.since(authored).to_nanos().to_str()},\"emit_ns\":${emitted.since(prepared_at).to_nanos().to_str()},\"write_ns\":${written.since(emitted).to_nanos().to_str()},\"application_ns\":${written.since(start).to_nanos().to_str()},\"pdf_bytes\":${byte_count.to_str()}}").map_err(|err| OutputFailed(err))?
+	metrics = Json.to_str({
+		schema: 1.U64,
+		font_setup_ns: font_ready.since(start).to_nanos(),
+		authoring_ns: authored.since(font_ready).to_nanos(),
+		prepare_ns: prepared_at.since(authored).to_nanos(),
+		emit_ns: emitted.since(prepared_at).to_nanos(),
+		write_ns: written.since(emitted).to_nanos(),
+		application_ns: written.since(start).to_nanos(),
+		pdf_bytes: byte_count,
+	})
+	Stdout.line!("PDF_BENCH ${metrics}") ? OutputFailed
 	Ok({})
 }
