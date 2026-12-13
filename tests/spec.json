@@ -164,7 +164,7 @@
   "toolchain": {
     "roc_optimization": "dev",
     "roc_specialization": "yes",
-    "zig_version": "0.16.0",
+    "zig_version": "0.17.1",
     "zig_optimization": "ReleaseFast",
     "max_build_workers": 4
   },

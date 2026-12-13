@@ -1,7 +1,7 @@
 .{
     .name = .roc_pdf_test_platform,
     .version = "0.1.0",
-    .minimum_zig_version = "0.16.0",
+    .minimum_zig_version = "0.17.1",
     .dependencies = .{},
     .fingerprint = 0x4fc7d69c45beea4e,
     .paths = .{
@@ -9,6 +9,8 @@
         "build.zig.zon",
         "main.roc",
         "host.zig",
+        "retention_host.zig",
+        "roc_retention_abi.zig",
         "roc_platform_abi.zig",
         "targets",
     },

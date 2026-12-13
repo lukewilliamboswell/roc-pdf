@@ -7,7 +7,7 @@ at that revision. Its digest and source URL are recorded in
 assets/provenance.json.
 
 The generated x64musl rcrt1.o is built from musl sources bundled with Zig
-0.16.0, whose distribution digests are pinned in Blueprint.lock. It supplies
+0.17.1, whose distribution digests are pinned in Blueprint.lock. It supplies
 self-relocation for static PIE executables. The musl license and contributor
 notices are retained in musl-COPYRIGHT.
 

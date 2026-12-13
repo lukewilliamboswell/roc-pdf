@@ -1823,6 +1823,8 @@ def run_suite(
                 "host.zig",
                 "retention_host.zig",
                 "roc_platform_abi.zig",
+                "roc_retention_abi.zig",
+                "build.zig.zon",
                 cwd=TEST_PLATFORM,
             )
         command(

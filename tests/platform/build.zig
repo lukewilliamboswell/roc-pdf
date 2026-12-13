@@ -33,7 +33,7 @@ pub fn build(b: *std.Build) void {
                 .root_source_file = b.path("host.zig"),
                 .target = b.resolveTargetQuery(roc_target.query()),
                 .optimize = optimize,
-                .strip = optimize != .Debug,
+                .strip = optimize != .debug,
                 .pic = true,
             }),
         });
@@ -51,7 +51,7 @@ pub fn build(b: *std.Build) void {
                 .root_source_file = b.path("retention_host.zig"),
                 .target = b.resolveTargetQuery(roc_target.query()),
                 .optimize = optimize,
-                .strip = optimize != .Debug,
+                .strip = optimize != .debug,
                 .pic = true,
             }),
         });
@@ -84,7 +84,7 @@ fn muslStaticPieStartup(b: *std.Build, target: std.Build.ResolvedTarget) std.Bui
         .name = "rcrt1_x86_64",
         .root_module = b.createModule(.{
             .target = target,
-            .optimize = .ReleaseSmall,
+            .optimize = .small,
             .pic = true,
             .link_libc = true,
             .stack_protector = false,
@@ -104,5 +104,5 @@ fn muslStaticPieStartup(b: *std.Build, target: std.Build.ResolvedTarget) std.Bui
 }
 
 fn zigLibPath(b: *std.Build, sub_path: []const u8) std.Build.LazyPath {
-    return .{ .cwd_relative = b.graph.zig_lib_directory.join(b.allocator, &.{sub_path}) catch @panic("OOM") };
+    return std.Build.LazyPath.zig_lib.path(b, sub_path);
 }
