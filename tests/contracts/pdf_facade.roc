@@ -28,15 +28,15 @@ make_report = |summary| {
 	Pdf.to_bytes(document)
 }
 
-# The one-import facade emits authored content with the default profile, without exposing
-# resources, glyphs, scenes, or PDF objects.
+## The one-import facade emits authored content with the default profile, without exposing
+## resources, glyphs, scenes, or PDF objects.
 expect {
 	bytes = make_report("Typed facade output")?
 	bytes.sublist({ start: 0, len: 9 }) == Str.to_utf8("%PDF-2.0\n") and bytes.len() > 667
 }
 
-# A vector drawing is flow figure content: one tagged `Figure` owning its
-# drawing, with its alternative text.
+## A vector drawing is flow figure content: one tagged `Figure` owning its
+## drawing, with its alternative text.
 expect {
 	drawing = Scene.Drawing.empty.rectangle({ bounds: Layout.rect({ x: 0, y: 0, width: 120, height: 48 }), color: Color.srgb8({ red: 20, green: 90, blue: 140 }) })
 	document = Pdf.document({
@@ -51,8 +51,8 @@ expect {
 	}
 }
 
-# A single packed raster lowers as one tagged Figure with authored alternative
-# text, while its placement remains independent of its pixel dimensions.
+## A single packed raster lowers as one tagged Figure with authored alternative
+## text, while its placement remains independent of its pixel dimensions.
 expect {
 	image = Image.Source.rgb8({
 		alpha: NoAlpha,
@@ -70,8 +70,8 @@ expect {
 	bytes.sublist({ start: 0, len: 9 }) == Str.to_utf8("%PDF-2.0\n") and bytes.len() > 1000
 }
 
-# Malformed packed data and missing alternative text are rejected before a
-# byte value exists; the facade never repairs, pads, or drops the image.
+## Malformed packed data and missing alternative text are rejected before a
+## byte value exists; the facade never repairs, pads, or drops the image.
 expect {
 	bad_image = Image.Source.rgb8({ alpha: NoAlpha, dimensions: { height: 2, width: 2 }, pixels: [255, 0, 0], row_stride: 6 })
 	bad_drawing = Scene.Drawing.empty.image({ image: bad_image, placement: Layout.rect({ x: 0, y: 0, width: 120, height: 60 }) })
@@ -88,8 +88,8 @@ expect {
 	bad_rejected and empty_rejected
 }
 
-# Navigation authoring is typed: links, named destinations, an outline, and
-# page labels flow through the same one-import facade.
+## Navigation authoring is typed: links, named destinations, an outline, and
+## page labels flow through the same one-import facade.
 expect {
 	document = Pdf.document({
 		contents: [
@@ -110,8 +110,8 @@ expect {
 	bytes.sublist({ start: 0, len: 9 }) == Str.to_utf8("%PDF-2.0\n") and bytes.len() > 4717
 }
 
-# Nested profile and option modules use current package shorthand syntax;
-# the Archive profile is executable through the public options.
+## Nested profile and option modules use current package shorthand syntax;
+## the Archive profile is executable through the public options.
 expect {
 	options = Pdf.Options.{ profile: Pdf.Profile.Archive }
 	document = Pdf.document({ contents: [], language: "en-AU", title: "Archive" })
@@ -120,7 +120,7 @@ expect {
 	bytes.sublist({ start: 0, len: 9 }) == Str.to_utf8("%PDF-2.0\n")
 }
 
-# AccessibleArchive rejects a blank page transactionally with a located diagnostic.
+## AccessibleArchive rejects a blank page transactionally with a located diagnostic.
 expect {
 	options = Pdf.Options.{ profile: Pdf.Profile.AccessibleArchive }
 	document = Pdf.document({ contents: [], language: "en-AU", title: "Accessible" })
@@ -132,11 +132,11 @@ expect {
 }
 
 main! : List(Str) => { bytes : List(U8), work : List(U64) }
-main! = |_| { bytes: [], work: [] }
+main! = |_args| { bytes: [], work: [] }
 
-# Original-byte foreground ranges use only the supported release facade.
-# The source face can be the registered packaged face; no private module or
-# token semantic element is needed by an external highlighter.
+## Original-byte foreground ranges use only the supported release facade.
+## The source face can be the registered packaged face; no private module or
+## token semantic element is needed by an external highlighter.
 expect {
 	registered = Font.Registry.empty.register_built_in(Font.ValidationLimits.default)?
 	keyword : Pdf.SourceForeground
@@ -146,9 +146,9 @@ expect {
 	bytes.sublist({ start: 0, len: 9 }) == Str.to_utf8("%PDF-2.0\n")
 }
 
-# A real caller face maps U+E000 to a glyph. Even with coverage, the
-# shaper rejects script Zzzz at the original location before ToUnicode
-# or ActualText planning. Verify both emission entry points and profiles.
+## A real caller face maps U+E000 to a glyph. Even with coverage, the
+## shaper rejects script Zzzz at the original location before ToUnicode
+## or ActualText planning. Verify both emission entry points and profiles.
 expect {
 	reg = Font.Registry.empty.register({ bytes: inter_full, registration: { provision: BuiltIn, scripts: ["Latn"] }, limits: Font.ValidationLimits.default })?
 	pua = "a\u(E000)a"
@@ -176,8 +176,8 @@ rejects_private_use = |result, path| match result {
 	_ => False
 }
 
-# Turn each valid standalone PDF string into one private-use authoring
-# error. The chunked path must reject before returning an encoder.
+## Turn each valid standalone PDF string into one private-use authoring
+## error. The chunked path must reject before returning an encoder.
 expect {
 	drawing = Scene.Drawing.empty.rectangle({ bounds: Layout.rect({ x: 0, y: 0, width: 20, height: 20 }), color: Color.srgb8({ red: 30, green: 40, blue: 50 }) })
 	make = |suffix| {
@@ -216,8 +216,8 @@ rejects_readable_string = |result, path| match result {
 	_ => False
 }
 
-# Each BCP 47 placeholder has valid syntax but conveys no specific
-# language. Both export paths report the catalog or authored inline path.
+## Each BCP 47 placeholder has valid syntax but conveys no specific
+## language. Both export paths report the catalog or authored inline path.
 expect {
 	make = |language, inline| Pdf.document({ contents: [Pdf.rich_paragraph([Pdf.in_language(inline, [Pdf.text("Review the terms.")])])], language, title: "Specific language" })
 	archive = Pdf.Options.{ profile: Archive }
@@ -240,8 +240,8 @@ rejects_unspecified_language = |result, path| match result {
 	_ => False
 }
 
-# Duplicate variants and extension singletons are invalid in authored spans.
-# The catalog separately keeps its language/script/region-only subset.
+## Duplicate variants and extension singletons are invalid in authored spans.
+## The catalog separately keeps its language/script/region-only subset.
 expect {
 	make = |language, inline| Pdf.document({ contents: [Pdf.rich_paragraph([Pdf.in_language(inline, [Pdf.text("Review the terms.")])])], language, title: "Language subtags" })
 	options = Pdf.Options.{ profile: AccessibleArchive }
@@ -273,8 +273,8 @@ rejects_catalog_language_form = |result| match result {
 	_ => False
 }
 
-# Intent passes through the authored Warning label. Panel and text colours
-# are presentation choices, with the combined review carried by the report.
+## Intent passes through the authored Warning label. Panel and text colours
+## are presentation choices, with the combined review carried by the report.
 expect {
 	ink = Color.srgb8({ red: 120, green: 30, blue: 15 })
 	warning = Pdf.scoped({ strong: Themed(ink) }, [Pdf.rich_paragraph([Pdf.strong([Pdf.text("Warning. ")]), Pdf.text("Review the terms.")])])
@@ -288,9 +288,9 @@ expect {
 		and report.obligations.contains({ obligation: ArtifactClassificationMeaningful, path: "document" })
 }
 
-# Report defaults and tighter successful limits preserve the facts and the
-# bytes from ordinary preparation. Either independently exhausted limit fails
-# before returning a report or prepared document.
+## Report defaults and tighter successful limits preserve the facts and the
+## bytes from ordinary preparation. Either independently exhausted limit fails
+## before returning a report or prepared document.
 expect {
 	doc = Pdf.document({ title: "Preparation report", language: "en-AU", contents: [Pdf.paragraph("Inspect the report.")] })
 	options = Pdf.Options.default
@@ -315,8 +315,8 @@ expect {
 		and exhausted({ max_text_bytes: 0 })
 }
 
-# Dense header associations reach the existing document budget during
-# planning. Both public export methods return the same located diagnostic.
+## Dense header associations reach the existing document budget during
+## planning. Both public export methods return the same located diagnostic.
 expect {
 	row = Pdf.row([Pdf.header_cell(Column, [Pdf.text("Heading")])])
 	table = Pdf.table({ body_rows: List.repeat(row, 361), caption: Pdf.no_caption, columns: [{ align: Start, width: Content }], footer_rows: [], header_rows: [], row_split: KeepRows })
@@ -332,8 +332,8 @@ exceeds_header_budget = |result| match result {
 	_ => False
 }
 
-# Nominal cell defaults and explicit layout overrides use the same dense
-# representation and emission as the ordinary constructors and setters.
+## Nominal cell defaults and explicit layout overrides use the same dense
+## representation and emission as the ordinary constructors and setters.
 expect {
 	head = [Pdf.text("Balance (AUD)")]
 	label = [Pdf.text("Opening balance")]

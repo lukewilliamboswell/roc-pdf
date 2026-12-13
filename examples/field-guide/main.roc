@@ -28,17 +28,18 @@ import "fonts/Literata-Italic.ttf" as italic_bytes : List(U8)
 ## are empty `TD`s for the surveyor to fill in), callouts through the
 ## custom-block seam measured by the package, page labels, and running
 ## headers and footers with the header text inset above a ruled backdrop.
+main! : List(OsStr) => Try({}, _)
 main! = |args| {
 	pocket = match Cli.parse_or_display_message(cli, args, OsStr.to_raw) {
 		Err(Help(message)) | Err(Version(message)) => return Stdout.line!(message).map_err(|error| OutputFailed(error))
 		Err(InvalidUsage(message)) => {
-			Stderr.line!(message).map_err(|error| OutputFailed(error))?
+			Stderr.line!(message) ? OutputFailed
 			return Err(Exit(2))
 		}
 		Ok(Err(NoValue)) => False
 		Ok(Ok("pocket")) => True
 		Ok(Ok(_)) => {
-			Stderr.line!("Usage: roc run main.roc [pocket]").map_err(|err| OutputFailed(err))?
+			Stderr.line!("Usage: roc run main.roc [pocket]") ? OutputFailed
 			return Err(Exit(2))
 		}
 	}
@@ -50,7 +51,7 @@ main! = |args| {
 		page_size: if (pocket) Custom({ width: 306, height: 468 }) else A4,
 		fonts: Registered(fonts.registry),
 	}
-	blocks = contents(options, pocket).map_err(|err| PdfFailed(err))?
+	blocks = contents(options, pocket) ? PdfFailed
 	document = Pdf.document({
 		contents: blocks,
 		language: "en-AU",
@@ -62,18 +63,18 @@ main! = |args| {
 		modified: Explicit("2026-11-02T00:00:00Z"),
 	})
 	bytes = if pocket {
-		result = Pdf.prepare_with_report(document, { options: options }).map_err(|err| PdfFailed(err))?
+		result = Pdf.prepare_with_report(document, { options: options }) ? PdfFailed
 		for outcome in result.report.facts.outcomes {
 			match outcome {
-				PreferenceRelaxed({ page, path, preference: AuthorKeep }) => Stdout.line!("Preferred species note keep relaxed at ${path} on page ${page.to_str()}").map_err(|err| OutputFailed(err))?
+				PreferenceRelaxed({ page, path, preference: AuthorKeep }) => Stdout.line!("Preferred species note keep relaxed at ${path} on page ${page.to_str()}") ? OutputFailed
 				_ => {}
 			}
 		}
-		Pdf.to_bytes_prepared(result.prepared).map_err(|err| PdfFailed(err))?
-	} else Pdf.to_bytes_with(document, options).map_err(|err| PdfFailed(err))?
+		Pdf.to_bytes_prepared(result.prepared) ? PdfFailed
+	} else Pdf.to_bytes_with(document, options) ? PdfFailed
 	output : Path
 	output = "field-guide.pdf"
-	output.write_bytes!(bytes).map_err(|err| WriteFailed(err))?
+	output.write_bytes!(bytes) ? WriteFailed
 	Ok({})
 }
 

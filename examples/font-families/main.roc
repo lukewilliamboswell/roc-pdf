@@ -3,15 +3,17 @@ app [main!] {
 	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
 }
 
+import pf.OsStr
 import pf.Path
 import pf.Stdout
 import pdf.Pdf
 import pdf.RocFont
 
-# Family notices accompany applications distributing the packaged font assets.
+## Keep a licence for every family the example distributes.
 expect !RocFont.licenses.sans.is_empty() and !RocFont.licenses.serif.is_empty() and !RocFont.licenses.mono.is_empty()
 
 ## Named families select exact static faces without loading files or a registry.
+main! : List(OsStr) => Try({}, _)
 main! = |_args| {
 	options : Pdf.Options
 	options = {
@@ -58,10 +60,10 @@ main! = |_args| {
 			Pdf.paragraph("Unavailable styles and characters reject before PDF bytes. Merriweather has no Command symbol; Fira Code has no genuine italic face."),
 		],
 	})
-	bytes = Pdf.to_bytes_with(document, options).map_err(|error| PdfFailed(error))?
+	bytes = Pdf.to_bytes_with(document, options) ? PdfFailed
 	output : Path
 	output = "font-families.pdf"
-	output.write_bytes!(bytes).map_err(|error| WriteFailed(error))?
-	Stdout.line!("Wrote font-families.pdf").map_err(|error| OutputFailed(error))?
+	output.write_bytes!(bytes) ? WriteFailed
+	Stdout.line!("Wrote font-families.pdf") ? OutputFailed
 	Ok({})
 }

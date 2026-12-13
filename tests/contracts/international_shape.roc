@@ -21,7 +21,8 @@ import "../../examples/arabic-invoice/fonts/IBMPlexSansArabic-Regular.ttf" as in
 import "../../examples/hindi-statement/fonts/IBMPlexSansDevanagari-Regular.ttf" as statement_hindi : List(U8)
 import "../../examples/thai-notice/fonts/IBMPlexSansThaiLooped-Regular.ttf" as notice_thai : List(U8)
 
-main! = |_| { bytes: [], work: [] }
+main! : List(Str) => { bytes : List(U8), work : List(U64) }
+main! = |_args| { bytes: [], work: [] }
 
 inspection = KernelFont.inspect(hebrew_bytes, KernelFont.Limits.make({ max_bytes: 32768, max_cmap_mappings: 512, max_glyphs: 512, max_tables: 128 }))
 

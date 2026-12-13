@@ -13,11 +13,12 @@ import weaver.Param
 import pdf.Document
 import pdf.Pdf
 
+main! : List(OsStr) => Try({}, _)
 main! = |args| {
 	{ profile, heading_level } = match Cli.parse_or_display_message(cli, args, OsStr.to_raw) {
 		Err(Help(message)) | Err(Version(message)) => return Stdout.line!(message).map_err(|error| OutputFailed(error))
 		Err(InvalidUsage(message)) => {
-			Stderr.line!(message).map_err(|error| OutputFailed(error))?
+			Stderr.line!(message) ? OutputFailed
 			return Err(Exit(2))
 		}
 		Ok(Err(NoValue)) => { profile: AccessibleArchive, heading_level: 1 }
@@ -25,7 +26,7 @@ main! = |args| {
 		Ok(Ok("standard")) => { profile: Standard, heading_level: 1 }
 		Ok(Ok("invalid")) => { profile: Archive, heading_level: 7 }
 		Ok(Ok(_)) => {
-			Stderr.line!("Usage: roc run main.roc [archive|standard|invalid]").map_err(|err| OutputFailed(err))?
+			Stderr.line!("Usage: roc run main.roc [archive|standard|invalid]") ? OutputFailed
 			return Err(Exit(2))
 		}
 	}
@@ -40,14 +41,14 @@ main! = |args| {
 	bytes = match Pdf.to_bytes_with($builder.finish(), { profile: profile }) {
 		Ok(value) => value
 		Err(error) => {
-			Stderr.line!(Pdf.Error.to_inspect(error)).map_err(|err| OutputFailed(err))?
+			Stderr.line!(Pdf.Error.to_inspect(error)) ? OutputFailed
 			return Err(Exit(1))
 		}
 	}
 	output : Path
 	output = "audit-log.pdf"
-	output.write_bytes!(bytes).map_err(|err| WriteFailed(err))?
-	Stdout.line!("Wrote audit-log.pdf").map_err(|err| OutputFailed(err))?
+	output.write_bytes!(bytes) ? WriteFailed
+	Stdout.line!("Wrote audit-log.pdf") ? OutputFailed
 	Ok({})
 }
 

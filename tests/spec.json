@@ -89,7 +89,7 @@
   "validation": {
     "sources": [
       "benchmarks/*.roc",
-      "examples/*/main.roc",
+      "examples/*/*.roc",
       "fuzz/*.roc",
       "package/*.roc",
       "tests/**/*.roc"
@@ -102,6 +102,30 @@
           "test"
         ],
         "reason": "Shared benchmark modules are compiled through the benchmark apps that provide package aliases and a platform."
+      },
+      {
+        "pattern": "examples/*/[A-Z]*.roc",
+        "actions": [
+          "check",
+          "test"
+        ],
+        "reason": "The gallery apps import these modules and supply the platform and package aliases."
+      },
+      {
+        "pattern": "examples/*/package.roc",
+        "actions": [
+          "check",
+          "test"
+        ],
+        "reason": "The fixture groups compile these gallery packages."
+      },
+      {
+        "pattern": "examples/vector-diagrams/all.roc",
+        "actions": [
+          "check",
+          "test"
+        ],
+        "reason": "The internal vector diagram fixture imports this package root."
       },
       {
         "pattern": "fuzz/[A-Z]*.roc",

@@ -6,7 +6,7 @@ app [main!] {
 import pdf.Document
 import pdf.Pdf
 
-# The public compact builder chains through its nested opaque Builder type.
+## The public compact builder chains through its nested opaque Builder type.
 expect {
 	builder : Document.Builder
 	builder = Document.builder({ language: "en-AU", title: "Quarterly report" })
@@ -34,4 +34,4 @@ expect {
 }
 
 main! : List(Str) => { bytes : List(U8), work : List(U64) }
-main! = |_| { bytes: [], work: [] }
+main! = |_args| { bytes: [], work: [] }

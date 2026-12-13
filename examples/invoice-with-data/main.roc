@@ -13,11 +13,12 @@ import weaver.Param
 import pdf.Pdf
 import Invoice
 
+main! : List(OsStr) => Try({}, _)
 main! = |args| {
 	selection = match Cli.parse_or_display_message(cli, args, OsStr.to_raw) {
 		Err(Help(message)) | Err(Version(message)) => return Stdout.line!(message).map_err(|error| OutputFailed(error))
 		Err(InvalidUsage(message)) => {
-			Stderr.line!(message).map_err(|error| OutputFailed(error))?
+			Stderr.line!(message) ? OutputFailed
 			return Err(Exit(2))
 		}
 		Ok(Err(NoValue)) => { output: "invoice-with-data.pdf", profile: Pdf.Profile.AccessibleArchiveWithFiles }
@@ -26,12 +27,12 @@ main! = |args| {
 		Ok(Ok(_)) => return Err(Usage("Use archive-only, reject-static, or no argument."))
 	}
 	document = Invoice.document
-	prepared = Pdf.prepare(document, { profile: selection.profile }).map_err(|error| PdfFailed(error))?
-	bytes = Pdf.to_bytes_prepared(prepared).map_err(|error| EmitFailed(error))?
+	prepared = Pdf.prepare(document, { profile: selection.profile }) ? PdfFailed
+	bytes = Pdf.to_bytes_prepared(prepared) ? EmitFailed
 	output : Path
 	output = Path.utf8(selection.output)
-	output.write_bytes!(bytes).map_err(|error| WriteFailed(error))?
-	Stdout.line!("Wrote ${selection.output}").map_err(|error| OutputFailed(error))?
+	output.write_bytes!(bytes) ? WriteFailed
+	Stdout.line!("Wrote ${selection.output}") ? OutputFailed
 	Ok({})
 }
 

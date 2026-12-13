@@ -2,6 +2,7 @@ app [main!] {
 	pdf: "../../package/main.roc",
 	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
 }
+import pf.OsStr
 import pf.Path
 import pf.Stdout
 import pdf.Color
@@ -25,11 +26,12 @@ import "fonts/SourceCodePro-Regular.ttf" as mono_bytes : List(U8)
 ## table, rich inline content with monospace code, lists, links, running
 ## furniture with its header text inset above ruled backdrops and
 ## `Page N of M`, and an outline.
+main! : List(OsStr) => Try({}, _)
 main! = |_args| {
 	fonts = register_fonts({})?
 	options : Pdf.Options
 	options = { theme: theme(fonts), page_size: Letter, fonts: Registered(fonts.registry) }
-	blocks = contents(options).map_err(|err| PdfFailed(err))?
+	blocks = contents(options) ? PdfFailed
 	document = Pdf.document({
 		contents: blocks,
 		language: "en-US",
@@ -39,11 +41,11 @@ main! = |_args| {
 		created: Explicit("2026-09-30T00:00:00Z"),
 		modified: Explicit("2026-09-30T00:00:00Z"),
 	})
-	bytes = Pdf.to_bytes_with(document, options).map_err(|err| PdfFailed(err))?
+	bytes = Pdf.to_bytes_with(document, options) ? PdfFailed
 	output : Path
 	output = "product-brief.pdf"
-	output.write_bytes!(bytes).map_err(|err| WriteFailed(err))?
-	Stdout.line!("Wrote product-brief.pdf").map_err(|err| OutputFailed(err))?
+	output.write_bytes!(bytes) ? WriteFailed
+	Stdout.line!("Wrote product-brief.pdf") ? OutputFailed
 	Ok({})
 }
 

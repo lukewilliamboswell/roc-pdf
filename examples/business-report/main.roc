@@ -32,11 +32,12 @@ import "drying-yard.jpg" as drying_photo : List(U8)
 ## ruled tables, and a 40-row supplier register that continues across
 ## pages with its header row repeated. Continuation pages carry a running
 ## header inset above a hairline.
+main! : List(OsStr) => Try({}, _)
 main! = |args| {
 	{ inspection, heat } = match Cli.parse_or_display_message(cli, args, OsStr.to_raw) {
 		Err(Help(message)) | Err(Version(message)) => return Stdout.line!(message).map_err(|error| OutputFailed(error))
 		Err(InvalidUsage(message)) => {
-			Stderr.line!(message).map_err(|error| OutputFailed(error))?
+			Stderr.line!(message) ? OutputFailed
 			return Err(Exit(2))
 		}
 		Ok(Err(NoValue)) => { inspection: Ordinary, heat: NoHeatMap }
@@ -47,7 +48,7 @@ main! = |args| {
 		Ok(Ok("heat-exact")) => { inspection: Inspect(Pdf.ReportBudget.{}), heat: HeatMap(Exact) }
 		Ok(Ok("heat-high-floor")) => { inspection: Inspect(Pdf.ReportBudget.{}), heat: HeatMap(ScaleToFit({ minimum_percent: 90 })) }
 		Ok(Ok(_)) => {
-			Stderr.line!("Usage: roc run main.roc [report|report-budget|report-tiny|heat-map|heat-exact|heat-high-floor]").map_err(|err| OutputFailed(err))?
+			Stderr.line!("Usage: roc run main.roc [report|report-budget|report-tiny|heat-map|heat-exact|heat-high-floor]") ? OutputFailed
 			return Err(Exit(2))
 		}
 	}
@@ -68,22 +69,22 @@ main! = |args| {
 		modified: Explicit("2026-10-12T00:00:00Z"),
 	})
 	bytes = match inspection {
-		Ordinary => Pdf.to_bytes_with(document, options).map_err(|err| PdfFailed(err))?
+		Ordinary => Pdf.to_bytes_with(document, options) ? PdfFailed
 		Inspect(budget) => match Pdf.prepare_with_report(document, { options, budget }) {
 			Ok(result) => {
 				print_report!(result.report)?
-				Pdf.to_bytes_prepared(result.prepared).map_err(|err| PdfFailed(err))?
+				Pdf.to_bytes_prepared(result.prepared) ? PdfFailed
 			}
 			Err(error) => {
-				Stderr.line!(Pdf.Error.to_inspect(error)).map_err(|err| OutputFailed(err))?
+				Stderr.line!(Pdf.Error.to_inspect(error)) ? OutputFailed
 				return Err(Exit(1))
 			}
 		}
 	}
 	output : Path
 	output = "business-report.pdf"
-	output.write_bytes!(bytes).map_err(|err| WriteFailed(err))?
-	Stdout.line!("Wrote business-report.pdf").map_err(|err| OutputFailed(err))?
+	output.write_bytes!(bytes) ? WriteFailed
+	Stdout.line!("Wrote business-report.pdf") ? OutputFailed
 	Ok({})
 }
 

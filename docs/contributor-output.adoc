@@ -1244,7 +1244,7 @@ allocations and final-use release.
 [#contributor-sealed-plan-bounded-stream-pair-model]
 === Bounded stream-pair model
 
-Run `roc test fuzz/document_suite.roc --no-cache` with the pinned compiler.
+Run `roc test fuzz/verification_suite.roc --no-cache` with the pinned compiler.
 The stream expectations live in `fuzz/StreamSealModel.roc`.
 The model applies the same authored commands to the object builder and a
 plain ledger. After each command it compares the seal result with the

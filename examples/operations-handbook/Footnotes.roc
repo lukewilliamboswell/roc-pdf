@@ -8,7 +8,7 @@ Footnotes :: [].{
 	document : Bool -> Document
 	document = |oversized| {
 		clock_body = if oversized {
-			(Str.from_utf8(List.repeat(120, 1600)) ?? "").replace_each("xxxxx", "word ")
+			Str.repeat("word ", 320)
 		} else {
 			"The response clock starts when the primary on-call receives a usable alert, including the affected service and a symptom that can be checked."
 		}
