@@ -511,7 +511,7 @@ def fuzz_target(target: Target, binary: Path, budget: Budget, timeout: int, memo
     return time.monotonic() - started
 
 
-def validate_assurance(row: sqlite3.Row, expected: str) -> None:
+def validate_assurance(row: sqlite3.Row | dict, expected: str) -> None:
     """A suite can complete with skipped checks, assumptions or an incomplete search."""
     if row["status"] != "verified" or row["trust_level"] != "full":
         raise LaneFailure(f"{row['name']}: {row['status']} ({row['trust_level']}), {row['evidence_summary']}")
@@ -560,13 +560,15 @@ def validate_suite_report(db: sqlite3.Connection, suite: str, binary_sha256: str
         report = json.loads((report_root / target.name / "report.json").read_text())
         expected = sorted((case["name"], case["revision"], case["input_sha256"]) for case in report["examples"])
         observed = db.execute("""
-            SELECT e.name, e.revision, w.sha256
+            SELECT e.name, e.revision, w.sha256, w.raw_bytes
             FROM fuzz_examples e JOIN targets t USING (target_id)
             JOIN witnesses w USING (witness_id)
             WHERE t.name = ? AND e.outcome = 'passed' AND e.capture_complete AND e.trace_rules_passed
             ORDER BY e.name
         """, (target.declared_name,)).fetchall()
-        if observed != expected or len(observed) != db.execute("""
+        if any(hashlib.sha256(data).hexdigest() != digest for _, _, digest, data in observed):
+            raise LaneFailure(f"{target.name}: suite witness bytes differ from their recorded digest")
+        if [row[:3] for row in observed] != expected or len(observed) != db.execute("""
             SELECT count(*) FROM fuzz_examples JOIN targets USING (target_id) WHERE targets.name = ?
         """, (target.declared_name,)).fetchone()[0]:
             raise LaneFailure(f"{target.name}: suite witnesses differ from supervised examples")
@@ -580,14 +582,42 @@ def run_suite_report(suite: str, binary: Path, report_root: Path, container: str
     if suite == PROOF_SUITE:
         arguments.append("--certify")
     elif suite != MODEL_SUITE:
-        arguments.append(f"--time={SMOKE_SECONDS}")
+        # By default Star also profiles every property under the same name.
+        # Profiling has a separate command and no role in this verdict.
+        arguments.extend(["--only=fuzz", f"--time={SMOKE_SECONDS}"])
     run(invocation(binary, arguments, container), deadline=timeout * len(suite_members(suite)) + 30)
     with contextlib.closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)) as db:
         validate_suite_report(db, suite, hashlib.sha256(binary.read_bytes()).hexdigest(), report_root)
     print(f"PASS {suite}: {len(suite_members(suite))} verified targets in {path.name}", flush=True)
 
 
+def check_assurance_policy() -> None:
+    common = {"name": "test", "status": "verified", "trust_level": "full", "evidence_summary": ""}
+    claim = {"kind": "solve", "claim_count": 1, "vacuous": 0, "vacuity_ignored_claims": 0}
+    evidence = {
+        "model": {"kind": "model_explore", "model_extent": "Exhausted", "verify_mode": "EveryStep",
+                  "dedup_mode": "Exact", "goals_reached": 2, "goals_total": 2,
+                  "total_states": 3, "bounded_reason": None},
+        "fuzz": {"kind": "fuzz", "fuzz_accepted": 1, "fuzz_examples_total": 1,
+                 "fuzz_goals_reached": 1, "fuzz_goals_total": 1,
+                 "fuzz_trace_rules_passed": 1, "fuzz_trace_rules_total": 1},
+        "prove": {**claim, "query_kind": "prove", "verdict": "Proved", "certified_claims": 1},
+        "find": {**claim, "query_kind": "find", "verdict": "Found", "expect_mode": "Satisfiable"},
+    }
+    for kind, fields in evidence.items():
+        row = {**common, **fields}
+        validate_assurance(row, kind)
+        for key in ("status", "trust_level", *fields):
+            try:
+                validate_assurance({**row, key: None if row[key] is not None else "bounded"}, kind)
+            except LaneFailure:
+                pass
+            else:
+                raise SystemExit(f"{kind} suite accepted missing or invalid {key}")
+
+
 def self_test() -> None:
+    check_assurance_policy()
     for suite in {*VERIFICATION_MODES, *(target.suite for target in TARGETS)}:
         names = list(suite_members(suite))
         validate_suite_inventory(suite, names)
@@ -844,7 +874,8 @@ def main() -> None:
     check_suites = command == "run" and args.mode == "smoke" and not args.targets
     if check_suites:
         suites.extend(VERIFICATION_MODES)
-    print(f"Building {len(suites)} suites for {len(selected)} targets with {jobs} parallel builds", flush=True)
+    total = len(selected) + (len(MODELS) + len(PROOFS) + len(WITNESSES) if check_suites else 0)
+    print(f"Checking {total} targets across {len(suites)} suites", flush=True)
     (report_root / "invocation.json").write_text(json.dumps({
         "format": "roc-pdf-fuzz-lane/1", "source_revision": revision, "compiler": compiler,
         "platform_release": PLATFORM_RELEASE, "platform_sha256": PLATFORM_SHA256, "profile": PROFILE,
@@ -900,8 +931,7 @@ def main() -> None:
         raise SystemExit(
             f"fuzz {args.mode} failed for {', '.join(failures)}; inputs are under {ARTIFACTS.relative_to(ROOT)}/"
         )
-    if selected:
-        print(f"PASS fuzz {args.mode} ({len(selected)} targets)", flush=True)
+    print(f"PASS fuzz {args.mode} ({total} targets)", flush=True)
 
 
 if __name__ == "__main__":
