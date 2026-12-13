@@ -35,3 +35,8 @@ echo "Running $mode with Roc $pin --opt=$opt --debug in $work"
 # Disable stack sampling. Star still counts each allocation and reallocation.
 "$work/workloads" bench "${limits[@]}" --no-cpu --no-allocs --memory-limit=2048 --output="$work/report"
 python3 scripts/benchmarks/verify.py "$mode" "$work/report/bench.json"
+
+if [[ "$mode" == smoke ]]; then
+    python3 scripts/benchmarks/smoke_apps.py "$roc" "$work"
+    python3 scripts/profile.py --smoke
+fi

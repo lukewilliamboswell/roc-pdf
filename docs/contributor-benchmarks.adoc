@@ -5,10 +5,15 @@
 == Check the benchmark workloads
 
 Run `blueprint run bench-smoke` to check the benchmark apps after a package
-change. The task builds `benchmarks/workloads.roc` once with `--opt=dev` and
-runs one two-unit case per workload. Each case warms up and takes one
-sample. A crash, a wrong result or a missing case fails the task. The
-ten-second timeout stops a hung worker. CI collects the report without a
+change. The task builds the apps with `--opt=dev`. It runs one two-unit
+case per workload in `benchmarks/workloads.roc`. Each case warms up and
+takes one sample. A ten-second timeout stops a hung Star worker.
+
+The task also runs each standalone benchmark once, with a one-second
+timeout after compilation. It checks the reported counts and compares
+each PDF's length and fingerprint with the corresponding Star result.
+A final smoke run checks the allocation profiler. A crash, missing case
+or wrong result fails the task. CI collects the report without a
 performance verdict.
 
 For a local regression check, run `blueprint run bench-check`. This builds the
@@ -74,8 +79,9 @@ If a result changes, inspect the corresponding fixture and rerun from a
 fresh build. Compare the two `report/candidate.json` files. Each records the
 host, compiler, mode and source digest alongside the measured costs.
 Check for copies of shared inputs, repeated traversals or changes to the
-output before editing the affected reference entries. Keep the measured improvement when it
-repeats. Explain the cause of any increase before raising a ceiling.
+output before editing the affected reference entries. Keep the measured
+improvement when it repeats. Explain the cause of any increase before
+raising a ceiling.
 
 [#interactive-benchmark-suite-report]
 === Open an interactive suite report

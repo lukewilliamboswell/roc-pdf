@@ -1,10 +1,13 @@
 """Negative controls for Star reports and the native allocation checks."""
 
 import io
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 from copy import deepcopy
+from pathlib import Path
 
+import smoke_apps
 import verify
 
 
@@ -33,6 +36,16 @@ def report():
 class VerifyBench(unittest.TestCase):
     def setUp(self):
         self.expected = verify.observations(report(), smoke=False)
+
+    def test_cli_pdf_must_match_star_even_at_the_same_length(self):
+        with tempfile.TemporaryDirectory() as directory:
+            pdf = Path(directory) / "sample.pdf"
+            work = "0/0/15/13772159495188132877"
+            pdf.write_bytes(b'%PDF-2.0\n%%EOF\n')
+            self.assertEqual(smoke_apps.check_pdf(pdf, work), 15)
+            pdf.write_bytes(b'%PDF-1.7\n%%EOF\n')
+            with self.assertRaisesRegex(ValueError, "differs"):
+                smoke_apps.check_pdf(pdf, work)
 
     def test_smoke_requires_execution_but_does_not_compare_costs(self):
         sample = report()
