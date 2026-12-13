@@ -1,3 +1,5 @@
+import Search
+import star.Target
 import star.Model
 import pdf.Document
 import pdf.KernelFacadeSemantics
@@ -6,7 +8,10 @@ import pdf.KernelSemantics
 import pdf.KernelTextSemantics
 import pdf.Pdf
 
-BibliographyModel := [].{}
+BibliographyModel :: [].{
+	target : Target
+	target = search.target()
+}
 
 Label : [Checklist, Policy, Missing]
 
@@ -40,13 +45,11 @@ machine = {
 	],
 }
 
-expect {
-	report = Model.explore(machine, { depth: 5, key: |state| state, verify: EveryStep })
-	if report.verdict != Holds(Exhausted) {
-		crash "${Model.explain(report)} ${Str.inspect(report.verdict)}"
-	}
-	report.states == 81 and report.steps == 80 and report.depth == 4 and report.reached.len() == 2
-}
+search : Search(History, Action)
+search = { name: "roc-pdf-model-bibliography", machine: machine, depth: 5 }
+
+## Exhaust the bibliography states and reach every goal.
+expect search.coverage() == { states: 81, steps: 80, depth: 4, goals: 2 }
 
 agrees : Bool, List(Label) -> Bool
 agrees = |reversed, citations| {

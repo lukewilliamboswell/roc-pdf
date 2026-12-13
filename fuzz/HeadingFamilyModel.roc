@@ -1,8 +1,13 @@
+import Search
+import star.Target
 import star.Model
 import pdf.KernelSemantics
 import pdf.Semantics
 
-HeadingFamilyModel := [].{}
+HeadingFamilyModel :: [].{
+	target : Target
+	target = search.target()
+}
 
 Heading : [Generic, LevelOne, LevelTwo]
 
@@ -134,13 +139,11 @@ store_for_headings = |names| {
 name_at : List(Str), U64 -> Str
 name_at = |names, index| names.get(index) ?? crash "missing heading"
 
-expect {
-	report = Model.explore(machine, { depth: 7, key: |world| world, verify: EveryStep })
-	if report.verdict != Holds(Exhausted) {
-		crash "${Model.explain(report)} ${Str.inspect(report.verdict)}"
-	}
-	report.states == 1093 and report.steps == 1092 and report.depth == 6 and report.reached.len() == 3
-}
+search : Search(World, Heading)
+search = { name: "roc-pdf-model-heading-family", machine: machine, depth: 7 }
+
+## Exhaust the heading family states and reach every goal.
+expect search.coverage() == { states: 1093, steps: 1092, depth: 6, goals: 3 }
 
 expect {
 	store = store_for_headings(["H", "H", "H1", "H", "H1", "H1"])

@@ -1,10 +1,14 @@
+import Search
+import star.Target
 import star.Model
 import pdf.Color
 import pdf.Layout
 import pdf.Pdf
 import pdf.Scene
 
-AnchoredFigureModel := [].{
+AnchoredFigureModel :: [].{
+	target : Target
+	target = search.target()
 
 	## Exercise the same independent fit oracle with a forced break or PDF output.
 	check : { capacity : U64, drawing : U64, lines : U64, spacer : U64, force_break : Bool, emit : Bool } -> Bool
@@ -125,13 +129,11 @@ rejects = |result| match result {
 	_ => False
 }
 
-expect {
-	report = Model.explore(machine, { depth: 5, key: |state| (state.capacity, state.drawing, state.lines, state.lead), verify: EveryStep })
-	if report.verdict != Holds(Exhausted) {
-		crash "${Model.explain(report)} ${Str.inspect(report.verdict)}"
-	}
-	report.states == 161 and report.steps == 160 and report.depth == 4 and report.reached.len() == 3
-}
+search : Search(State, Action)
+search = { name: "roc-pdf-model-anchored-figure", machine: machine, depth: 5 }
+
+## Exhaust the anchored figure states and reach every goal.
+expect search.coverage() == { states: 161, steps: 160, depth: 4, goals: 3 }
 
 expect AnchoredFigureModel.check({ capacity: 114000, drawing: 64, lines: 2, spacer: 0, force_break: True, emit: True })
 

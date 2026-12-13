@@ -1,3 +1,5 @@
+import Search
+import star.Target
 import star.Model
 import pdf.Font
 import pdf.KernelInternationalSelection
@@ -7,7 +9,10 @@ import pdf.Semantics
 import "../examples/bilingual-invoice/fonts/IBMPlexSansHebrew-Regular.ttf" as hebrew : List(U8)
 import "../examples/hindi-statement/fonts/IBMPlexSansDevanagari-Regular.ttf" as devanagari : List(U8)
 
-InternationalCoverageModel := [].{}
+InternationalCoverageModel :: [].{
+	target : Target
+	target = search.target()
+}
 
 Content : [Latin, Hebrew, Hindi]
 
@@ -43,13 +48,11 @@ machine = {
 	],
 }
 
-expect {
-	report = Model.explore(machine, { depth: 3, key: |state| state, verify: EveryStep })
-	if report.verdict != Holds(Exhausted) {
-		crash "${Model.explain(report)} ${Str.inspect(report.verdict)}"
-	}
-	report.states == 16 and report.steps == 15 and report.depth == 2 and report.reached.len() == 2
-}
+search : Search(State, Action)
+search = { name: "roc-pdf-model-international-coverage", machine: machine, depth: 3 }
+
+## Exhaust the international coverage states and reach every goal.
+expect search.coverage() == { states: 16, steps: 15, depth: 2, goals: 2 }
 
 matches : Content, List(Candidate) -> Try(Bool, [Setup])
 matches = |content, order| {

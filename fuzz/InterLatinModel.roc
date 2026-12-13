@@ -1,13 +1,20 @@
+import Search
+import star.Target
 import star.Model
 import star.Solve
 import pdf.KernelBuiltInFontInspections
 import pdf.KernelBuiltInFonts
 import pdf.KernelLatinShape
-import pdf.KernelFont
 import pdf.KernelUnicode
 import pdf.Text
 
-InterLatinModel := [].{}
+InterLatinModel :: [].{
+	latin_span_target : Target
+	latin_span_target = Solve.prove_target(latin_span)
+
+	target : Target
+	target = search.target()
+}
 
 Piece : [AsciiArrow, KernedPair, LiteralArrow, UnsafeCut]
 
@@ -25,48 +32,58 @@ machine = {
 	enabled: |pieces| if (pieces.len() < 3) choices else [],
 	step: |pieces, piece| pieces.append(piece),
 	rules: [
-		Model.always("provider preserves the independent cluster partition and advance", adapter_agrees),
+		Model.always("provider preserves the independent cluster partition and advance", has_expected_shape),
 		Model.sometimes("a later ligature keeps its nonzero byte offset", |pieces| pieces == [LiteralArrow, AsciiArrow]),
 		Model.sometimes("an unsafe legal cut shapes its independent pieces", |pieces| pieces == [UnsafeCut]),
 	],
 }
 
-expect {
-	report = Model.explore(machine, { depth: 4, key: |pieces| pieces, verify: EveryStep })
-	if report.verdict != Holds(Exhausted) {
-		crash "${Model.explain(report)} ${Str.inspect(report.verdict)}"
-	}
-	report.states == 85 and report.steps == 84 and report.depth == 3 and report.reached.len() == 2
-}
+search : Search(List(Piece), Piece)
+search = { name: "roc-pdf-model-inter-latin", machine: machine, depth: 4 }
 
-prepared_for_test : U64 -> Try({ font : KernelFont.Inspection, plan : KernelLatinShape.Plan }, [Font])
-prepared_for_test = |slot| {
-	font = KernelBuiltInFontInspections.inspection(KernelBuiltInFonts.Slot.from_index(slot)) ? |_| Font
-	plan = KernelLatinShape.prepare(font) ? |_| Font
-	Ok({ font, plan })
-}
+## Exhaust the inter latin states and reach every goal.
+expect search.coverage() == { states: 85, steps: 84, depth: 3, goals: 2 }
 
-adapter_agrees : List(Piece) -> Bool
-adapter_agrees = |pieces| {
+has_expected_shape : List(Piece) -> Bool
+has_expected_shape = |pieces| {
 	if pieces.is_empty() {
 		return True
 	}
-	match prepared_for_test(if (pieces.len() <= 3) 0 else 1) {
-		Ok({ font, plan }) => {
-			text = Str.join_with(pieces.map(spell), " ")
-			when_isolated = pieces.contains(UnsafeCut)
-			match KernelUnicode.analyze(text, KernelUnicode.default_limits) {
-				Err(_) => False
-				Ok(analysis) => match KernelLatinShape.input(text, analysis) {
-					Ok(Eligible(scalars)) => match KernelLatinShape.shape(plan, font, scalars, analysis) {
-						Err(_) => False
-						Ok(result) => result.glyphs == expected_glyphs(pieces) and
-							(result.scalar_visits == 2 * scalars.len() or (!when_isolated and result.scalar_visits == scalars.len()))
-					}
-					_ => False
-				}
-			}
+	text = Str.join_with(pieces.map(spell), " ")
+	# The arrow is one scalar encoded in three bytes. The budget applies to
+	# source scalars before substitutions, even when -> becomes one glyph.
+	count = pieces.fold(
+		pieces.len() - 1,
+		|sum, piece| sum + match piece {
+			AsciiArrow | KernedPair => 2
+			LiteralArrow => 1
+			UnsafeCut => 4
+		},
+	)
+	analysis = KernelUnicode.analyze(text, KernelUnicode.default_limits) ?? crash "Latin model generated invalid Unicode"
+	over = KernelLatinShape.input(text, { analysis, max_run_scalars: count - 1 })
+	match over {
+		Err(SourceBudget(details)) if details == { scalars: count, limit: count - 1 } => {}
+		_ => return False
+	}
+	font = KernelBuiltInFontInspections.inspection(KernelBuiltInFonts.Slot.from_index(0)) ?? crash "Inter Regular fixture inspection failed"
+	plan = KernelLatinShape.prepare(font) ?? crash "Inter Regular fixture planning failed"
+	match KernelLatinShape.input(text, { analysis, max_run_scalars: count }) {
+		Ok(Eligible(scalars)) if scalars.len() == count => match KernelLatinShape.shape(plan, { inspection: font, scalars, analysis }) {
+			Err(_) => False
+			Ok(result) => result.glyphs == expected_glyphs(pieces) and
+				(result.scalar_visits == 2 * count or (!pieces.contains(UnsafeCut) and result.scalar_visits == count))
 		}
+		_ => False
+	}
+}
+
+## An out-of-policy scalar after the limit still routes to ordinary coverage.
+expect {
+	text = "ABé"
+	analysis = KernelUnicode.analyze(text, KernelUnicode.default_limits)?
+	match KernelLatinShape.input(text, { analysis, max_run_scalars: 1 }) {
+		Ok(OutsidePolicy) => True
 		_ => False
 	}
 }
@@ -130,21 +147,21 @@ expected_glyphs = |pieces| {
 ## The checked endpoints consumed by the glyph and cluster adapters define
 ## a compact length. Ordered endpoints give a non-underflowing difference
 ## that reconstructs the endpoint when added to the start.
-expect {
-	proof = Solve.prove_within(
-		{ start: Solve.u64, end: Solve.u64 }.Solve,
-		|{ start, end }| {
-			length = KernelLatinShape.span_length(start, end)
-			ordered = start.lte(end)
-			Solve.all([
-				ordered.iff(end.minus_overflows(start).not()),
-				Solve.any([ordered.not(), start.plus_wrap(length).eq(end)]),
-			])
-		},
-		5000,
-	)
-	if proof != Ok(Proved) {
-		crash "Inter source span proof: ${Str.inspect(proof)}"
-	}
-	True
+latin_span : Solve.ProofTarget({ start : Solve.Uint, end : Solve.Uint })
+latin_span = {
+	name: "roc-pdf-solve-latin-span",
+	variable_names: ["start", "end"],
+	vars: { start: Solve.u64, end: Solve.u64 }.Solve,
+	claim: |{ start, end }| {
+		length = KernelLatinShape.span_length({ start, end })
+		ordered = start.lte(end)
+		Solve.all([
+			ordered.iff(end.minus_overflows(start).not()),
+			Solve.any([ordered.not(), start.plus_wrap(length).eq(end)]),
+		])
+	},
+	budget: 5000,
 }
+
+## Prove latin span.
+expect Solve.prove_within(latin_span.vars, latin_span.claim, latin_span.budget) == Ok(Proved)

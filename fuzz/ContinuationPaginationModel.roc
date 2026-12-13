@@ -1,10 +1,15 @@
+import Search
+import star.Target
 import star.Model
 import pdf.KernelLineLayout
 import pdf.KernelPageLayout as Pagination
 import pdf.Layout
 import pdf.Semantics
 
-ContinuationPaginationModel := [].{}
+ContinuationPaginationModel :: [].{
+	target : Target
+	target = search.target()
+}
 
 Profile : [PaddedSource, Paragraph]
 
@@ -248,17 +253,8 @@ block = |lines, owner, break_before, minimum| {
 	trailing: 0,
 }
 
-expect {
-	report = Model.explore(
-		machine,
-		{
-			depth: 5,
-			key: |world| (world.rows, world.opening, world.continuation, world.ending),
-			verify: EveryStep,
-		},
-	)
-	if report.verdict != Holds(Exhausted) {
-		crash "${Model.explain(report)} ${Str.inspect(report.verdict)}"
-	}
-	report.states == 94 and report.steps == 93 and report.depth == 4 and report.reached.len() == 3
-}
+search : Search(World, Action)
+search = { name: "roc-pdf-model-continuation-pagination", machine: machine, depth: 5 }
+
+## Exhaust the continuation pagination states and reach every goal.
+expect search.coverage() == { states: 94, steps: 93, depth: 4, goals: 3 }

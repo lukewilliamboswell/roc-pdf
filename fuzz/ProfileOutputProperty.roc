@@ -1,10 +1,5 @@
-app [target] {
-	pdf: "../package/main.roc",
-	star: platform "https://github.com/lukewilliamboswell/roc-star/releases/download/0.9.0-rc1/47WEERg4Tv2vSQ2YZhenqkxy2TEE38sJpfUkX1UgsRR8.tar.zst",
-}
-
 import star.Fuzz
-import star.Star
+import star.Target
 import pdf.Document
 import pdf.Pdf
 
@@ -21,8 +16,9 @@ Input := {
 	generator_for = |_| { request: Fuzz.u8, authoring: Fuzz.u8, compression: Fuzz.u8, copies: Fuzz.u8 }.Fuzz
 }
 
-target = Star.suite([
-	Fuzz.target({
+ProfileOutputProperty :: [].{
+	target : Target
+	target = Fuzz.target({
 		name: "roc-pdf-profile-output",
 		examples: [
 			Fuzz.example({ name: "standard-tagged", revision: "1", make: || Input.{ request: 0, authoring: 0, compression: 0, copies: 0 } }),
@@ -35,8 +31,8 @@ target = Star.suite([
 		],
 		test,
 		show: |input| Str.inspect(input),
-	}),
-])
+	})
+}
 
 test : Input -> Fuzz.Outcome
 test = |Input.(input)| {

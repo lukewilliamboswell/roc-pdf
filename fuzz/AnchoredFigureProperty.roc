@@ -1,14 +1,10 @@
-app [target] {
-	pdf: "../package/all.roc",
-	star: platform "https://github.com/lukewilliamboswell/roc-star/releases/download/0.9.0-rc1/47WEERg4Tv2vSQ2YZhenqkxy2TEE38sJpfUkX1UgsRR8.tar.zst",
-}
-
 import star.Fuzz
-import star.Star
+import star.Target
 import AnchoredFigureModel
 
-target = Star.suite([
-	Fuzz.target({
+AnchoredFigureProperty :: [].{
+	target : Target
+	target = Fuzz.target({
 		name: "roc-pdf-anchored-figure",
 		examples: [
 			Fuzz.example({ name: "pair-fits-after-preceding-context", revision: "1", make: || Input.{ mode: 0, height: 44, lines: 1, lead: 0 } }),
@@ -19,8 +15,8 @@ target = Star.suite([
 		],
 		test,
 		show: |input| Str.inspect(input),
-	}),
-])
+	})
+}
 
 Input := { mode : U8, height : U8, lines : U8, lead : U8 }.{
 	parser_for : _

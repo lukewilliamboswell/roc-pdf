@@ -142,14 +142,13 @@ def main() -> None:
     host = fuzz_lane.host_target(args.linux_x64_container)
     binary = WORK / f"allocation_profile-{host}-{args.opt}-roc-star-{fuzz_lane.PLATFORM_RELEASE}"
     stamp = binary.with_name(binary.name + ".build.json")
-    profile_target = fuzz_lane.Target("allocation_profile", 1, "allocation_profile")
     compiler = fuzz_lane.compiler_version()
-    build_identity = {"source_sha256": fuzz_lane.source_digest(profile_target), "compiler": compiler,
+    build_identity = {"source_sha256": fuzz_lane.source_digest("allocation_profile"), "compiler": compiler,
                       "target": host, "platform_sha256": fuzz_lane.PLATFORM_SHA256, "profile": args.opt,
                       "specialization": "yes"}
     if not args.no_build:
         build(binary, args.opt, not args.no_cache, host)
-        if fuzz_lane.source_digest(profile_target) != build_identity["source_sha256"]:
+        if fuzz_lane.source_digest("allocation_profile") != build_identity["source_sha256"]:
             raise SystemExit("Profiler source changed during compilation; rebuild before measuring")
         stamp.write_text(json.dumps({**build_identity, "binary_sha256": hashlib.sha256(binary.read_bytes()).hexdigest()}, indent=2) + "\n")
     if not binary.is_file() or not stamp.is_file():

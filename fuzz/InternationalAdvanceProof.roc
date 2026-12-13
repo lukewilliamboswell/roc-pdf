@@ -1,3 +1,4 @@
+import star.Target
 import star.Solve
 import pdf.Font
 import pdf.KernelBidiBoundary
@@ -7,31 +8,50 @@ import pdf.Layout
 import pdf.Semantics
 import pdf.Text
 
-InternationalAdvanceProof := [].{}
+InternationalAdvanceProof :: [].{
+	advance_limit_target : Target
+	advance_limit_target = Solve.prove_target(advance_limit)
+
+	advance_overflow_target : Target
+	advance_overflow_target = Solve.find_target(advance_overflow)
+}
 
 ## Both increments are representable nonnegative Layout.Unit values.
 ## Their U64 sum is exact, so an I64 overflow is detected precisely by
 ## comparing it with the largest representable positioned advance.
-expect Solve.prove_within(
-	{ used: Solve.u64, next: Solve.u64 }.Solve,
-	|{ used, next }| {
+advance_limit : Solve.ProofTarget({ used : Solve.Uint, next : Solve.Uint })
+advance_limit = {
+	name: "roc-pdf-solve-advance-limit",
+	variable_names: ["used", "next"],
+	vars: { used: Solve.u64, next: Solve.u64 }.Solve,
+	claim: |{ used, next }| {
 		max = 9223372036854775807
 		within = Solve.all([used.lte(max), next.lte(max)])
 		sum = used.plus_wrap(next)
 		exact = Solve.all([used.plus_overflows(next).not(), next.lte(max - used).iff(sum.lte(max))])
 		Solve.any([within.not(), exact])
 	},
-	5000,
-) == Ok(Proved)
+	budget: 5000,
+}
 
-expect match Solve.find_within(
-	{ used: Solve.u64, next: Solve.u64 }.Solve,
-	|{ used, next }| {
+## Prove advance limit.
+expect Solve.prove_within(advance_limit.vars, advance_limit.claim, advance_limit.budget) == Ok(Proved)
+
+advance_overflow : Solve.FindTarget({ used : Solve.Uint, next : Solve.Uint })
+advance_overflow = {
+	name: "roc-pdf-solve-advance-overflow",
+	variable_names: ["used", "next"],
+	vars: { used: Solve.u64, next: Solve.u64 }.Solve,
+	claim: |{ used, next }| {
 		max = 9223372036854775807
 		Solve.all([used.lte(max), next.lte(max), used.plus_wrap(next).gt(max)])
 	},
-	1000,
-) {
+	budget: 1000,
+	expect_mode: Satisfiable,
+}
+
+## Replay the solver witness for advance overflow.
+expect match Solve.find_within(advance_overflow.vars, advance_overflow.claim, advance_overflow.budget) {
 	Ok(Found({ used: used_model, next: next_model })) => {
 		u = used_model.value().to_i64_wrap()
 		n = next_model.value().to_i64_wrap()

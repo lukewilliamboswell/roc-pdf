@@ -1,7 +1,12 @@
+import Search
+import star.Target
 import star.Model
 import pdf.Document
 
-DocumentBuilderModel := [].{}
+DocumentBuilderModel :: [].{
+	target : Target
+	target = search.target()
+}
 
 Action : [
 	AddTitle,
@@ -33,8 +38,6 @@ Leaf : { kind : Kind, parent : U64, text : Str }
 
 Reference : { leaves : List(Leaf), authored : U64, sources : U64, next_list : U64 }
 
-World : { builder : Document.Builder, reference : Reference, history : List(Action) }
-
 metadata = { language: "en-AU", title: "Builder model" }
 
 choices : List(Action)
@@ -54,24 +57,30 @@ choices = [
 	AddDestinationParagraph,
 ]
 
-machine : Model.Machine(World, Action)
+# A complete action trace can rebuild both the opaque builder and the
+# independent reference. Every prefix is checked, including the empty one.
+machine : Model.Machine(List(Action), Action)
 machine = {
-	init: { builder: Document.builder(metadata), reference: { leaves: [], authored: 0, sources: 0, next_list: 0 }, history: [] },
-	enabled: |world| if (world.history.len() < 3) choices else [],
-	step: |world, action| {
-		builder: apply_builder(world.builder, action),
-		reference: apply_reference(world.reference, action),
-		history: world.history.append(action),
-	},
+	init: [],
+	enabled: |history| if (history.len() < 3) choices else [],
+	step: |history, action| history.append(action),
 	rules: [
 		Model.always("normalized leaves preserve order, text, and identity", same_leaves),
-		Model.always("compact counts match the authored blocks and strings", |world|
-			world.builder.stats() == { blocks: world.reference.authored, text_sources: world.reference.sources }),
-		Model.sometimes("a paragraph batch precedes bullets", |world| world.history == [AddParagraphs, AddBullets]),
-		Model.sometimes("empty bullets precede a populated list", |world| world.history == [AddEmptyBullets, AddBullets]),
-		Model.sometimes("links and destinations share the string store", |world| world.history == [AddUriLink, AddInternalLink, AddDestinationHeading(1)]),
+		Model.always(
+			"compact counts match the authored blocks and strings",
+			|history| {
+				expected = reference_for(history)
+				history.fold(Document.builder(metadata), apply_builder).stats() == { blocks: expected.authored, text_sources: expected.sources }
+			},
+		),
+		Model.sometimes("a paragraph batch precedes bullets", |history| history == [AddParagraphs, AddBullets]),
+		Model.sometimes("empty bullets precede a populated list", |history| history == [AddEmptyBullets, AddBullets]),
+		Model.sometimes("links and destinations share the string store", |history| history == [AddUriLink, AddInternalLink, AddDestinationHeading(1)]),
 	],
 }
+
+reference_for : List(Action) -> Reference
+reference_for = |history| history.fold({ leaves: [], authored: 0, sources: 0, next_list: 0 }, apply_reference)
 
 apply_builder : Document.Builder, Action -> Document.Builder
 apply_builder = |builder, action| match action {
@@ -122,11 +131,11 @@ append_leaf = |reference, kind, text, sources| {
 leaf : Kind, Str -> Leaf
 leaf = |kind, text| { kind, parent: 0, text }
 
-same_leaves : World -> Bool
-same_leaves = |world| {
-	normalized = Document.normalize(world.builder.finish())
+same_leaves : List(Action) -> Bool
+same_leaves = |history| {
+	normalized = Document.normalize(history.fold(Document.builder(metadata), apply_builder).finish())
 	normalized.language == metadata.language and normalized.metadata_title == metadata.title and
-		normalized.blocks.map(observe) == world.reference.leaves
+		normalized.blocks.map(observe) == reference_for(history).leaves
 }
 
 observe : Document.NormalizedBlock -> Leaf
@@ -145,12 +154,8 @@ observe = |block| {
 	{ kind, parent: block.parent, text: block.text }
 }
 
-expect {
-	# Ordered actions are a lossless key for the bounded, deterministic machine.
-	# Depth four proves exhaustion after the final states at depth three.
-	report = Model.explore(machine, { depth: 4, key: |world| world.history, verify: EveryStep })
-	if report.verdict != Holds(Exhausted) {
-		crash "${Model.explain(report)} ${Str.inspect(report.verdict)}"
-	}
-	report.states == 2380 and report.steps == 2379 and report.depth == 3 and report.reached.len() == 3
-}
+search : Search(List(Action), Action)
+search = { name: "roc-pdf-model-document-builder", machine: machine, depth: 4 }
+
+## Exhaust the document builder states and reach every goal.
+expect search.coverage() == { states: 2380, steps: 2379, depth: 3, goals: 3 }

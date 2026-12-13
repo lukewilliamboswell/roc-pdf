@@ -1,18 +1,14 @@
-app [target] {
-	pdf: "../package/all.roc",
-	star: platform "https://github.com/lukewilliamboswell/roc-star/releases/download/0.9.0-rc1/47WEERg4Tv2vSQ2YZhenqkxy2TEE38sJpfUkX1UgsRR8.tar.zst",
-}
-
 import star.Fuzz
-import star.Star
+import star.Target
 import pdf.Color
 import pdf.Document
 import pdf.Layout
 import pdf.Pdf
 import pdf.Scene
 
-target = Star.suite([
-	Fuzz.target({
+FixedFigureProperty :: [].{
+	target : Target
+	target = Fuzz.target({
 		name: "roc-pdf-fixed-figure",
 		examples: [
 			Fuzz.example({ name: "exact-fit-letter", revision: "1", make: || Input.{ mode: 0, variant: 0 } }),
@@ -24,8 +20,8 @@ target = Star.suite([
 		],
 		test,
 		show: |input| Str.inspect(input),
-	}),
-])
+	})
+}
 
 Input := { mode : U8, variant : U8 }.{
 	parser_for : _

@@ -1,3 +1,5 @@
+import Search
+import star.Target
 import star.Model
 import pdf.Document
 import pdf.KernelFacadePages
@@ -7,7 +9,10 @@ import pdf.Layout
 import pdf.Semantics
 import pdf.Theme
 
-TableSpanPaginationModel := [].{}
+TableSpanPaginationModel :: [].{
+	target : Target
+	target = search.target()
+}
 
 Policy : [KeepRows, SplitSpans]
 
@@ -151,10 +156,8 @@ agrees = |world, policy, footer| {
 range : U64, U64 -> Semantics.IndexRange
 range = |start, length| Semantics.IndexRange.from_start_and_length({ start, length })
 
-expect {
-	report = Model.explore(machine, { depth: 6, key: |world| (world.policy, world.capacity, world.first, world.note, world.footer), verify: EveryStep })
-	if report.verdict != Holds(Exhausted) {
-		crash "${Model.explain(report)} ${Str.inspect(report.verdict)}"
-	}
-	report.states == 129 and report.steps == 128 and report.depth == 5 and report.reached.len() == 3
-}
+search : Search(World, Action)
+search = { name: "roc-pdf-model-table-span-pagination", machine: machine, depth: 6 }
+
+## Exhaust the table span pagination states and reach every goal.
+expect search.coverage() == { states: 129, steps: 128, depth: 5, goals: 3 }

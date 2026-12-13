@@ -1,3 +1,5 @@
+import Search
+import star.Target
 import star.Model
 import pdf.Color
 import pdf.Image
@@ -11,7 +13,10 @@ import pdf.Semantics
 import pdf.Text
 import StructureOracle
 
-ContentScopeModel := [].{}
+ContentScopeModel :: [].{
+	target : Target
+	target = search.target()
+}
 
 Scope : [Graphics, Marked, TextObject]
 
@@ -130,13 +135,11 @@ machine = {
 	],
 }
 
-expect {
-	report = Model.explore(machine, { depth: 6, key: |world| world, verify: EveryStep })
-	if report.verdict != Holds(Exhausted) {
-		crash "${Model.explain(report)} ${Str.inspect(report.verdict)}"
-	}
-	report.states == 16 and report.steps == 28 and report.depth == 5 and report.reached.len() == 2
-}
+search : Search(World, Action)
+search = { name: "roc-pdf-model-content-scope", machine: machine, depth: 6 }
+
+## Exhaust the content scope states and reach every goal.
+expect search.coverage() == { states: 16, steps: 28, depth: 5, goals: 2 }
 
 agrees : World -> Bool
 agrees = |world| match emitted(world) {

@@ -1,8 +1,15 @@
+import star.Target
 import star.Solve
 import pdf.KernelBalanced
 import pdf.KernelStructure
 
-PageTreeProof := [].{}
+PageTreeProof :: [].{
+	page_group_count_target : Target
+	page_group_count_target = Solve.prove_target(page_group_count)
+
+	page_child_spans_target : Target
+	page_child_spans_target = Solve.prove_target(page_child_spans)
+}
 
 ## Every level of the structural page tree has at least one child and at
 ## most the page cap enforced by KernelStructure. Other index trees can
@@ -13,9 +20,12 @@ width = Solve.Uint.from_u64(KernelBalanced.Shape.fanout)
 
 ## A nonempty level has at most one group per child. Its first group
 ## starts at zero, and its final group covers exactly the remaining children.
-expect Solve.prove_within(
-	items,
-	|available| {
+page_group_count : Solve.ProofTarget(Solve.Uint)
+page_group_count = {
+	name: "roc-pdf-solve-page-group-count",
+	variable_names: ["available"],
+	vars: items,
+	claim: |available| {
 		count = KernelBalanced.Partition.group_count(available, width)
 		last_start = KernelBalanced.Partition.group_start(count - 1, width)
 		Solve.all([
@@ -27,17 +37,23 @@ expect Solve.prove_within(
 			(last_start + KernelBalanced.Partition.group_length(last_start, available, width, symbolic_minimum)).eq(available),
 		])
 	},
-	5000,
-) == Ok(Proved)
+	budget: 5000,
+}
+
+## Prove page group count.
+expect Solve.prove_within(page_group_count.vars, page_group_count.claim, page_group_count.budget) == Ok(Proved)
 
 ## The checked node index reaches a nonempty child span. Adjacent spans
 ## meet, so no child is skipped or assigned to both groups.
-expect Solve.prove_within(
-	{
+page_child_spans : Solve.ProofTarget({ available : Solve.Uint, node : Solve.Uint })
+page_child_spans = {
+	name: "roc-pdf-solve-page-child-spans",
+	variable_names: ["available", "node"],
+	vars: {
 		available: items,
 		node: Solve.u64_in(0, KernelStructure.max_pages - 1),
 	}.Solve,
-	|{ available, node }| {
+	claim: |{ available, node }| {
 		count = KernelBalanced.Partition.group_count(available, width)
 		start = KernelBalanced.Partition.group_start(node, width)
 		length = KernelBalanced.Partition.group_length(start, available, width, symbolic_minimum)
@@ -51,8 +67,11 @@ expect Solve.prove_within(
 			]),
 		)
 	},
-	5000,
-) == Ok(Proved)
+	budget: 5000,
+}
+
+## Prove page child spans.
+expect Solve.prove_within(page_child_spans.vars, page_child_spans.claim, page_child_spans.budget) == Ok(Proved)
 
 symbolic_minimum : Solve.Uint, Solve.Uint -> Solve.Uint
 symbolic_minimum = |left, right| Solve.if_else(left.lte(right), left, right)

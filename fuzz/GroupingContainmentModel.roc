@@ -1,8 +1,13 @@
+import Search
+import star.Target
 import star.Model
 import pdf.KernelSemantics
 import pdf.Semantics
 
-GroupingContainmentModel := [].{}
+GroupingContainmentModel :: [].{
+	target : Target
+	target = search.target()
+}
 
 Role : [Division, Document, Paragraph, Part, Section, Span, Title]
 
@@ -138,10 +143,8 @@ store_for_roles = |roles| {
 	text_sources: [],
 }
 
-expect {
-	report = Model.explore(machine, { depth: 6, key: |world| (world.path, world.done), verify: EveryStep })
-	if report.verdict != Holds(Exhausted) {
-		crash "${Model.explain(report)} ${Str.inspect(report.verdict)}"
-	}
-	report.states == 1023 and report.steps == 1022 and report.depth == 5 and report.reached.len() == 4
-}
+search : Search(World, Action)
+search = { name: "roc-pdf-model-grouping-containment", machine: machine, depth: 6 }
+
+## Exhaust the grouping containment states and reach every goal.
+expect search.coverage() == { states: 1023, steps: 1022, depth: 5, goals: 4 }

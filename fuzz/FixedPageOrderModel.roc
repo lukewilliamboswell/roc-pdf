@@ -1,3 +1,5 @@
+import Search
+import star.Target
 import star.Model
 import pdf.Color
 import pdf.Document
@@ -5,7 +7,10 @@ import pdf.Layout
 import pdf.Pdf
 import pdf.Scene
 
-FixedPageOrderModel := [].{}
+FixedPageOrderModel :: [].{
+	target : Target
+	target = search.target()
+}
 
 World : { placements : U64, order : List(U64), closed : Bool, underlay : Bool, overlay : Bool }
 
@@ -120,12 +125,8 @@ build_page = |indices, world, content| {
 	$page.with_paint_order(world.order).finish()
 }
 
-expect {
-	report = Model.explore(machine, { depth: 7, key: |world| world, verify: EveryStep })
-	if report.verdict != Holds(Exhausted) {
-		crash "${Model.explain(report)} ${Str.inspect(report.verdict)}"
-	}
-	# For each of the four layer choices, every prefix has an unfinished
-	# world and a finished world. There are 3, 13, 85 and 781 prefixes.
-	report.states == 7057 and report.steps == 7056 and report.depth == 6 and report.reached.len() == 4
-}
+search : Search(World, Action)
+search = { name: "roc-pdf-model-fixed-page-order", machine: machine, depth: 7 }
+
+## Exhaust the fixed page order states and reach every goal.
+expect search.coverage() == { states: 7057, steps: 7056, depth: 6, goals: 4 }

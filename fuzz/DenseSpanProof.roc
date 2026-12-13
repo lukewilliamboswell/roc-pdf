@@ -1,25 +1,38 @@
+import star.Target
 import star.Solve
 import pdf.KernelScene
 import pdf.KernelSpan
 import pdf.Layout
 import pdf.Semantics
 
-DenseSpanProof := [].{}
+DenseSpanProof :: [].{
+	dense_span_target : Target
+	dense_span_target = Solve.prove_target(dense_span)
+
+	wrapped_span_target : Target
+	wrapped_span_target = Solve.find_target(wrapped_span)
+}
 
 ## The production predicate accepts exactly the ranges with a representable
 ## sum inside the store, including empty ranges at the store's end. Solve
 ## checks all U64 starts, lengths, and store limits. The overflow guard
 ## protects the independent checked sum from evaluating on invalid inputs.
-expect Solve.prove_within(
-	{ start: Solve.u64, length: Solve.u64, available: Solve.u64 }.Solve,
-	|{ start, length, available }| {
+dense_span : Solve.ProofTarget({ start : Solve.Uint, length : Solve.Uint, available : Solve.Uint })
+dense_span = {
+	name: "roc-pdf-solve-dense-span",
+	variable_names: ["start", "length", "available"],
+	vars: { start: Solve.u64, length: Solve.u64, available: Solve.u64 }.Solve,
+	claim: |{ start, length, available }| {
 		ending = KernelSpan.Arithmetic.wrapped_end(start, length)
 		fits = KernelSpan.Arithmetic.fits(start, ending, available, |left, right| left.lte(right), |left, right| Solve.all([left, right]))
 		exact = Solve.all([start.plus_overflows(length).not(), (start + length).lte(available)])
 		fits.iff(exact)
 	},
-	5000,
-) == Ok(Proved)
+	budget: 5000,
+}
+
+## Prove dense span.
+expect Solve.prove_within(dense_span.vars, dense_span.claim, dense_span.budget) == Ok(Proved)
 
 ## Compare the concrete dispatcher and returned endpoint against a wider
 ## addition, around zero, the top bit, and the U64 overflow boundary.
@@ -46,11 +59,18 @@ expect {
 ## store. Pass the actual solver values to scene planning. If the validator
 ## accepted the wrapped end, its paint-order walk would do no work and
 ## the malformed scene would otherwise look like a valid blank page.
-expect match Solve.find_within(
-	{ start: Solve.u64, length: Solve.u64 }.Solve,
-	|{ start, length }| Solve.all([start.neq(0), KernelSpan.Arithmetic.wrapped_end(start, length).eq(0)]),
-	1000,
-) {
+wrapped_span : Solve.FindTarget({ start : Solve.Uint, length : Solve.Uint })
+wrapped_span = {
+	name: "roc-pdf-solve-wrapped-span",
+	variable_names: ["start", "length"],
+	vars: { start: Solve.u64, length: Solve.u64 }.Solve,
+	claim: |{ start, length }| Solve.all([start.neq(0), KernelSpan.Arithmetic.wrapped_end(start, length).eq(0)]),
+	budget: 1000,
+	expect_mode: Satisfiable,
+}
+
+## Replay the solver witness for wrapped span.
+expect match Solve.find_within(wrapped_span.vars, wrapped_span.claim, wrapped_span.budget) {
 	Ok(Found({ start: witness_start, length: witness_length })) => {
 		start = witness_start.value()
 		length = witness_length.value()

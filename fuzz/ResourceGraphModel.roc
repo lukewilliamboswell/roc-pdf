@@ -1,7 +1,12 @@
+import Search
+import star.Target
 import star.Model
 import pdf.KernelResourceGraph as Graph
 
-ResourceGraphModel := [].{}
+ResourceGraphModel :: [].{
+	target : Target
+	target = search.target()
+}
 
 Action : [Connect({ source : U64, target : U64 }), Use(U64), Retain(U64)]
 
@@ -29,13 +34,11 @@ machine = {
 	],
 }
 
-expect {
-	report = Model.explore(machine, { depth: 4, key: |history| history, verify: EveryStep })
-	if report.verdict != Holds(Exhausted) {
-		crash "${Model.explain(report)} ${Str.inspect(report.verdict)}"
-	}
-	report.states == 1111 and report.steps == 1110 and report.depth == 3 and report.reached.len() == 4
-}
+search : Search(List(Action), Action)
+search = { name: "roc-pdf-model-resource-graph", machine: machine, depth: 4 }
+
+## Exhaust the resource graph states and reach every goal.
+expect search.coverage() == { states: 1111, steps: 1110, depth: 3, goals: 4 }
 
 # Three distinct resources distinguish a direct edge from transitive closure.
 expect check([3, 1, 2], [Use(0), Connect({ source: 0, target: 2 }), Connect({ source: 2, target: 1 })])

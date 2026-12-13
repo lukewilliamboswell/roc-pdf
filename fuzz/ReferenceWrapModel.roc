@@ -1,8 +1,13 @@
+import Search
+import star.Target
 import star.Model
 import pdf.KernelReferenceLayout as ReferenceLayout
 import pdf.Layout
 
-ReferenceWrapModel := [].{}
+ReferenceWrapModel :: [].{
+	target : Target
+	target = search.target()
+}
 
 Item : [AllowOne, HoldOne, BreakTwo, RefTwo, HoldZero]
 
@@ -32,13 +37,11 @@ machine = {
 	],
 }
 
-expect {
-	report = Model.explore(machine, { depth: 5, key: |items| items, verify: EveryStep })
-	if report.verdict != Holds(Exhausted) {
-		crash "${Model.explain(report)} ${Str.inspect(report.verdict)}"
-	}
-	report.states == 781 and report.steps == 780 and report.depth == 4 and report.reached.len() == 3
-}
+search : Search(List(Item), Item)
+search = { name: "roc-pdf-model-reference-wrap", machine: machine, depth: 5 }
+
+## Exhaust the reference wrap states and reach every goal.
+expect search.coverage() == { states: 781, steps: 780, depth: 4, goals: 3 }
 
 width_of : Item -> I64
 width_of = |item| match item {

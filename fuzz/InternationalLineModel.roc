@@ -1,3 +1,5 @@
+import Search
+import star.Target
 import star.Model
 import pdf.KernelBidiBoundary
 import pdf.KernelInternationalText
@@ -5,7 +7,10 @@ import pdf.KernelUnicode
 import pdf.Semantics
 import pdf.Text
 
-InternationalLineModel := [].{}
+InternationalLineModel :: [].{
+	target : Target
+	target = search.target()
+}
 
 Sample : [Latin, LatinBrackets, Hebrew, HebrewBrackets]
 
@@ -51,13 +56,11 @@ machine = {
 	],
 }
 
-expect {
-	report = Model.explore(machine, { depth: 4, key: |state| state, verify: EveryStep })
-	if report.verdict != Holds(Exhausted) {
-		crash "${Model.explain(report)} ${Str.inspect(report.verdict)}"
-	}
-	report.states == 37 and report.steps == 36 and report.depth == 3 and report.reached.len() == 2
-}
+search : Search(State, Action)
+search = { name: "roc-pdf-model-international-line", machine: machine, depth: 4 }
+
+## Exhaust the international line states and reach every goal.
+expect search.coverage() == { states: 37, steps: 36, depth: 3, goals: 2 }
 
 line_matches : Sample, Bool, U64 -> Try(Bool, [Failed])
 line_matches = |sample, split, stop| {
