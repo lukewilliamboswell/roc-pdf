@@ -369,7 +369,7 @@ group_row = |label| Pdf.row([Pdf.header_cell(Row, [Pdf.strong([Pdf.text(label)])
 
 ## A plan that does not include a capability leaves its cell empty.
 plan_row : Str, Str, Str, Str -> Pdf.Row
-plan_row = |feature, starter, team, business| Pdf.row([Pdf.header_cell(Row, [Pdf.text(feature)]), plan_cell(starter), plan_cell(team), plan_cell(business)])
+plan_row = |capability, starter, team, business| Pdf.row([Pdf.header_cell(Row, [Pdf.text(capability)]), plan_cell(starter), plan_cell(team), plan_cell(business)])
 
 plan_cell : Str -> Pdf.Cell
 plan_cell = |value| if (value.is_empty()) Pdf.cell([]) else Pdf.cell([Pdf.text(value)])
