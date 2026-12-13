@@ -1,15 +1,8 @@
 import deflate.Deflate
 
-## The package's one DEFLATE seam: zlib framing (RFC 1950) around the pinned
-## pure-Roc `roc-deflate` compressor, a port of libdeflate.
-##
-## `compress_raw` is the only call into the dependency. Everything the
-## package relies on is checked here rather than trusted: limits and a
-## checked output bound are proven before a plan escapes, the compressed
-## length is compared against that bound, and the zlib header and Adler-32
-## trailer are package code. The level is an explicit `Level` carried by
-## each plan, one of three package-versioned values, so identical input at
-## an identical level always produces identical bytes.
+## Wrap raw DEFLATE data from roc-deflate in an RFC 1950 zlib stream.
+## Plans seal the compression level and bound the output before emission.
+## We write the header and Adler-32 trailer and check the framed length.
 KernelDeflate :: [].{
 
 	## A package-versioned libdeflate level. Only the three constructors
@@ -17,7 +10,7 @@ KernelDeflate :: [].{
 	## first near-optimal parsing level).
 	## docs/contributor-output.adoc#contributor-output-size records the measurements
 	## behind each.
-	Level :: U64.{
+	Level :: Deflate.Level.{
 		is_eq : _
 
 		fastest : Level
@@ -31,24 +24,22 @@ KernelDeflate :: [].{
 
 		## The libdeflate level number.
 		libdeflate : Level -> U64
-		libdeflate = |Level.(level)| level
+		libdeflate = |Level.(level)| level.to_u64()
 
 		## The zlib FLG byte (RFC 1950): the FLEVEL libdeflate writes for the
 		## level (0 at level 1, 2 at level 6, 3 at level 10) with the FCHECK
 		## bits that make the header a multiple of 31.
 		zlib_flag : Level -> U8
-		zlib_flag = |Level.(level)| if level < 2 {
-			1
-		} else if level == 6 {
-			156
-		} else {
-			218
+		zlib_flag = |Level.(level)| match level.to_u64() {
+			1 => 1
+			6 => 156
+			10 => 218
+			_ => crash "Unknown compression preset"
 		}
 	}
 
 	Error : [
 		ArithmeticOverflow,
-		CompressorFailed,
 		InputLimitExceeded({ attempted : U64, limit : U64 }),
 		OutputBoundExceeded({ bound : U64, attempted : U64 }),
 		OutputLimitExceeded({ attempted : U64, limit : U64 }),
@@ -172,7 +163,7 @@ compress_plan = |plan| {
 	if input.is_empty() {
 		Ok({ bytes: empty_stream, work: stream_work(0, empty_stream.len()) })
 	} else {
-		raw = compress_raw(input, plan.level)?
+		raw = compress_raw(input, plan.level)
 		checksum = adler32(input)
 		var $bytes = List.with_capacity(raw.len() + 6)
 
@@ -194,11 +185,8 @@ compress_plan = |plan| {
 }
 
 ## The single call into the DEFLATE dependency.
-compress_raw : List(U8), KernelDeflate.Level -> Try(List(U8), KernelDeflate.Error)
-compress_raw = |input, level| match Deflate.compress(input, KernelDeflate.Level.libdeflate(level)) {
-	Ok(raw) => Ok(raw)
-	Err(CompressBug) => Err(CompressorFailed)
-}
+compress_raw : List(U8), KernelDeflate.Level -> List(U8)
+compress_raw = |input, KernelDeflate.Level.(level)| Deflate.compress(input, level)
 
 stream_work : U64, U64 -> KernelDeflate.Work
 stream_work = |input_bytes, emitted_bytes| KernelDeflate.Work.{
@@ -272,12 +260,12 @@ list_at_u8 = |list, index| match list.get(index) {
 	}
 }
 
-inflate : List(U8) -> List(U8)
-inflate = |zlib| {
+is_round_trip : List(U8), List(U8) -> Bool
+is_round_trip = |zlib, input| {
 	raw = zlib.sublist({ start: 2, len: zlib.len() - 6 })
-	match Deflate.decompress(raw) {
-		Ok(bytes) => bytes
-		Err(_) => [0xde, 0xad]
+	match Deflate.decompress(raw, { max_output: input.len(), expected_size: Declared(input.len()) }) {
+		Ok(bytes) => bytes == input
+		Err(_) => False
 	}
 }
 
@@ -326,7 +314,7 @@ expect {
 	bound = KernelDeflate.bound_for_input(input.len())?
 	plan = KernelDeflate.Plan.prepare(input, KernelDeflate.Level.balanced, KernelDeflate.Limits.make({ max_input_bytes: input.len(), max_output_bytes: bound }))?
 	result = KernelDeflate.to_bytes(plan)?
-	result.bytes.len() <= bound and inflate(result.bytes) == input
+	result.bytes.len() <= bound and is_round_trip(result.bytes, input)
 }
 
 ## Compression is deterministic: equal input gives equal bytes.
@@ -369,7 +357,7 @@ framed = |input, level, flag| {
 				header == [120, flag] and
 					(120 * 256 + flag.to_u64()) % 31 == 0 and
 						trailer == [checksum.shr_wrap(24).to_u8_wrap(), checksum.shr_wrap(16).to_u8_wrap(), checksum.shr_wrap(8).to_u8_wrap(), checksum.to_u8_wrap()] and
-							inflate(result.bytes) == input and
+							is_round_trip(result.bytes, input) and
 								result.bytes.len() < input.len() and
 									result.bytes.len() <= bound and
 										KernelDeflate.Work.input_bytes(result.work) == input.len() and

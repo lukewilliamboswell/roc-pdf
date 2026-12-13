@@ -2,7 +2,9 @@
 = Unreleased
 
 Use Roc 0.1.0 with this checkout. The package uses roc-font 0.3.0 for
-OpenType shaping and ships the same ten static font faces.
+OpenType shaping and ships the same ten static font faces. Stream
+compression uses roc-deflate 0.6.0-rc4. The three compression presets
+keep their existing levels.
 
 If an English paragraph exceeds the Inter Latin shaping limit, set
 `budgets.max_inter_latin_scalars` in `Pdf.Options`. The default remains
