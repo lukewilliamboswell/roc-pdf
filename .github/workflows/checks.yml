@@ -24,6 +24,8 @@ on:
         value: ${{ jobs.bundle.outputs.version }}
       artifact-id:
         value: ${{ jobs.bundle.outputs.artifact-id }}
+      sbom-attempt:
+        value: ${{ jobs.bundle.outputs.sbom-attempt }}
 
 permissions: {}
 
@@ -156,13 +158,8 @@ jobs:
         if: runner.os == 'Linux'
         run: blueprint run gallery
 
-  # Each property target builds and replays its seed corpus plus a few
-  # fixed-seed inputs within one second of workload. The test job only
-  # formats, checks, and runs the `expect`s in these sources. This job is
-  # compile-bound (LLVM fuzz builds), so it runs beside the test job and
-  # builds two shared suites in parallel as memory allows, then supervises
-  # each property with its own corpus, limits and baseline. The bounded search is
-  # fuzz.yml, which never runs on a pull request.
+  # Build suites beside the fixture checks. Each property retains its own
+  # corpus, deadline and allocation baseline. fuzz.yml runs the longer campaign.
   fuzz-smoke:
     permissions:
       contents: read
@@ -236,6 +233,10 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      sbom-attempt: ${{ steps.sbom.outputs.run-attempt }}
+      sbom-assets: ${{ steps.sbom.outputs.assets }}
+      subject: ${{ steps.candidate.outputs.bundle }}
+      archive-version: ${{ steps.version.outputs.archive-version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -263,7 +264,10 @@ jobs:
       - id: version
         env:
           VERSION: ${{ needs.version.outputs.version }}
-        run: printf 'version=%s\n' "$VERSION" >> "$GITHUB_OUTPUT"
+        run: |
+          printf 'version=%s\n' "$VERSION" >> "$GITHUB_OUTPUT"
+          if [[ "$VERSION" == unreleased ]]; then VERSION=0.0.1-dryrun; fi
+          printf 'archive-version=%s\n' "$VERSION" >> "$GITHUB_OUTPUT"
       - name: Build fresh candidate package
         id: candidate
         run: |
@@ -301,19 +305,36 @@ jobs:
           NIGHTLY_VALIDATION: ${{ inputs.nightly_validation }}
           RELEASE_PAYLOAD: ${{ inputs.release_payload }}
           PUBLISHED_COMPILER: ${{ steps.release-check.outputs.published-compiler }}
+          ARCHIVE_VERSION: ${{ steps.version.outputs.archive-version }}
           ROC_DOCS_BINARY: ${{ steps.release-renderer.outputs.binary }}
         run: |
           ROC=roc python3 scripts/check_gallery.py --bundle-path "$CANDIDATE_BUNDLE"
           python3 scripts/release_artifacts.py --self-test
-          version="$RELEASE_VERSION"
-          if [[ "$version" == unreleased ]]; then version=0.0.1-dryrun; fi
-          blueprint run examples-archive -- --bundle-path "$CANDIDATE_BUNDLE" --tag "$version" --output-dir dist
+          blueprint run examples-archive -- --bundle-path "$CANDIDATE_BUNDLE" --tag "$ARCHIVE_VERSION" --output-dir dist
           if [[ "$RELEASE_VERSION" == unreleased ]]; then exit 0; fi
           # An explicit release rehearsal builds the same publication files.
           # Untagged compiler candidates can retain notes for the published pin.
           if [[ "$NIGHTLY_VALIDATION" != true || "$RELEASE_PAYLOAD" == true ]]; then
             ROC=roc python3 scripts/release_artifacts.py --tag "$RELEASE_VERSION" --bundle "$CANDIDATE_BUNDLE" --revision "$SOURCE_SHA" --published-compiler "$PUBLISHED_COMPILER"
           fi
+      - name: Check the resolved package graph and embedded asset digests
+        env:
+          BUNDLE: ${{ steps.candidate.outputs.bundle }}
+        run: blueprint run sbom -- "$BUNDLE" ".roc-pdf-tmp/composition.json"
+      - id: sbom
+        name: Bind the software bill of materials to the tested source bundle
+        uses: lukewilliamboswell/roc-automation/actions/sbom-sidecars@c554614bc0fe370558c10845ba94e9ef355fe11e
+        with:
+          files: ${{ steps.candidate.outputs.bundle }}
+          version: ${{ steps.version.outputs.archive-version }}
+          author: 'Organization: roc-pdf contributors'
+          target: source
+          composition: .roc-pdf-tmp/composition.json
+          spdx-2-3: 'true'
+      - name: Transfer the verification record separately from publishable assets
+        env:
+          EVIDENCE: ${{ steps.sbom.outputs.evidence }}
+        run: cp -- "$EVIDENCE" dist/sbom-evidence.json
       - id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -351,6 +372,21 @@ jobs:
           artifact-ids: ${{ needs.bundle.outputs.artifact-id }}
           merge-multiple: true
           path: dist
+      - name: Fetch the pinned transfer verifier
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: lukewilliamboswell/roc-automation
+          ref: c554614bc0fe370558c10845ba94e9ef355fe11e
+          path: .roc-automation
+          sparse-checkout: actions
+          persist-credentials: false
+      - name: Verify the transferred source bundle and sidecars
+        env:
+          INPUT_SUBJECTS: ${{ needs.bundle.outputs.subject }}
+          INPUT_ASSETS: ${{ needs.bundle.outputs.sbom-assets }}
+          INPUT_VERSION: ${{ needs.bundle.outputs.archive-version }}
+          INPUT_PRODUCING_ATTEMPT: ${{ needs.bundle.outputs.sbom-attempt }}
+        run: python3 .roc-automation/actions/sbom-sidecars/verify_transferred.py
       - name: Check, build and run every archived example against the candidate
         env:
           EXPECTED_ROC: ${{ needs.version.outputs.numbered-roc }}

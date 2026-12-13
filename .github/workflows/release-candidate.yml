@@ -74,29 +74,39 @@ jobs:
       nightly_validation: ${{ inputs.nightly_validation }}
       release_payload: ${{ inputs.release_tag != '' }}
 
-  publish:
-    name: Publish tested release artifacts
+  rehearse:
+    name: Verify the publication inventory without publishing
     needs: [validate, checks]
-    if: ${{ !inputs.nightly_validation }}
+    if: ${{ inputs.nightly_validation && inputs.release_tag != '' }}
     runs-on: ubuntu-24.04
-    environment: release
     permissions:
-      contents: write
+      contents: read
     steps:
       # No project checkout, source execution or rebuild occurs in this job.
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      - &verifier
+        name: Fetch the pinned transfer verifier
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: lukewilliamboswell/roc-automation
+          ref: c554614bc0fe370558c10845ba94e9ef355fe11e
+          path: .roc-automation
+          sparse-checkout: actions
+          persist-credentials: false
+      - &download
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           artifact-ids: ${{ needs.checks.outputs.artifact-id }}
           merge-multiple: true
           path: dist
-      - id: verified
+      - &manifest
+        id: verified
         name: Verify the tested manifest, notes, revision and explicit asset inventory
         env:
           SOURCE_SHA: ${{ needs.validate.outputs.source_sha }}
           RELEASE_VERSION: ${{ needs.validate.outputs.version }}
         run: |
           python3 - <<'PYTHON'
-          import hashlib, json, os
+          import hashlib, json, os, re
           from pathlib import Path
           root = Path('dist')
           manifest = json.loads((root / 'release-manifest.json').read_text())
@@ -107,7 +117,8 @@ jobs:
           assert hashlib.sha256((root / 'release-notes.md').read_bytes()).hexdigest() == manifest['notes_sha256']
           assets = manifest['assets']
           assert len(assets) == 4 and len({item['name'] for item in assets}) == 4
-          assert sum(item['name'].endswith('.tar.zst') for item in assets) == 1
+          bundle, = (item['name'] for item in assets if item['name'].endswith('.tar.zst'))
+          assert re.fullmatch(r'[A-Za-z0-9_-]+\.tar\.zst', bundle)
           version = os.environ['RELEASE_VERSION']
           assert {item['name'] for item in assets if not item['name'].endswith('.tar.zst')} == {
               f'roc-pdf-examples-{version}.zip', f'roc-pdf-docs-{version}.zip', f'roc-pdf-{version}.pdf'}
@@ -118,10 +129,42 @@ jobs:
               assert path.stat().st_size == item['size']
               assert hashlib.sha256(path.read_bytes()).hexdigest() == item['sha256']
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write(f'bundle=dist/{bundle}\n')
               output.write('assets<<ASSETS\n')
               output.write('\n'.join('dist/' + item['name'] for item in assets))
-              output.write('\ndist/release-manifest.json\nASSETS\n')
+              output.write('\ndist/release-manifest.json\n')
+              for suffix in ('spdx.json', 'spdx-2.3.json', 'cdx.json', 'sbom-manifest.json'):
+                  output.write(f'dist/{bundle}.{suffix}\n')
+              output.write('ASSETS\n')
           PYTHON
+      - &bindings
+        name: Verify source and SBOM bindings for the producing attempt
+        env:
+          INPUT_SUBJECTS: ${{ steps.verified.outputs.bundle }}
+          INPUT_ASSETS: ${{ steps.verified.outputs.assets }}
+          INPUT_VERSION: ${{ needs.validate.outputs.version }}
+          INPUT_PRODUCING_ATTEMPT: ${{ needs.checks.outputs.sbom-attempt }}
+        run: python3 .roc-automation/actions/sbom-sidecars/verify_transferred.py
+
+  publish:
+    name: Publish tested release artifacts
+    needs: [validate, checks]
+    if: ${{ !inputs.nightly_validation }}
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - *verifier
+      - *download
+      - *manifest
+      - *bindings
+      - name: Attest the verified assets
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: ${{ steps.verified.outputs.assets }}
       - uses: lukewilliamboswell/roc-automation/actions/publish-release@c554614bc0fe370558c10845ba94e9ef355fe11e
         with:
           version: ${{ needs.validate.outputs.version }}
