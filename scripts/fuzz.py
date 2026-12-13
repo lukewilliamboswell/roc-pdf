@@ -175,8 +175,10 @@ def suite_members(suite: str) -> dict[str, str]:
     return {target.declared_name: "fuzz" for target in TARGETS if target.suite == suite}
 
 
-def validate_suite_inventory(suite: str, names: list[str]) -> None:
-    expected = sorted(suite_members(suite))
+def validate_suite_inventory(suite: str, names: list[str], *, listing: bool = False) -> None:
+    # --list-targets prints a tab and the target kind for non-fuzz members.
+    suffix = {MODEL_SUITE: "\tmodel explore", PROOF_SUITE: "\tsolve"}.get(suite, "") if listing else ""
+    expected = sorted(name + suffix for name in suite_members(suite))
     if sorted(names) != expected:
         raise LaneFailure(f"{suite}: executable inventory differs: expected {expected}, got {names}")
 
@@ -596,6 +598,16 @@ def self_test() -> None:
                 pass
             else:
                 raise SystemExit("suite inventory accepted a missing, duplicate or unknown property")
+    for suite, suffix in [(MODEL_SUITE, "model explore"), (PROOF_SUITE, "solve")]:
+        inventory = [f"{name}\t{suffix}" for name in suite_members(suite)]
+        validate_suite_inventory(suite, inventory, listing=True)
+        inventory[0] += " unexpected"
+        try:
+            validate_suite_inventory(suite, inventory, listing=True)
+        except LaneFailure:
+            pass
+        else:
+            raise SystemExit("suite accepted the wrong target kind")
     target = TARGETS[0]
     passed = {"format": FORMAT_QUALITY, "metric_version": METRIC_VERSION,
               "target": "roc-pdf-font-inspector-mutation", "host_target": "arm64mac", "profile": PROFILE,
@@ -855,7 +867,7 @@ def main() -> None:
                     invocation(binary, ["--list-targets"], args.linux_x64_container),
                     text=True, timeout=30,
                 ).splitlines()
-                validate_suite_inventory(suite, inventory)
+                validate_suite_inventory(suite, inventory, listing=True)
                 binaries[suite] = binary
             except (LaneFailure, subprocess.SubprocessError, OSError) as error:
                 print(f"FAIL {suite}: build or inventory {error}", flush=True)
