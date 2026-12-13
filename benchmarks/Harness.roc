@@ -4,39 +4,96 @@ import pf.OsStr
 import pf.Path
 import pf.Stderr
 import pf.Stdout
+import pdf.Document
 import pdf.Image
 import pdf.Pdf
 import weaver.Cli
 import weaver.Opt
 
 Harness :: [].{
+	Program(builder, workload) := {
+		name : Str,
+		description : Str,
+		builder : builder,
+		build : Documents.Sample, workload -> Document,
+		defaults : Pdf.Options ?? {},
+		max_units : U64 ?? U64.highest,
+	}
+
 	common_args : U64 -> _
 	common_args = |default_units| {
-		units: Opt.u64({ short: "n", long: "units", help: "Workload size.", default: Value(default_units) }),
-		iterations: Opt.u64({ short: "i", long: "iterations", help: "Number of documents to process.", default: Value(1) }),
-		compression: Opt.str({ short: "c", long: "compression", help: "Choose balanced, smallest, or fastest.", default: Value("balanced") }),
-		delivery: Opt.str({ short: "", long: "delivery", help: "Choose buffered, share, or own.", default: Value("buffered") }),
-		max_pages: Opt.u64({ short: "", long: "max-pages", help: "Page budget passed to Pdf.Options.", default: Value(Pdf.Options.default.max_pages) }),
-		max_source_script_runs: Opt.maybe_u64({ short: "", long: "max-source-script-runs", help: "Override the scaled script-run budget per body source." }),
-		flow_reference_state_units: Opt.maybe_u64({ short: "", long: "flow-reference-state-units", help: "Override the scaled flow-reference state budget per pass." }),
-		budget_scale: Opt.u64({ short: "", long: "budget-scale", help: "Multiply the default document capacity budgets for a stress run.", default: Value(1) }),
-		image_comparison_bytes: Opt.u64({ short: "", long: "image-comparison-bytes", help: "Byte budget per recent-image comparison lane.", default: Value(Image.Budgets.default.max_identity_comparison_bytes) }),
-		prepare_only: Opt.flag({ short: "", long: "prepare-only", help: "Stop after preparing each document." }),
-		output: Opt.maybe_str({ short: "", long: "output", help: "Write one generated PDF to this path." }),
+		units: Opt.u64({
+			short: "n",
+			long: "units",
+			help: "Workload size.",
+			default: Value(default_units),
+		}),
+		iterations: Opt.u64({
+			short: "i",
+			long: "iterations",
+			help: "Number of documents to process.",
+			default: Value(1),
+		}),
+		compression: Opt.str({
+			short: "c",
+			long: "compression",
+			help: "Choose balanced, smallest, or fastest.",
+			default: Value("balanced"),
+		}),
+		delivery: Opt.str({
+			short: "",
+			long: "delivery",
+			help: "Choose buffered, share, or own.",
+			default: Value("buffered"),
+		}),
+		max_pages: Opt.u64({
+			short: "",
+			long: "max-pages",
+			help: "Page budget passed to Pdf.Options.",
+			default: Value(Pdf.Options.default.max_pages),
+		}),
+		max_source_script_runs: Opt.maybe_u64({
+			short: "",
+			long: "max-source-script-runs",
+			help: "Override the scaled script-run budget per body source.",
+		}),
+		flow_reference_state_units: Opt.maybe_u64({
+			short: "",
+			long: "flow-reference-state-units",
+			help: "Override the scaled flow-reference state budget per pass.",
+		}),
+		budget_scale: Opt.u64({
+			short: "",
+			long: "budget-scale",
+			help: "Multiply the default document capacity budgets for a stress run.",
+			default: Value(1),
+		}),
+		image_comparison_bytes: Opt.u64({
+			short: "",
+			long: "image-comparison-bytes",
+			help: "Byte budget per recent-image comparison lane.",
+			default: Value(Image.Budgets.default.max_identity_comparison_bytes),
+		}),
+		prepare_only: Opt.flag({
+			short: "",
+			long: "prepare-only",
+			help: "Stop after preparing each document.",
+		}),
+		output: Opt.maybe_str({
+			short: "",
+			long: "output",
+			help: "Write one generated PDF to this path.",
+		}),
 	}.Cli
 
-	run! : List(OsStr), { name : Str, description : Str, default_units : U64, build : Documents.Sample -> _ } => Try({}, _)
+	run! : List(OsStr), { name : Str, description : Str, default_units : U64, build : Documents.Sample -> Document } => Try({}, _)
 	run! = |args, { name, description, default_units, build }| {
 		builder = Cli.map(Harness.common_args(default_units), |common| { common, workload: {} })
 		Harness.run_with!(args, { name, description, builder, build: |sample, _workload| build(sample) })
 	}
 
-	run_with! : List(OsStr), { name : Str, description : Str, builder : _, build : _ } => Try({}, _)
-	run_with! = |args, { name, description, builder, build }|
-		Harness.run_configured!(args, { name, description, builder, build, defaults: Pdf.Options.default, max_units: U64.highest })
-
-	run_configured! : List(OsStr), { name : Str, description : Str, builder : _, defaults : Pdf.Options, max_units : U64, build : _ } => Try({}, _)
-	run_configured! = |args, { name, description, builder, defaults, max_units, build }| {
+	run_with! : List(OsStr), Program(_, _) => Try({}, _)
+	run_with! = |args, { name, description, builder, defaults, max_units, build }| {
 		parser = Cli.assert_valid(
 			Cli.finish(
 				builder,
@@ -105,6 +162,7 @@ Harness :: [].{
 				max_font_mappings: budget.max_font_mappings * scale,
 				max_font_to_unicode_bytes: budget.max_font_to_unicode_bytes * scale,
 				max_index_entries: budget.max_index_entries * scale,
+				max_inter_latin_scalars: budget.max_inter_latin_scalars * scale,
 				max_index_locations: budget.max_index_locations * scale,
 				max_index_targets_per_term: budget.max_index_targets_per_term * scale,
 				max_index_term_bytes: budget.max_index_term_bytes * scale,
@@ -165,8 +223,8 @@ Harness :: [].{
 					Chunked(retention) => {
 						encoder = Pdf.to_chunks_prepared(prepared, retention) ? EmitFailed
 						match config.output {
-							Ok(path) => File.with_writer!(Path.utf8(path), Truncate, {}, |writer| Harness.drain!(encoder, |chunk| writer.write_bytes!(chunk))) ? WriteFailed
-							Err(NoValue) => Harness.drain!(encoder, |_| Ok({})) ? WriteFailed
+							Ok(path) => File.with_writer!(Path.utf8(path), Truncate, {}, |writer| drain!(encoder, |chunk| writer.write_bytes!(chunk))) ? WriteFailed
+							Err(NoValue) => drain!(encoder, |_| Ok({})) ? WriteFailed
 						}
 					}
 				}
@@ -178,26 +236,26 @@ Harness :: [].{
 		phase = if (config.prepare_only) "prepare" else "full"
 		Stdout.line!("${name}: phase=${phase} units=${config.units.to_str()} iterations=${config.iterations.to_str()} output_bytes=${$output_bytes.to_str()}").map_err(|error| OutputFailed(error))
 	}
+}
 
-	drain! : Pdf.Encode, (List(U8) => Try({}, err)) => Try(U64, err)
-	drain! = |encoder, consume!| {
-		var $encoder = encoder
-		var $bytes = 0
-		while True {
-			match Pdf.next_chunk($encoder) {
-				Done => return Ok($bytes)
-				Emit(chunk, next) => {
-					$bytes = $bytes + chunk.len()
-					consume!(chunk)?
-					$encoder = next
-				}
+drain! : Pdf.Encode, (List(U8) => Try({}, err)) => Try(U64, err)
+drain! = |encoder, consume!| {
+	var $encoder = encoder
+	var $bytes = 0
+	while True {
+		match Pdf.next_chunk($encoder) {
+			Done => return Ok($bytes)
+			Emit(chunk, next) => {
+				$bytes = $bytes + chunk.len()
+				consume!(chunk)?
+				$encoder = next
 			}
 		}
 	}
+}
 
-	usage! : Str => Try({}, _)
-	usage! = |message| {
-		Stderr.line!(message).map_err(|error| OutputFailed(error))?
-		Err(Exit(2))
-	}
+usage! : Str => Try({}, _)
+usage! = |message| {
+	Stderr.line!(message).map_err(|error| OutputFailed(error))?
+	Err(Exit(2))
 }

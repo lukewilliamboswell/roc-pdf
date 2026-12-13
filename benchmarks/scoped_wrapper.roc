@@ -13,9 +13,14 @@ import pdf.Pdf
 
 main! : List(OsStr) => Try({}, _)
 main! = |args| {
-	depth = Opt.u64({ short: "", long: "scope-depth", help: "Inherited wrappers between the colored scope and the body.", default: Value(0) })
+	depth = Opt.u64({
+		short: "",
+		long: "scope-depth",
+		help: "Inherited wrappers between the colored scope and the body.",
+		default: Value(0),
+	})
 	builder = { common: Harness.common_args(64), workload: depth }.Cli
-	Harness.run_configured!(
+	Harness.run_with!(
 		args,
 		{
 			name: "pdf-scoped-wrapper-bench",

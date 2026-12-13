@@ -16,10 +16,34 @@ main! = |args| {
 		common: Harness.common_args(128),
 		workload: Cli.map(
 			{
-				detail_every: Opt.u64({ short: "", long: "detail-every", help: "Add a table and drawing every N pages. Zero omits both.", default: Value(4) }),
-				generated_contents: Cli.map(Opt.flag({ short: "", long: "generated-contents", help: "Prepend a table of contents linking to named headings." }), |enabled| if (enabled) Contents else NoContents),
-				flow_references: Cli.map(Opt.flag({ short: "", long: "flow-references", help: "Link each station to the next station's page." }), |enabled| if (enabled) FlowReferences else NoReferences),
-				index_targets: Opt.u64({ short: "", long: "index-targets-per-term", help: "Group this many station links per term. Zero omits the index.", default: Value(0) }),
+				detail_every: Opt.u64({
+					short: "",
+					long: "detail-every",
+					help: "Add a table and drawing every N pages. Zero omits both.",
+					default: Value(4),
+				}),
+				generated_contents: Cli.map(
+					Opt.flag({
+						short: "",
+						long: "generated-contents",
+						help: "Prepend a table of contents linking to named headings.",
+					}),
+					|enabled| if (enabled) Contents else NoContents,
+				),
+				flow_references: Cli.map(
+					Opt.flag({
+						short: "",
+						long: "flow-references",
+						help: "Link each station to the next station's page.",
+					}),
+					|enabled| if (enabled) FlowReferences else NoReferences,
+				),
+				index_targets: Opt.u64({
+					short: "",
+					long: "index-targets-per-term",
+					help: "Group this many station links per term. Zero omits the index.",
+					default: Value(0),
+				}),
 			}.Cli,
 			|values| Documents.Stress.(values),
 		),

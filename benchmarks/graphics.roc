@@ -12,7 +12,15 @@ import weaver.Opt
 
 main! : List(OsStr) => Try({}, _)
 main! = |args| {
-	builder = { common: Harness.common_args(32), workload: Opt.u64({ short: "", long: "rasters", help: "Distinct raster sources to cycle through. Zero uses one per figure.", default: Value(1) }) }.Cli
+	builder = {
+		common: Harness.common_args(32),
+		workload: Opt.u64({
+			short: "",
+			long: "rasters",
+			help: "Distinct raster sources to cycle through. Zero uses one per figure.",
+			default: Value(1),
+		}),
+	}.Cli
 	Harness.run_with!(
 		args,
 		{
