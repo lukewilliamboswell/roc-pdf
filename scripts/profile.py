@@ -64,9 +64,11 @@ def build(binary: Path, opt: str, cache: bool, host: str) -> None:
         raise SystemExit("Profiler build produced no executable")
 
 
-def measure(binary: Path, report_root: Path, container: str | None) -> dict[str, dict[str, int]]:
+def measure(binary: Path, report_root: Path, container: str | None, *, smoke: bool) -> dict[str, dict[str, int]]:
     results: dict[str, dict[str, int]] = {}
     for index, name in enumerate(WORKLOADS):
+        if smoke and name not in ("report", "deflate_icc"):
+            continue
         selector = report_root / f"select-{index}"
         selector.write_bytes(bytes([index]))
         report_dir = report_root / name
@@ -108,8 +110,11 @@ def measure(binary: Path, report_root: Path, container: str | None) -> dict[str,
         metadata = (report_dir / "run.log").read_text()
         stages.update({stage: int(value) for workload, stage, value in LINE.findall(metadata)
                        if workload == name and stage in {"pdf_bytes", "pdf_fnv", "output"}})
-        if index < 4 and not {"pdf_bytes", "pdf_fnv"} <= stages.keys():
-            raise SystemExit(f"{name}: missing PDF output metadata")
+        if index < 4:
+            if stages.get("pdf_bytes", 0) == 0 or "pdf_fnv" not in stages:
+                raise SystemExit(f"{name}: missing PDF output metadata")
+        elif "output" not in stages:
+            raise SystemExit(f"{name}: missing kernel output metadata")
         results[name] = stages
     return results
 
@@ -146,7 +151,10 @@ def main() -> None:
     parser.add_argument("--no-build", action="store_true", help="measure the existing binary")
     parser.add_argument("--compare", type=Path, help="compare against this saved run instead of the last one")
     parser.add_argument("--save", metavar="NAME", help="also save this run as .roc-pdf-tmp/profile/NAME.json")
+    parser.add_argument("--smoke", action="store_true", help="check one document and one kernel without updating profile history")
     args = parser.parse_args()
+    if args.smoke and (args.compare or args.save):
+        parser.error("--smoke does not compare or save profile history")
 
     WORK.mkdir(parents=True, exist_ok=True)
     try:
@@ -179,7 +187,12 @@ def main() -> None:
         raise SystemExit(f"Profiler {error}") from error
     report_root = WORK / f"measure-{host}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}-{os.getpid()}"
     report_root.mkdir()
-    current = measure(binary, report_root, args.linux_x64_container)
+    current = measure(binary, report_root, args.linux_x64_container, smoke=args.smoke)
+    if args.smoke:
+        if set(current) != {"report", "deflate_icc"}:
+            raise SystemExit("Profile smoke requires both the report and ICC compression")
+        print(f"Verified document and kernel observations in {report_root}")
+        return
     identity = {"format": "roc-pdf-profile/1", "metric_version": fuzz_lane.METRIC_VERSION,
                 "platform_release": fuzz_lane.PLATFORM_RELEASE, "platform_sha256": fuzz_lane.PLATFORM_SHA256,
                 "allocation_count": "roc_alloc+roc_realloc",

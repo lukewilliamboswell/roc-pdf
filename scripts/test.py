@@ -1761,6 +1761,13 @@ def validation_phase_plan(suite: TestSuite, jobs: int) -> tuple[ValidationPlan, 
         | {group.source for group in suite.groups if any(case.group == group.name for case in suite.cases)},
         jobs,
     )
+    # A documented skip can outlive the import that justified it. Compare
+    # against every source independently of the chosen roots.
+    covered = {module for task in plan.tasks for module in task.covers}
+    missing = [relative(source) for source in suite.validation_sources
+               if source not in covered and has_expect(source)]
+    if missing:
+        raise SystemExit(f"No roc test root reaches expectations in {', '.join(sorted(missing))}")
     for task in plan.tasks:
         if task.action == "test":
             log(

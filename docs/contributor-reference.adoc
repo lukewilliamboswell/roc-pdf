@@ -600,6 +600,11 @@ Both use
 xref:testing.adoc#run-and-review-property-fuzzing[property testing procedure]
 for running the suites and reviewing failures.
 
+`python3 scripts/profile.py --smoke` replays a report and a compression
+kernel. It checks the named measurement regions and their output without
+changing saved profiles. Omit `--smoke` to inspect all ten workloads and
+compare them with your last run.
+
 [#contributor-scenario-protocol]
 == Scenario metrics protocol
 
@@ -918,7 +923,9 @@ https://github.com/lukewilliamboswell/roc-pdf/blob/main/tests/spec.json[`tests/s
 declares the validation roots, groups, cases, snapshots and named checks.
 The driver checks the public package and tests the internal package's
 expectations. Each application root is checked by its evidence build or a
-validation command. The detailed log records the roots and local import closures.
+validation command. The driver fails if a module with an `expect` loses its
+last test root, even if the module has a documented skip. The detailed log
+records the roots and local import closures.
 
 Use `--quick --group NAME` or `--quick --case NAME` to skip preflights and
 validation while iterating. `ROC` selects the pinned compiler executable.
