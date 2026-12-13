@@ -1,3 +1,4 @@
+import Documents
 import pf.File
 import pf.OsStr
 import pf.Path
@@ -9,6 +10,7 @@ import weaver.Cli
 import weaver.Opt
 
 Harness :: [].{
+	common_args : U64 -> _
 	common_args = |default_units| {
 		units: Opt.u64({ short: "n", long: "units", help: "Workload size.", default: Value(default_units) }),
 		iterations: Opt.u64({ short: "i", long: "iterations", help: "Number of documents to process.", default: Value(1) }),
@@ -23,15 +25,18 @@ Harness :: [].{
 		output: Opt.maybe_str({ short: "", long: "output", help: "Write one generated PDF to this path." }),
 	}.Cli
 
-	run! = |args, { name, description, default_units }, build_document| {
+	run! : List(OsStr), { name : Str, description : Str, default_units : U64, build : Documents.Sample -> _ } => Try({}, _)
+	run! = |args, { name, description, default_units, build }| {
 		builder = Cli.map(Harness.common_args(default_units), |common| { common, workload: {} })
-		Harness.run_with!(args, { name, description }, builder, |units, iteration, _| build_document(units, iteration))
+		Harness.run_with!(args, { name, description, builder, build: |sample, _workload| build(sample) })
 	}
 
-	run_with! = |args, program, builder, build_document|
-		Harness.run_configured!(args, program, builder, { defaults: Pdf.Options.default, max_units: U64.highest }, build_document)
+	run_with! : List(OsStr), { name : Str, description : Str, builder : _, build : _ } => Try({}, _)
+	run_with! = |args, { name, description, builder, build }|
+		Harness.run_configured!(args, { name, description, builder, build, defaults: Pdf.Options.default, max_units: U64.highest })
 
-	run_configured! = |args, { name, description }, builder, { defaults, max_units }, build_document| {
+	run_configured! : List(OsStr), { name : Str, description : Str, builder : _, defaults : Pdf.Options, max_units : U64, build : _ } => Try({}, _)
+	run_configured! = |args, { name, description, builder, defaults, max_units, build }| {
 		parser = Cli.assert_valid(
 			Cli.finish(
 				builder,
@@ -145,8 +150,8 @@ Harness :: [].{
 		var $iteration = 0
 		var $output_bytes = 0
 		while $iteration < config.iterations {
-			document = build_document(config.units, $iteration, workload)
-			prepared = Pdf.prepare(document, options).map_err(|error| PrepareFailed(error))?
+			document = build(Documents.Sample.{ units: config.units, iteration: $iteration }, workload)
+			prepared = Pdf.prepare(document, options) ? PrepareFailed
 			if !config.prepare_only {
 				bytes = match delivery {
 					Buffered => {
@@ -174,6 +179,7 @@ Harness :: [].{
 		Stdout.line!("${name}: phase=${phase} units=${config.units.to_str()} iterations=${config.iterations.to_str()} output_bytes=${$output_bytes.to_str()}").map_err(|error| OutputFailed(error))
 	}
 
+	drain! : Pdf.Encode, (List(U8) => Try({}, err)) => Try(U64, err)
 	drain! = |encoder, consume!| {
 		var $encoder = encoder
 		var $bytes = 0
@@ -189,6 +195,7 @@ Harness :: [].{
 		}
 	}
 
+	usage! : Str => Try({}, _)
 	usage! = |message| {
 		Stderr.line!(message).map_err(|error| OutputFailed(error))?
 		Err(Exit(2))
