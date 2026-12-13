@@ -3,53 +3,34 @@
 
 == Purpose
 
-This document defines the enduring architecture for a pure Roc package that
-generates PDF 2.0 documents. It describes stable boundaries, data ownership,
-invariants, conformance policy, and test architecture.
+roc-pdf generates self-contained PDF 2.0 documents. It does not read,
+edit, repair or convert existing PDFs. The
+xref:authoring.adoc#authoring-authoring-with-roc-pdf[authoring guide]
+describes the supported profiles and their limits.
 
-The package is generation-only. It does not read, edit, repair, incrementally
-update, or convert existing PDFs. Its production destination is accessible,
-self-contained business documents with tagged PDF 2.0 output and declarations
-for the selected profiles. The xref:authoring.adoc#authoring-authoring-with-roc-pdf[authoring guide]
-describes supported behavior and its limits.
+The package and its runtime dependencies use pure Roc. Immutable release
+URLs pin `roc-lang/unicode` for Unicode analysis, `roc-font` for OpenType
+shaping and `roc-deflate` for compression.
+https://github.com/lukewilliamboswell/roc-pdf/blob/main/vendor/README.md[Dependency notices]
+record their provenance. Python checks inspect the generated files.
+Independent native readers and validators are optional local tools.
 
-The production implementation and all of its runtime dependencies are pure
-Roc. Python checks run on generated files, and independent native PDF tools
-are available for optional local review. The package pins pure Roc
-packages by immutable release URL: `roc-lang/unicode` for Unicode analysis,
-`roc-font` for OpenType run shaping, and `roc-deflate` for DEFLATE
-compression (a port of libdeflate). The DEFLATE dependency is currently the release candidate of a
-fork that carries the libdeflate port ahead of upstream; the package moves to
-an upstream `niclas-ahden/roc-deflate` release once one includes that work.
-https://github.com/lukewilliamboswell/roc-pdf/blob/main/vendor/README.md[`vendor/README.md`] records each dependency's provenance.
+== Authoring and integration
 
-== Product destination
+Applications supply the business facts, formatted values and semantic
+structure of reports, invoices and letters. The `Pdf` facade owns
+presentation, layout and PDF generation. Applications with their own layout
+systems can use the advanced modules.
 
-The primary users generate reports, invoices, and business letters from
-application-owned content. The high-level `Pdf` facade is the primary product;
-independent layout systems are a supported integration use case. The package
-owns document presentation and PDF generation, while applications supply
-business facts, calculated amounts, formatted values, and semantic intent.
+The xref:contributor-reference.adoc#contributor-reference-documents[reference documents]
+exercise the public API for inline text, pagination, multipage tables,
+running headers, figures, captions and navigation. Use
+xref:testing.adoc#validate-a-capability-change[the capability checks] to
+show that an author can use a feature and diagnose rejected input.
 
-The reference business documents exercise the public authoring APIs.
-The bounded business-authoring scope includes rich inline
-text, dependable single-column flow, ordinary tables that continue across
-pages, repeated table headers, page templates and page furniture, figures and
-captions, and navigation. The
-xref:contributor-reference.adoc#contributor-reference-documents[reference document contracts]
-define the fixtures, text coverage, and layout policies. The
-xref:testing.adoc#validate-a-capability-change[testing chapter] defines
-the evidence requirements for changes.
-
-Correctness comes first. Product readiness requires usable authoring,
-predictable layout, actionable diagnostics, and executable evidence on those
-documents. Internal compiler support alone does not establish public
-availability or release readiness. Exact allocation and deterministic work
-evidence remains required alongside these outcomes; its purpose is to catch
-super-linear or exponential blow-ups that would make the package unusable, and
-there are no numeric latency, memory, or throughput product targets. Reader and
-assistive-technology behavior evidence is recorded where reviewed but is
-optional.
+Measure allocations and deterministic work to catch superlinear growth.
+There are no product targets for latency, memory or throughput.
+Reader and assistive-technology reviews are optional.
 
 This document owns enduring contracts. Versioned representation and repository
 harness details live in xref:contributor-reference.adoc#contributor-implementation-contracts[implementation contracts].
@@ -432,75 +413,23 @@ app [main!] {
 import pdf.Pdf
 ----
 
-`Pdf.roc` is a void type module whose associated items form the facade. The
-shape below is an API design sketch using current Roc syntax; private backing
-types and the exact error alternatives may evolve without changing the
-boundary:
+The `Pdf` module separates authoring, preparation and emission. A caller
+can prepare once, inspect the report and choose either output path.
+A failed preparation returns a typed error. In particular,
+`InvalidDocument` carries a bounded `Conformance.DiagnosticBatch` with the
+locations of rejected input.
+
+These signatures show the stage boundaries. See the
+https://lukewilliamboswell.github.io/roc-pdf/Pdf/[generated API] for the
+complete options and error types.
 
 [source,roc]
 ----
 Pdf :: [].{
-    Error := [
-        InvalidDocument(List(Diagnostic)),
-        UnsupportedFeature(Feature),
-        InvalidResource(ResourceError),
-    ]
-
-    Profile := [
-        AccessibleArchive,
-        AccessibleArchiveWithFiles,
-        AccessibleForm,
-        Archive,
-        ArchiveWithFiles,
-        Standard,
-    ]
-
-    ## One size for every page of a document: A4 or Letter in either
-    ## orientation, or a custom size in whole points (3 to 14,400 pt a
-    ## side). A size the theme's margins do not fit is rejected
-    ## (`layout.page_margin`), never shrunk. Per-page sizes and
-    ## orientations belong to fixed-page composition.
-    PageSize := [A4, A4Landscape, Custom({ height : Layout.Unit, width : Layout.Unit }), Letter, LetterLandscape]
-
-    ChunkRetention := [
-        ShareUnchangedResources,
-        OwnChunks,
-    ]
-
-    ## File size against generation time. Every choice writes the same
-    ## content, structure, and conformance; only compressed bytes differ.
-    Compression := [
-        Balanced,
-        Fastest,
-        Smallest,
-    ]
-
-    ## A transparent record whose fields all default; `{}` is the
-    ## production default and a caller names only what it changes.
-    Options := {
-        profile : Profile ?? AccessibleArchive,
-        page_size : PageSize ?? A4,
-        theme : Theme ?? {},
-        fonts : FontSource ?? BuiltIn,
-        compression : Compression ?? Balanced,
-        chunk_retention : ChunkRetention ?? ShareUnchangedResources,
-        max_pages : U64 ?? 1024,
-    }.{
-        default : Options
-    }
-
-    document : {
-        title : Str,
-        language : Str,
-        contents : List(Document.Block),
-    } -> Document
-
-    title : Str -> Document.Block
-    heading : U8, Str -> Document.Block
-    paragraph : Str -> Document.Block
-    bullets : List(Str) -> Document.Block
+    document : DocumentProps -> Document
 
     prepare : Document, Options -> Try(Prepared, Error)
+    prepare_with_report : Document, ReportProps -> Try({ prepared : Prepared, report : Report }, Error)
     to_bytes_prepared : Prepared -> Try(List(U8), Error)
     to_chunks_prepared : Prepared, ChunkRetention -> Try(Encode, Error)
 
@@ -508,7 +437,8 @@ Pdf :: [].{
     to_bytes_with : Document, Options -> Try(List(U8), Error)
     to_chunks : Document -> Try(Encode, Error)
     to_chunks_with : Document, Options -> Try(Encode, Error)
-    next_chunk : Encode -> [Done, Emit(List(U8), Encode)]
+    next_chunk : Encode -> ChunkStep
+    ChunkStep : [Done, Emit(List(U8), Encode)]
 }
 ----
 
