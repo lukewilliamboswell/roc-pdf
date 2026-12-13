@@ -4494,15 +4494,14 @@ expect {
 	buffered == chunked.bytes
 }
 
-## Every compression choice is sealed into the prepared plan: buffered,
-## chunked, prepared, and one-shot output agree for each choice.
-expect compressed_output(fastest_prepared, Fastest) != []
+## Fastest produces identical bytes through all four delivery paths.
+expect compression_agrees(fastest_prepared?, Fastest)?
 
-## Balanced compression produces a complete prepared document.
-expect compressed_output(balanced_prepared, Balanced) != []
+## Balanced produces identical bytes through all four delivery paths.
+expect compression_agrees(balanced_prepared?, Balanced)?
 
-## Smallest compression produces a complete prepared document.
-expect compressed_output(smallest_prepared, Smallest) != []
+## Smallest produces identical bytes through all four delivery paths.
+expect compression_agrees(smallest_prepared?, Smallest)?
 
 ## `Balanced` is the default, the choices write distinct files ordered by size
 ## as their names promise, and the plan identity (and so the file identifier)
@@ -4773,22 +4772,8 @@ expect {
 expect {
 	document = Pdf.document({ contents: [], language: "en-AU", title: "Blank" })
 	expected = Pdf.to_bytes_with(document, { profile: Archive })?
-	var $encoder = Pdf.to_chunks_with(document, { profile: Archive })?
-	var $actual = []
-	var $done = False
-	while $done == False {
-		match Pdf.next_chunk($encoder) {
-			Done => {
-				$done = True
-			}
-			Emit(bytes, next) => {
-				$actual = append_pdf_bytes($actual, bytes)
-				$encoder = next
-			}
-		}
-	}
-
-	$actual == expected
+	encoder = Pdf.to_chunks_with(document, { profile: Archive })?
+	collect_chunks(encoder).bytes == expected
 }
 
 ## Authored chunked output is byte-identical to buffered output and arrives
@@ -5140,31 +5125,14 @@ smallest_prepared = Pdf.prepare(compression_document, Pdf.Options.{ compression:
 default_prepared : Try(Pdf.Prepared, Pdf.Error)
 default_prepared = Pdf.prepare(compression_document, Pdf.Options.default)
 
-## The document's bytes under one compression choice, or `[]` when any of
-## the buffered, chunked, prepared, and one-shot paths disagree.
-compressed_output : Try(Pdf.Prepared, Pdf.Error), Pdf.Compression -> List(U8)
-compressed_output = |prepared_result, compression| {
-	options = Pdf.Options.{ compression: compression }
-	match prepared_result {
-		Err(_) => []
-		Ok(prepared) => {
-			buffered = Pdf.to_bytes_prepared(prepared) ?? []
-			shared = match Pdf.to_chunks_prepared(prepared, ShareUnchangedResources) {
-				Err(_) => []
-				Ok(encoder) => collect_chunks(encoder).bytes
-			}
-			owned = match Pdf.to_chunks_with(compression_document, Pdf.Options.{ compression: compression, chunk_retention: OwnChunks }) {
-				Err(_) => []
-				Ok(encoder) => collect_chunks(encoder).bytes
-			}
-			one_shot = Pdf.to_bytes_with(compression_document, options) ?? []
-			if buffered == shared and buffered == owned and buffered == one_shot {
-				buffered
-			} else {
-				[]
-			}
-		}
-	}
+compression_agrees : Pdf.Prepared, Pdf.Compression -> Try(Bool, Pdf.Error)
+compression_agrees = |prepared, compression| {
+	options = Pdf.Options.{ compression }
+	buffered = Pdf.to_bytes_prepared(prepared)?
+	shared = collect_chunks(Pdf.to_chunks_prepared(prepared, ShareUnchangedResources)?)
+	owned = collect_chunks(Pdf.to_chunks_with(compression_document, { ..options, chunk_retention: OwnChunks })?)
+	one_shot = Pdf.to_bytes_with(compression_document, options)?
+	Ok(!buffered.is_empty() and buffered == shared.bytes and buffered == owned.bytes and buffered == one_shot)
 }
 
 collect_chunks : Pdf.Encode -> { bytes : List(U8), chunks : U64 }
@@ -5172,12 +5140,9 @@ collect_chunks = |encoder| {
 	var $encoder = encoder
 	var $bytes = []
 	var $chunks = 0
-	var $done = False
-	while $done == False {
+	while True {
 		match Pdf.next_chunk($encoder) {
-			Done => {
-				$done = True
-			}
+			Done => return { bytes: $bytes, chunks: $chunks }
 			Emit(chunk, next) => {
 				$bytes = append_pdf_bytes($bytes, chunk)
 				$chunks = $chunks + 1
@@ -5185,7 +5150,6 @@ collect_chunks = |encoder| {
 			}
 		}
 	}
-	{ bytes: $bytes, chunks: $chunks }
 }
 
 contains_bytes : List(U8), List(U8) -> Bool

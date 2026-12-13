@@ -1367,15 +1367,11 @@ expect {
 expect {
 	input = Str.to_utf8("q 0 0 100 100 re f Q\nq 0 0 100 100 re f Q\nBT /F1 12 Tf (abc) Tj ET\nq 0 0 100 100 re f Q\n")
 	base = KernelStructure.build_deflate_stream_probe(input, input.len())?
-	fastest = emitted_at_level(base, input, KernelDeflate.Level.fastest)
-	balanced = emitted_at_level(base, input, KernelDeflate.Level.balanced)
-	smallest = emitted_at_level(base, input, KernelDeflate.Level.smallest)
+	fastest = emitted_at_level(base, input, KernelDeflate.Level.fastest)?
+	balanced = emitted_at_level(base, input, KernelDeflate.Level.balanced)?
+	smallest = emitted_at_level(base, input, KernelDeflate.Level.smallest)?
 	KernelStructure.Plan.compression(base) == KernelDeflate.Level.balanced and
-		fastest != [] and
-			balanced != [] and
-				smallest != [] and
-					fastest != smallest and
-						balanced == KernelEmit.to_bytes(base)?
+		fastest != smallest and balanced == KernelEmit.to_bytes(base)?
 }
 
 ## The counting sink preserves fixed-width offsets beyond four GiB.
@@ -1474,67 +1470,39 @@ expect {
 expect {
 	plan = KernelStructure.build_blank(33, KernelStructure.PageSize.Letter)?
 	expected = KernelEmit.to_bytes(plan)?
-	var $encoder = KernelEmit.start(plan, ShareResourceChunks)?
-	var $actual = []
-	var $done = False
-	while $done == False {
-		match KernelEmit.Encoder.next($encoder)? {
-			Done => {
-				$done = True
-			}
-			Emit(segment, next) => {
-				$actual = append_all($actual, segment.bytes)
-				$encoder = next
-			}
-		}
-	}
-
-	$actual == expected
+	encoder = KernelEmit.start(plan, ShareResourceChunks)?
+	drain_encoder(encoder, expected.len())? == expected
 }
 
-## The buffered output of `plan` at `level`, or `[]` when it does not contain
-## the stream compressed at that level or chunked output disagrees.
-emitted_at_level : KernelStructure.Plan, List(U8), KernelDeflate.Level -> List(U8)
+EmissionCheckError : [CompressionFailed(KernelDeflate.Error), EmissionFailed(KernelEmit.Error), MissingStream, ChunkMismatch]
+
+emitted_at_level : KernelStructure.Plan, List(U8), KernelDeflate.Level -> Try(List(U8), EmissionCheckError)
 emitted_at_level = |base, input, level| {
 	plan = KernelStructure.Plan.with_compression(base, level)
-	expected = match KernelDeflate.bound_for_input(input.len()) {
-		Err(_) => []
-		Ok(bound) => match KernelDeflate.Plan.prepare(input, level, KernelDeflate.Limits.make({ max_input_bytes: input.len(), max_output_bytes: bound })) {
-			Err(_) => []
-			Ok(deflate_plan) => match KernelDeflate.to_bytes(deflate_plan) {
-				Err(_) => []
-				Ok(result) => result.bytes
-			}
-		}
+	bound = KernelDeflate.bound_for_input(input.len()) ? CompressionFailed
+	limits = KernelDeflate.Limits.make({ max_input_bytes: input.len(), max_output_bytes: bound })
+	deflate_plan = KernelDeflate.Plan.prepare(input, level, limits) ? CompressionFailed
+	expected = KernelDeflate.to_bytes(deflate_plan) ? CompressionFailed
+	buffered = KernelEmit.to_bytes(plan) ? EmissionFailed
+	if expected.bytes.is_empty() or !contains_bytes(buffered, expected.bytes) {
+		return Err(MissingStream)
 	}
-	buffered = match KernelEmit.to_bytes(plan) {
-		Err(_) => []
-		Ok(bytes) => bytes
+	encoder = KernelEmit.start(plan, ShareResourceChunks) ? EmissionFailed
+	chunked = drain_encoder(encoder, buffered.len()) ? EmissionFailed
+	if buffered != chunked {
+		return Err(ChunkMismatch)
 	}
-	chunked = match KernelEmit.start(plan, ShareResourceChunks) {
-		Err(_) => []
-		Ok(encoder) => drain_encoder(encoder)
-	}
-	if expected != [] and buffered == chunked and contains_bytes(buffered, expected) {
-		buffered
-	} else {
-		[]
-	}
+	Ok(buffered)
 }
 
-drain_encoder : KernelEmit.Encoder -> List(U8)
-drain_encoder = |encoder| {
+drain_encoder : KernelEmit.Encoder, U64 -> Try(List(U8), KernelEmit.Error)
+drain_encoder = |encoder, capacity| {
 	var $encoder = encoder
-	var $bytes = []
+	var $bytes = List.with_capacity(capacity)
 	while True {
-		match KernelEmit.Encoder.next($encoder) {
-			Err(_) => {
-				return []
-			}
-			Ok(Done) => {
-				return $bytes
-			}
-			Ok(Emit(segment, next)) => {
+		match KernelEmit.Encoder.next($encoder)? {
+			Done => return Ok($bytes)
+			Emit(segment, next) => {
 				$bytes = append_all($bytes, segment.bytes)
 				$encoder = next
 			}
