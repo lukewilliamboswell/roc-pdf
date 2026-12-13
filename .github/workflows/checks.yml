@@ -97,7 +97,7 @@ jobs:
           python-version: 3.14.0
 
       # Blueprint verifies its own binary against the reviewed digest, then
-      # fetches Zig 0.16.0 by the digest in Blueprint.lock for the dev tasks.
+      # fetches Zig by the digest in Blueprint.lock for the dev tasks.
       - name: Install Blueprint
         uses: lukewilliamboswell/roc-automation/actions/setup-blueprint@c554614bc0fe370558c10845ba94e9ef355fe11e
         with:
