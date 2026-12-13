@@ -2297,8 +2297,8 @@
       ],
       "expectations": {
         "arm64mac": {
-          "allocations": 121,
-          "allocated_bytes": 1632229,
+          "allocations": 110,
+          "allocated_bytes": 1629619,
           "work": {
             "input_bytes": 65535,
             "streams": 3,
@@ -2352,8 +2352,8 @@
       ],
       "expectations": {
         "arm64mac": {
-          "allocations": 127,
-          "allocated_bytes": 3600270,
+          "allocations": 116,
+          "allocated_bytes": 3596141,
           "work": {
             "input_bytes": 262144,
             "streams": 3,
@@ -5774,8 +5774,8 @@
       ],
       "expectations": {
         "arm64mac": {
-          "allocations": 1409,
-          "allocated_bytes": 6074343,
+          "allocations": 1368,
+          "allocated_bytes": 5931619,
           "work": {
             "chunks": 22,
             "max_chunk_bytes": 5299,
@@ -5825,8 +5825,8 @@
       ],
       "expectations": {
         "arm64mac": {
-          "allocations": 1661,
-          "allocated_bytes": 12426579,
+          "allocations": 1620,
+          "allocated_bytes": 12284911,
           "work": {
             "chunks": 22,
             "max_chunk_bytes": 5238,
@@ -5876,8 +5876,8 @@
       ],
       "expectations": {
         "arm64mac": {
-          "allocations": 1373,
-          "allocated_bytes": 3704496,
+          "allocations": 1332,
+          "allocated_bytes": 3559627,
           "work": {
             "chunks": 22,
             "max_chunk_bytes": 5434,
@@ -5927,8 +5927,8 @@
       ],
       "expectations": {
         "arm64mac": {
-          "allocations": 1409,
-          "allocated_bytes": 6074343,
+          "allocations": 1368,
+          "allocated_bytes": 5931619,
           "work": {
             "chunks": 22,
             "max_chunk_bytes": 5299,
@@ -5978,8 +5978,8 @@
       ],
       "expectations": {
         "arm64mac": {
-          "allocations": 1661,
-          "allocated_bytes": 12426579,
+          "allocations": 1620,
+          "allocated_bytes": 12284911,
           "work": {
             "chunks": 22,
             "max_chunk_bytes": 5238,
@@ -6029,8 +6029,8 @@
       ],
       "expectations": {
         "arm64mac": {
-          "allocations": 1373,
-          "allocated_bytes": 3704496,
+          "allocations": 1332,
+          "allocated_bytes": 3559627,
           "work": {
             "chunks": 22,
             "max_chunk_bytes": 5434,
@@ -9333,8 +9333,8 @@
       ],
       "expectations": {
         "arm64mac": {
-          "allocations": 237,
-          "allocated_bytes": 1688203,
+          "allocations": 207,
+          "allocated_bytes": 1681305,
           "work": {
             "buffered_bytes": 749,
             "shared_bytes": 749,
@@ -21448,8 +21448,8 @@
       ],
       "expectations": {
         "arm64mac": {
-          "allocations": 4691,
-          "allocated_bytes": 19158452,
+          "allocations": 4683,
+          "allocated_bytes": 19090410,
           "work": {
             "output_bytes": 25076,
             "chunks": 37,
@@ -21489,8 +21489,8 @@
       ],
       "expectations": {
         "arm64mac": {
-          "allocations": 4691,
-          "allocated_bytes": 19158452,
+          "allocations": 4683,
+          "allocated_bytes": 19090410,
           "work": {
             "output_bytes": 25076,
             "chunks": 37,
