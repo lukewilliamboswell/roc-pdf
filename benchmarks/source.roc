@@ -13,8 +13,17 @@ import weaver.Opt
 main! : List(OsStr) => Try({}, _)
 main! = |args| {
 	workload_args = {
-		lines_per_block: Opt.u64({ short: "", long: "lines-per-block", help: "Maximum source lines per block. Zero uses one block.", default: Value(4096) }),
-		highlight: Opt.flag({ short: "", long: "highlight", help: "Highlight a key on every authored line." }),
+		lines_per_block: Opt.u64({
+			short: "",
+			long: "lines-per-block",
+			help: "Maximum source lines per block. Zero uses one block.",
+			default: Value(4096),
+		}),
+		highlight: Opt.flag({
+			short: "",
+			long: "highlight",
+			help: "Highlight a key on every authored line.",
+		}),
 	}.Cli
 	builder = { common: Harness.common_args(256), workload: workload_args }.Cli
 	Harness.run_with!(

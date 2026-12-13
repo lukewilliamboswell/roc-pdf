@@ -12,7 +12,7 @@ import weaver.Cli
 main! : List(OsStr) => Try({}, _)
 main! = |args| {
 	builder = Cli.map(Harness.common_args(4096), |common| { common, workload: {} })
-	Harness.run_configured!(
+	Harness.run_with!(
 		args,
 		{
 			name: "pdf-wide-table-bench",

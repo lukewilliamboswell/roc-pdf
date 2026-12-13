@@ -12,8 +12,18 @@ import weaver.Opt
 parser = Cli.assert_valid(
 	Cli.finish(
 		{
-			depth: Opt.u64({ short: "", long: "depth", help: "Nested translation groups.", default: Value(1024) }),
-			iterations: Opt.u64({ short: "", long: "iterations", help: "Drawings to build and inspect.", default: Value(3) }),
+			depth: Opt.u64({
+				short: "",
+				long: "depth",
+				help: "Nested translation groups.",
+				default: Value(1024),
+			}),
+			iterations: Opt.u64({
+				short: "",
+				long: "iterations",
+				help: "Drawings to build and inspect.",
+				default: Value(3),
+			}),
 		}.Cli,
 		{ name: "drawing-authoring", version: "unversioned", authors: [], description: "Count the commands in increasingly deep drawings.", text_style: Plain },
 	),

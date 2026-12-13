@@ -13,7 +13,7 @@ main! : List(OsStr) => Try({}, _)
 main! = |args| {
 	defaults = Documents.mixed_script_options()?
 	builder = Cli.map(Harness.common_args(64), |common| { common, workload: {} })
-	Harness.run_configured!(
+	Harness.run_with!(
 		args,
 		{
 			name: "pdf-mixed-script-bench",

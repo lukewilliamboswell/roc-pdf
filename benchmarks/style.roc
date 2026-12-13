@@ -12,7 +12,15 @@ import weaver.Opt
 
 main! : List(OsStr) => Try({}, _)
 main! = |args| {
-	builder = { common: Harness.common_args(128), workload: Opt.u64({ short: "", long: "paragraph-units", help: "Units per paragraph. Zero uses one paragraph.", default: Value(0) }) }.Cli
+	builder = {
+		common: Harness.common_args(128),
+		workload: Opt.u64({
+			short: "",
+			long: "paragraph-units",
+			help: "Units per paragraph. Zero uses one paragraph.",
+			default: Value(0),
+		}),
+	}.Cli
 	Harness.run_with!(
 		args,
 		{

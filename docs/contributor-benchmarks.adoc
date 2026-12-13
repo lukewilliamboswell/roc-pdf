@@ -11,6 +11,15 @@ sample. A crash, a wrong result or a missing case fails the task. The
 ten-second timeout stops a hung worker. CI collects the report without a
 performance verdict.
 
+For a local regression check, run `blueprint run bench-check`. This builds the
+same https://github.com/lukewilliamboswell/roc-star[roc-star] suite with
+`--opt=speed --debug` and runs every declared size. Both tasks use the
+compiler in `.roc-version`. Run the optimized check on a quiet machine.
+After warm-up, Star aims for three to five samples per size. It stops
+early after half a second of measured work. Each worker has a separate
+90-second deadline and a 2,048 MB memory limit. Read the report at the
+path printed under `.roc-pdf-tmp/bench/`.
+
 [cols="1,2",options="header"]
 |===
 |Workload |One unit
@@ -40,6 +49,33 @@ prepare-only results must reproduce the PDF from the reporting path. The
 chunk cases drain the encoder during measurement, then replay the policy
 and compare each chunk with the matching buffered bytes. Each drawing must
 contain one command per wrapper and one rectangle.
+
+[#benchmark-regression-checks]
+=== Review a regression
+
+The local check compares `report/bench.json` with
+`benchmarks/allocations.json`. For each size it checks the allocation
+count, including reallocations, against its ceiling and allows up to 110%
+of the recorded requested bytes. The `work` field records the page count,
+block count, output length and FNV-1a fingerprint of the PDF, separated by
+slashes. For drawing authoring it holds the exact command count.
+The xref:testing.adoc#review-fixture-changes[fixture tests] check the
+underlying document contracts and exact PDF snapshots.
+
+Star fits growth across the declared sizes using retired instructions when
+hardware counters are available and wall time otherwise. A finding above
+`max_growth` fails the command. A noisy fit can remain undecided. The
+allocation check independently compares the smallest and largest cases.
+Allocation events and requested bytes may grow by the input size ratio plus
+10%. For workloads that sort destinations or resource indexes, scale both
+sizes by the ceiling of their base-two logarithm first.
+
+If a result changes, inspect the corresponding fixture and rerun from a
+fresh build. Compare the two `report/candidate.json` files. Each records the
+host, compiler, mode and source digest alongside the measured costs.
+Check for copies of shared inputs, repeated traversals or changes to the
+output before editing the affected reference entries. Keep the measured improvement when it
+repeats. Explain the cause of any increase before raising a ceiling.
 
 [#interactive-benchmark-suite-report]
 === Open an interactive suite report
