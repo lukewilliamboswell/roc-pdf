@@ -510,7 +510,7 @@ inflate = |bytes, start, length| {
 		return Err(Malformed)
 	}
 	raw = bytes.sublist({ start: start + 2, len: length - 6 })
-	decoded = Deflate.decompress(raw) ? |_| Malformed
+	decoded = Deflate.decompress(raw, {}) ? |_| Malformed
 	if read_big_endian(bytes, start + length - 4, 4) != adler32(decoded) {
 		return Err(Malformed)
 	}

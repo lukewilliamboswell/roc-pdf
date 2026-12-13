@@ -29,7 +29,7 @@ satisfy the pin. `package/main.roc` and `package/all.roc` declare the same depen
 | Package | Version | Release bundle | Archive SHA-256 | License | Use |
 | --- | --- | --- | --- | --- | --- |
 | `roc-lang/unicode` | 4.4.0 | [9qGDBYdjWTJFMhauxdUMpWHDQuzRd4E4E2dtBDHNffnS.tar.zst](https://github.com/roc-lang/unicode/releases/download/4.4.0/9qGDBYdjWTJFMhauxdUMpWHDQuzRd4E4E2dtBDHNffnS.tar.zst) | `73a7d30b8e93e08bab73b9f548df3416bda3a06c6358ba020e12c2d4d5eaddbc` | UPL-1.0 | Scalar, segmentation, bidirectional, and case analysis |
-| `lukewilliamboswell/roc-deflate` | 0.4.0-rc4 | [FoGWbhCP9K1Qk7HA9wcSxHYTpiwTHmCpfNUZx7rAGSSk.tar.zst](https://github.com/lukewilliamboswell/roc-deflate/releases/download/0.4.0-rc4/FoGWbhCP9K1Qk7HA9wcSxHYTpiwTHmCpfNUZx7rAGSSk.tar.zst) | `ef6d916b1629440ef0dab40e8416014dac227aeb60c2ecf19f2a28ecddf6d77d` | Apache-2.0 | DEFLATE compression behind `package/KernelDeflate.roc` |
+| `lukewilliamboswell/roc-deflate` | 0.6.0-rc4 | [4uQ519efG7cnKLnx6ysttpRDd3EuLw4qPM5YAYHKTqfj.tar.zst](https://github.com/lukewilliamboswell/roc-deflate/releases/download/0.6.0-rc4/4uQ519efG7cnKLnx6ysttpRDd3EuLw4qPM5YAYHKTqfj.tar.zst) | `118df2c7b371e8e65afc32220acca6cdb781e56b721d26cba72436c80b908f9a` | Apache-2.0 | DEFLATE compression behind `package/KernelDeflate.roc` |
 
 `roc-font` 0.3.0 resolves to commit
 [`088422d75e87392799faba085c9e2fd21a9683f1`](https://github.com/lukewilliamboswell/roc-font/tree/088422d75e87392799faba085c9e2fd21a9683f1)
@@ -40,17 +40,14 @@ govern the shaper and its Unicode 18.0.0 data. The PDF adapter uses the
 already registered exact Inter Regular bytes. The optional differential
 oracle uses HarfBuzz 14.6.0 via uharfbuzz 0.56.3 and never runs from the package.
 
-`roc-deflate` 0.4.0-rc4 (fork commit `78e74dd`) is a fork of
-`niclas-ahden/roc-deflate` carrying Richard Feldman's pure-Roc port of
-libdeflate (upstream `rtfeldman/roc-deflate@1b39584`).
-`KernelDeflate.compress_raw` calls the compressor at level 1 for `Fastest`,
-6 for `Balanced` and 10 for `Smallest`.
-
-When an upstream `niclas-ahden/roc-deflate` release includes the port, review
-it for adoption. Version and level changes can affect the exact bytes.
-Regenerate and review PDF snapshots, gallery output and allocation baselines.
-Record the size and work changes in
-[the compression guide](../docs/contributor-output.adoc#contributor-output-size).
+`roc-deflate` 0.6.0-rc4 resolves to
+[`d3bd4e7e3767ecd9624e8c20ddb73ba36a2aff5a`](https://github.com/lukewilliamboswell/roc-deflate/tree/d3bd4e7e3767ecd9624e8c20ddb73ba36a2aff5a)
+([Apache-2.0 license](https://github.com/lukewilliamboswell/roc-deflate/blob/d3bd4e7e3767ecd9624e8c20ddb73ba36a2aff5a/LICENSE)).
+This fork of `niclas-ahden/roc-deflate` includes Richard Feldman's pure-Roc
+port of libdeflate (`rtfeldman/roc-deflate@1b39584`). The package and the
+structural fuzz oracle use the same archive. Review PDF bytes, gallery
+output and allocation baselines when changing the release or a
+[compression preset](../docs/contributor-output.adoc#contributor-output-size).
 
 ## Example dependencies
 

@@ -11,8 +11,8 @@ PROJECT = "https://github.com/lukewilliamboswell/roc-pdf"
 # The compiler resolves these bundles separately from Blueprint's build tools.
 # Keep their independent archive digests and licenses in sync with vendor/README.md.
 DEPENDENCIES = {
-    "https://github.com/lukewilliamboswell/roc-deflate/releases/download/0.4.0-rc4/FoGWbhCP9K1Qk7HA9wcSxHYTpiwTHmCpfNUZx7rAGSSk.tar.zst":
-        ("ef6d916b1629440ef0dab40e8416014dac227aeb60c2ecf19f2a28ecddf6d77d", "Apache-2.0"),
+    "https://github.com/lukewilliamboswell/roc-deflate/releases/download/0.6.0-rc4/4uQ519efG7cnKLnx6ysttpRDd3EuLw4qPM5YAYHKTqfj.tar.zst":
+        ("118df2c7b371e8e65afc32220acca6cdb781e56b721d26cba72436c80b908f9a", "Apache-2.0"),
     "https://github.com/lukewilliamboswell/roc-font/releases/download/0.3.0/2ofTgesjS6payq9QQBJF3azSxoDW4EEjmvLVYDC8xJN8.tar.zst":
         ("7f007de06031413bb02f1fb33b50f1c3d80fe29611827e1976899fbfca95fdcc", "UPL-1.0"),
     "https://github.com/roc-lang/unicode/releases/download/4.4.0/9qGDBYdjWTJFMhauxdUMpWHDQuzRd4E4E2dtBDHNffnS.tar.zst":
