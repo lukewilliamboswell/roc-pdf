@@ -273,8 +273,8 @@ Fixture :: [].{
 				crash "structural-kernel buffered retention invariant failed"
 			}
 		}
-		shared_result = capture_resource(plan, ShareResourceChunks)
-		owned_result = capture_resource(plan, OwnResourceChunks)
+		shared_result = capture_resource(plan, ShareResourceChunks, buffered.len())
+		owned_result = capture_resource(plan, OwnResourceChunks, buffered.len())
 
 		if shared_result.bytes != buffered or owned_result.bytes != buffered {
 			crash "structural-kernel retention policies changed output bytes"
@@ -327,14 +327,14 @@ capture_generated = |plan| {
 	}
 	var $bytes = []
 	var $generated_segments = 0
-	var $done = False
-	while $done == False {
+	while True {
+		deflate = KernelEmit.Encoder.deflate_work($encoder)
 		match KernelEmit.Encoder.next_infallible($encoder) {
-			Done => {
-				$done = True
-			}
+			Done => return { bytes: $bytes, deflate, generated_segments: $generated_segments }
 			Emit(segment, next) => {
-				$bytes = append_all($bytes, segment.bytes)
+				for byte in segment.bytes {
+					$bytes = $bytes.append(byte)
+				}
 				if segment.ownership == Generated {
 					$generated_segments = $generated_segments + 1
 				}
@@ -342,7 +342,6 @@ capture_generated = |plan| {
 			}
 		}
 	}
-	{ bytes: $bytes, deflate: KernelEmit.Encoder.deflate_work($encoder), generated_segments: $generated_segments }
 }
 
 outline_entries : U64 -> List(KernelOutline.Entry)
@@ -655,31 +654,31 @@ audit_bytes = |bytes| {
 }
 
 capture_resource : KernelStructure.Plan,
-[OwnResourceChunks, ShareResourceChunks] -> {
+[OwnResourceChunks, ShareResourceChunks],
+U64 -> {
 	bytes : List(U8),
 	copied_bytes : U64,
 	ranges : U64,
 	resource : List(U8),
 }
-capture_resource = |plan, retention| {
+capture_resource = |plan, retention, expected_bytes| {
 	var $encoder = match KernelEmit.start(plan, retention) {
 		Ok(value) => value
 		Err(_) => {
 			crash "structural-kernel retention encoder invariant failed"
 		}
 	}
-	var $bytes = []
+	var $bytes = List.with_capacity(expected_bytes)
 	var $copied_bytes = 0
 	var $ranges = 0
 	var $resource = []
-	var $done = False
-	while $done == False {
+	while True {
 		match KernelEmit.Encoder.next_infallible($encoder) {
-			Done => {
-				$done = True
-			}
+			Done => return { bytes: $bytes, copied_bytes: $copied_bytes, ranges: $ranges, resource: $resource }
 			Emit(segment, next) => {
-				$bytes = append_all($bytes, segment.bytes)
+				for byte in segment.bytes {
+					$bytes = $bytes.append(byte)
+				}
 				$copied_bytes = KernelEmit.Encoder.copied_resource_bytes(next)
 				match segment.ownership {
 					Generated => {}
@@ -696,20 +695,6 @@ capture_resource = |plan, retention| {
 			}
 		}
 	}
-
-	{ bytes: $bytes, copied_bytes: $copied_bytes, ranges: $ranges, resource: $resource }
-}
-
-append_all : List(U8), List(U8) -> List(U8)
-append_all = |target, source| {
-	length = source.len()
-	var $out = List.reserve(target, length)
-	var $index = 0
-	while $index < length {
-		$out = $out.append(list_at(source, $index))
-		$index = $index + 1
-	}
-	$out
 }
 
 list_at : List(a), U64 -> a
