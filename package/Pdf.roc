@@ -967,11 +967,8 @@ Pdf :: [].{
 	header_cell_with : List(Inline), HeaderCellProps -> Cell
 	header_cell_with = |contents, props| Document.header_cell_with(contents, props)
 
-	## Gate 6-8 authoring shapes are stable before their lowering is enabled.
-	## These constructors retain the authored intent and reject transactionally
-	## at preparation with a feature-specific explanation.
-
-	## Reserve a spanning/header-associated table; currently reports `table.complex`.
+	## Preparation rejects this placeholder with `table.complex`.
+	## Use `table` with `cell_with` for spans and header associations.
 	complex_table : Str -> Document.Block
 	complex_table = |summary| Document.unavailable(ComplexTables, summary)
 
@@ -985,15 +982,17 @@ Pdf :: [].{
 	footnote_marker : { id : Str, text : Str } -> Document.Inline
 	footnote_marker = Document.footnote_marker
 
-	## Reserve footnote content; currently reports `document.footnote`.
+	## This placeholder reports `document.footnote`. Pair a `footnote_marker`
+	## with a `footnote_definition` to place a note on the citation page.
 	footnote : Str -> Document.Block
 	footnote = |value| Document.unavailable(Footnotes, value)
 
-	## Reserve sidebar content; currently reports `document.side_content`.
+	## Sidebar placement is unsupported and reports `document.side_content`.
 	side_content : Str -> Document.Block
 	side_content = |value| Document.unavailable(SideContent, value)
 
-	## Reserve a generated cross-reference; currently reports `document.generated_reference`.
+	## This placeholder reports `document.generated_reference`.
+	## Use `page_reference` to print a destination’s page number.
 	generated_reference : Str -> Document.Block
 	generated_reference = |name| Document.unavailable(GeneratedReferences, name)
 
@@ -1004,7 +1003,8 @@ Pdf :: [].{
 	multi_column : ColumnProps -> Document.Block
 	multi_column = |props| Document.columns(props)
 
-	## Reserve custom layout intent; currently reports `layout.custom`.
+	## This placeholder reports `layout.custom`. Use `custom_block` for
+	## measured paragraphs that must fit together on one page.
 	custom_layout : Str -> Document.Block
 	custom_layout = |summary| Document.unavailable(CustomLayout, summary)
 
@@ -2485,11 +2485,11 @@ scalar_hex = |scalar| {
 	while $place > 0 {
 		digit = (value // $place) % 16
 		if digit != 0 or !$bytes.is_empty() or $place <= 4096 {
-			$bytes = $bytes.append(digits.get(digit) ?? '0')
+			$bytes = $bytes.append(digits.get(digit) ?? crash "scalar_hex: remainder modulo 16 exceeded the digit table")
 		}
 		$place = $place // 16
 	}
-	Str.from_utf8($bytes) ?? ""
+	Str.from_utf8($bytes) ?? crash "scalar_hex: hexadecimal digits must be ASCII"
 }
 
 ## Reference failures retain the authored inline identity. Generic layout,
@@ -3925,25 +3925,6 @@ validate_profile_request = |doc, options, widgets| {
 	}
 }
 
-unavailable_message : Document.Feature, Str -> Str
-unavailable_message = |feature, summary| {
-	misuse = match feature {
-		FigureFit => True
-		_ => False
-	}
-	if misuse {
-		return "${summary} No PDF bytes were emitted."
-	}
-	roadmap = match feature {
-		ArchiveProfile => "Gate 5"
-		AccessibleArchiveProfile => "Gate 7"
-		Figures | FigureFit => "Gate 6"
-		ContextualArtifacts | PageTemplates | SemanticTextProperties => "Gate 6"
-		ComplexTables | CustomLayout | Floats | Footnotes | GeneratedReferences | MultiColumnLayout | SideContent | VerticalWriting => "Gate 8"
-	}
-	"${summary} No PDF bytes were emitted. This capability remains scheduled for ${roadmap}."
-}
-
 feature_code : Document.Feature -> Str
 feature_code = |feature| match feature {
 	ArchiveProfile => "profile.archive"
@@ -3965,7 +3946,12 @@ feature_code = |feature| match feature {
 
 unavailable_batch : Document.Feature, Str -> Conformance.DiagnosticBatch
 unavailable_batch = |feature, summary| {
-	message = unavailable_message(feature, summary)
+	message = match feature {
+		Footnotes => "Use Pdf.footnote_marker and Pdf.footnote_definition to place a note on the citation page. No PDF bytes were emitted."
+		ComplexTables => "Use Pdf.table with Pdf.cell_with for spans and header associations. No PDF bytes were emitted."
+		CustomLayout => "Use Pdf.custom_block for a measured block that fits on one page. No PDF bytes were emitted."
+		_ => "${summary} No PDF bytes were emitted."
+	}
 	{
 		detail_bytes: message.count_utf8_bytes(),
 		diagnostics: [
@@ -4580,8 +4566,7 @@ expect {
 	gray == rgb and gray != Pdf.to_bytes(document("#000000"))?
 }
 
-# Unavailable authored content rejects atomically through the facade; no
-# blank document or partial bytes can escape a Try error.
+## The unsupported footnote shortcut points to the working pair of constructors.
 expect {
 	document = Pdf.document({
 		contents: [Pdf.footnote("Not implemented")],
@@ -4590,7 +4575,7 @@ expect {
 	})
 
 	match Pdf.to_bytes(document) {
-		Err(InvalidDocument({ diagnostics: [{ code: FeatureUnavailable, feature: Feature(feature), .. }], .. })) => feature == "document.footnote"
+		Err(InvalidDocument({ diagnostics: [{ code: FeatureUnavailable, feature: Feature("document.footnote"), message, .. }], .. })) => message == "Use Pdf.footnote_marker and Pdf.footnote_definition to place a note on the citation page. No PDF bytes were emitted."
 		_ => False
 	}
 }
@@ -7095,8 +7080,8 @@ expect {
 # and the symbolic path used for printed destination references.
 expect {
 	prefix = "https://example.org/"
-	at_limit = Str.concat(prefix, Str.repeat("x", 2048 - prefix.count_utf8_bytes()))
-	over_limit = Str.concat(at_limit, "y")
+	at_limit = "${prefix}${Str.repeat("x", 2048 - prefix.count_utf8_bytes())}"
+	over_limit = "${at_limit}y"
 	block_doc = |uri| Pdf.document({ contents: [Pdf.link({ text: "Site", uri })], language: "en", title: "URI boundary" })
 	block_rejected = match Pdf.prepare(block_doc(over_limit), { profile: Standard }) {
 		Err(InvalidNavigation(UriTooLong({ annotation: 0, attempted: 2049, limit: 2048 }))) => True
@@ -7116,7 +7101,7 @@ expect {
 	emits_uri = |doc| {
 		Pdf.Prepared.(plan) = Pdf.prepare(doc, adjusted)?
 		objects = Str.from_utf8(KernelEmit.object_text(plan).map_err(|_| InternalGenerationFailure)?).map_err(|_| InternalGenerationFailure)?
-		Ok(objects.contains(Str.concat("/URI (", Str.concat(over_limit, ")"))))
+		Ok(objects.contains("/URI (${over_limit})"))
 	}
 	rich_boundary = |contents| {
 		doc = Pdf.document({ contents, language: "en", title: "URI budget" })
@@ -7182,8 +7167,8 @@ expect {
 	name_rejected and title_rejected and label_rejected and depth_rejected
 		and Pdf.prepare(deep, { profile: Standard, budgets: { max_outline_depth: 33 } }).is_ok()
 		and name_objects.contains(key)
-		and outline_objects.contains(Str.concat("/Title (", title))
-		and label_objects.contains(Str.concat("/P (", prefix))
+		and outline_objects.contains("/Title (${title}")
+		and label_objects.contains("/P (${prefix}")
 }
 
 # A bibliography target and its citation obey the authored byte budget.

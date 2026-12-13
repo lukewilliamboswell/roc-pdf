@@ -3,10 +3,24 @@ import Theme
 import KernelBuiltInFonts
 import shaping.Font as BuiltInFaces
 
-## Exact static built-in families; registration validates each payload once.
+## Register the packaged Inter, Merriweather and Fira Code families.
 RocFont :: [].{
-	Faces : { body : Font.FaceId, heading : Font.FaceId, strong : Font.FaceId, emphasis : Font.FaceId, strong_emphasis : Font.FaceId, inline_code : Font.FaceId, source_code : Font.FaceId, sans : Font.FamilyFaces, serif : Font.FamilyFaces, mono : Font.FamilyFaces, registry : Font.Registry }
+	Faces : {
+		body : Font.FaceId,
+		heading : Font.FaceId,
+		strong : Font.FaceId,
+		emphasis : Font.FaceId,
+		strong_emphasis : Font.FaceId,
+		inline_code : Font.FaceId,
+		source_code : Font.FaceId,
+		sans : Font.FamilyFaces,
+		serif : Font.FamilyFaces,
+		mono : Font.FamilyFaces,
+		registry : Font.Registry,
+	}
 
+	## Validate all ten faces and return their handles with the updated registry.
+	## A failed registration leaves the input registry unchanged.
 	register : Font.Registry, Font.ValidationLimits -> Try(Faces, Font.ResourceError)
 	register = |registry, limits| {
 		registration = { provision: BuiltIn, scripts: [Font.Script.from_iso15924("Latn")] }
@@ -30,7 +44,34 @@ RocFont :: [].{
 		mono_face = mono.face
 		mono_bold = mono.registry.register({ bytes: KernelBuiltInFonts.mono_bold, registration, limits })?
 		mono_bold_face = mono_bold.face
-		Ok({ body: sans_face, heading: sans_bold_face, strong: sans_bold_face, emphasis: sans_italic_face, strong_emphasis: sans_bold_italic_face, inline_code: mono_face, source_code: mono_face, sans: { regular: sans_face, bold: Available(sans_bold_face), italic: Available(sans_italic_face), bold_italic: Available(sans_bold_italic_face) }, serif: { regular: serif_face, bold: Available(serif_bold_face), italic: Available(serif_italic_face), bold_italic: Available(serif_bold_italic_face) }, mono: { regular: mono_face, bold: Available(mono_bold_face), italic: Unavailable, bold_italic: Unavailable }, registry: mono_bold.registry })
+		Ok({
+			body: sans_face,
+			heading: sans_bold_face,
+			strong: sans_bold_face,
+			emphasis: sans_italic_face,
+			strong_emphasis: sans_bold_italic_face,
+			inline_code: mono_face,
+			source_code: mono_face,
+			sans: {
+				regular: sans_face,
+				bold: Available(sans_bold_face),
+				italic: Available(sans_italic_face),
+				bold_italic: Available(sans_bold_italic_face),
+			},
+			serif: {
+				regular: serif_face,
+				bold: Available(serif_bold_face),
+				italic: Available(serif_italic_face),
+				bold_italic: Available(serif_bold_italic_face),
+			},
+			mono: {
+				regular: mono_face,
+				bold: Available(mono_bold_face),
+				italic: Unavailable,
+				bold_italic: Unavailable,
+			},
+			registry: mono_bold.registry,
+		})
 	}
 
 	## Apply packaged family roles without changing sizes, spacing or colours.
@@ -49,6 +90,7 @@ RocFont :: [].{
 		}
 	}
 
+	## Include these OFL notices when redistributing the corresponding fonts.
 	licenses : { sans : Str, serif : Str, mono : Str }
 	licenses = { sans: BuiltInFaces.sans_licence, serif: BuiltInFaces.serif_licence, mono: BuiltInFaces.mono_licence }
 }

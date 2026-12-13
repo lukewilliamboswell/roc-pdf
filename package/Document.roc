@@ -2163,7 +2163,7 @@ Document :: { associated_files : List(KernelAssociatedFiles.File), authoring : D
 	caption : Str -> Caption
 	caption = |text| Caption(text)
 
-	## Retain future authoring intent for a feature-specific preparation error.
+	## Mark an unsupported block so preparation rejects the whole document.
 	unavailable : AuthoringFeature, Str -> DocumentBlock
 	unavailable = |feature, summary| DocumentBlock.Unavailable({ feature, summary })
 
