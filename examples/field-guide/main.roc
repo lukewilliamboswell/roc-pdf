@@ -535,11 +535,11 @@ contents = |options, pocket| {
 			("Alarm", "if birds take flight or call in alarm, you are too close."),
 		],
 	)?
-	Ok(body(pocket, windows, etiquette))
+	Ok(guide_blocks(pocket, windows, etiquette))
 }
 
-body : Bool, Document.Block, Document.Block -> List(Document.Block)
-body = |pocket, windows, etiquette| [
+guide_blocks : Bool, Document.Block, Document.Block -> List(Document.Block)
+guide_blocks = |pocket, windows, etiquette| [
 	Pdf.title("Coastal field guide"),
 	Pdf.rich_paragraph([
 		Pdf.strong([Pdf.text("Shorebirds of the Derwent estuary")]),
