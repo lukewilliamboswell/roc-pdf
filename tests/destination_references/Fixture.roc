@@ -114,25 +114,22 @@ Fixture :: [].{
 		}
 		make : Pdf.ContentsEntryProps -> Document
 		make = |props| Pdf.document({ title: "Rejected contents", language: "en", contents: [Pdf.contents_entry(props), Pdf.destination_heading({ name: "target", level: 1, text: "Target" })] })
-		bad : List(Pdf.ContentsEntryProps)
-		bad = [
-			{ title: [], reference: { destination: "target", width: 32 } },
-			{ title: [Pdf.text("  ")], reference: { destination: "target", width: 32 } },
-			{ title: [Pdf.page_reference({ destination: "target", width: 32 })], reference: { destination: "target", width: 32 } },
-			{ title: [Pdf.text("Title")], reference: { destination: "target", width: 32 }, indent: -1 },
-			{ title: [Pdf.text("Title")], reference: { destination: "target", width: 32 }, gap: -1 },
-			{ title: [Pdf.text("Title")], reference: { destination: "target", width: 32, align: Start } },
-			{ title: [Pdf.text("Title")], reference: { destination: "target", width: 32 }, indent: 500 },
-			{ title: [Pdf.text("Title")], reference: { destination: "target", width: 32 }, gap: 500 },
-			{ title: [Pdf.text("Title")], reference: { destination: "target", width: 500 } },
-			{ title: [Pdf.text("Title")], reference: { destination: "missing", width: 32 } },
-			{ title: [Pdf.text("Title")], reference: { destination: "target", width: 0.001 } },
+		checks : List({ props : Pdf.ContentsEntryProps, expected : Str })
+		checks = [
+			{ props: { title: [], reference: { destination: "target", width: 32 } }, expected: "document.contents_entry" },
+			{ props: { title: [Pdf.text("  ")], reference: { destination: "target", width: 32 } }, expected: "document.contents_entry" },
+			{ props: { title: [Pdf.page_reference({ destination: "target", width: 32 })], reference: { destination: "target", width: 32 } }, expected: "document.contents_entry" },
+			{ props: { title: [Pdf.text("Title")], reference: { destination: "target", width: 32 }, indent: -1 }, expected: "document.contents_entry" },
+			{ props: { title: [Pdf.text("Title")], reference: { destination: "target", width: 32 }, gap: -1 }, expected: "document.contents_entry" },
+			{ props: { title: [Pdf.text("Title")], reference: { destination: "target", width: 32, align: Start } }, expected: "document.contents_entry" },
+			{ props: { title: [Pdf.text("Title")], reference: { destination: "target", width: 32 }, indent: 500 }, expected: "layout.contents_entry" },
+			{ props: { title: [Pdf.text("Title")], reference: { destination: "target", width: 32 }, gap: 500 }, expected: "layout.contents_entry" },
+			{ props: { title: [Pdf.text("Title")], reference: { destination: "target", width: 500 } }, expected: "layout.contents_entry" },
+			{ props: { title: [Pdf.text("Title")], reference: { destination: "missing", width: 32 } }, expected: "navigation.reference_destination" },
+			{ props: { title: [Pdf.text("Title")], reference: { destination: "target", width: 0.001 } }, expected: "layout.reference_field_overflow" },
 		]
-		features = ["document.contents_entry", "document.contents_entry", "document.contents_entry", "document.contents_entry", "document.contents_entry", "document.contents_entry", "layout.contents_entry", "layout.contents_entry", "layout.contents_entry", "navigation.reference_destination", "layout.reference_field_overflow"]
-
 		var $passed = 0
-		for props in bad {
-			expected = features.get($passed) ?? ""
+		for { props, expected } in checks {
 			match Pdf.to_bytes_with(make(props), { profile: Archive, theme: theme }) {
 				Err(InvalidDocument({ diagnostics: [{ feature: Feature(found), .. }], truncation: Complete, .. })) if found == expected => {
 					$passed = $passed + 1
