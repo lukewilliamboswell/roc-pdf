@@ -460,8 +460,8 @@ Pdf :: [].{
 						Feature(name) => name
 						NoFeature => Str.inspect(diagnostic.code)
 					}
-					at = if (diagnostic.details.is_empty()) "" else " at ${Str.join_with(diagnostic.details, ", ")}"
-					$text = "${$text}\n  ${local_code}${at}: ${diagnostic.message}"
+					location = if (diagnostic.details.is_empty()) "" else " at ${Str.join_with(diagnostic.details, ", ")}"
+					$text = "${$text}\n  ${local_code}${location}: ${diagnostic.message}"
 				}
 				$text
 			}
@@ -2093,8 +2093,8 @@ font_pipeline_error_at = |error, { doc, styled, theme, sources }, paths| match e
 			Err(OutOfBounds) => crash "selected font escaped coverage diagnostics"
 		}
 		name = Str.from_utf8(KernelFont.postscript_name(font)) ?? "selected face ${face.index().to_str()}"
-		at = "scalars ${scalars.start().to_str()} to ${(scalars.start() + scalars.length()).to_str()}"
-		message = "Selected font ${name} (face ${face.index().to_str()}) does not cover U+${scalar_hex(scalar)} at ${at}; no face is substituted."
+		scalar_range = "scalars ${scalars.start().to_str()} to ${(scalars.start() + scalars.length()).to_str()}"
+		message = "Selected font ${name} (face ${face.index().to_str()}) does not cover U+${scalar_hex(scalar)} at ${scalar_range}; no face is substituted."
 		match inline {
 			AtInline(_) => inline_error_at(doc, paths, block, inline, FontCoverageMissing, "text.coverage_missing", message)
 			NoInline => located_error(doc, FontCoverageMissing, "text.coverage_missing", message, [diagnostic_leaf_path(doc, paths, block)])
@@ -2456,11 +2456,11 @@ stage_error = |error| {
 ## so the author sees the fundamental cause; no face is substituted.
 unsupported_text_error : Document, DiagnosticPaths, U64, [AtInline(U64), NoInline], [Cluster, Coverage(U32), Script(Str)], Semantics.IndexRange -> Pdf.Error
 unsupported_text_error = |doc, paths, block, inline, reason, scalars| {
-	at = "scalars ${scalars.start().to_str()} to ${(scalars.start() + scalars.length()).to_str()}"
+	scalar_range = "scalars ${scalars.start().to_str()} to ${(scalars.start() + scalars.length()).to_str()}"
 	(feature, message) = match reason {
-		Script(script) => ("text.unsupported_script", "Text at ${at} uses the script ${if (script.is_empty()) "Unknown" else script}, which the selected text path does not shape.")
-		Cluster => ("text.unsupported_cluster", "Text at ${at} is a multi-scalar grapheme cluster, which the convenience shaper does not support.")
-		Coverage(scalar) => ("text.coverage_missing", "No selected face covers U+${scalar_hex(scalar)} at ${at}; no face is substituted.")
+		Script(script) => ("text.unsupported_script", "Text at ${scalar_range} uses the script ${if (script.is_empty()) "Unknown" else script}, which the selected text path does not shape.")
+		Cluster => ("text.unsupported_cluster", "Text at ${scalar_range} is a multi-scalar grapheme cluster, which the convenience shaper does not support.")
+		Coverage(scalar) => ("text.coverage_missing", "No selected face covers U+${scalar_hex(scalar)} at ${scalar_range}; no face is substituted.")
 	}
 	normalized = diagnostic_authoring(doc, paths)
 	rich = match normalized.blocks.get(block) {

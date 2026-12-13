@@ -814,17 +814,17 @@ build_note_reserve = |selected, blocks, validation| match selected {
 }
 
 choose_rows : List(KernelPageLayout.Block), List(KernelPageLayout.KeepGroup), U64, KernelPageLayout.Constraints, [NoTemplate, WithTemplate(KernelPageLayout.Template)], List(KernelPageLayout.ScopedFrame), List(KernelPageLayout.Container), KernelPageLayout.Limits -> Try(KernelPageLayout.Choice, KernelPageLayout.Error)
-choose_rows = |blocks, groups, row_count, constraints, template, scopes, containers, limits| {
-	if blocks.len() == 0 or row_count == 0 {
+choose_rows = |blocks, groups, measured_row_count, constraints, template, scopes, containers, limits| {
+	if blocks.len() == 0 or measured_row_count == 0 {
 		return Err(InvalidConstraints)
 	}
 	check_limit(blocks.len(), limits.max_blocks, Blocks)?
-	check_limit(row_count, limits.max_lines, Lines)?
+	check_limit(measured_row_count, limits.max_lines, Lines)?
 	check_limit(groups.len(), limits.max_blocks, Groups)?
 	geometry = validate_geometry(constraints)?
 	frames = validate_frames(template, geometry, blocks.len())?
 	scope_largest = validate_scope_frames(scopes, geometry.content_height, blocks)?
-	validation = validate_input(blocks, groups, MeasuredRows(row_count), U64.max(frames.largest, scope_largest))?
+	validation = validate_input(blocks, groups, MeasuredRows(measured_row_count), U64.max(frames.largest, scope_largest))?
 	check_limit(containers.len(), limits.max_blocks, Groups)?
 	for container in containers {
 		if checked_add(nonnegative_raw(container.offset)?, positive_raw(container.width)?)? > geometry.content_width {

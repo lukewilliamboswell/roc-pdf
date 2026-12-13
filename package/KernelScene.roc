@@ -1161,13 +1161,13 @@ check_limit = |attempted, limit, dimension| {
 }
 
 positive_rect : Layout.Rect -> Bool
-positive_rect = |rect| {
-	if rect.size.width <= 0 or rect.size.height <= 0 {
+positive_rect = |bounds| {
+	if bounds.size.width <= 0 or bounds.size.height <= 0 {
 		False
 	} else {
-		match I64.plus_try(rect.origin.x.raw(), rect.size.width.raw()) {
+		match I64.plus_try(bounds.origin.x.raw(), bounds.size.width.raw()) {
 			Err(Overflow) => False
-			Ok(_) => match I64.plus_try(rect.origin.y.raw(), rect.size.height.raw()) {
+			Ok(_) => match I64.plus_try(bounds.origin.y.raw(), bounds.size.height.raw()) {
 				Err(Overflow) => False
 				Ok(_) => True
 			}
@@ -1683,8 +1683,8 @@ expect {
 paint_resources : KernelScene.Resources
 paint_resources = KernelScene.Resources.with_paints({ color_spaces: 1, forms: 1, images: 1, patterns: 1, shadings: 1, text_runs: 0 })
 
-paint_limits : KernelScene.PaintLimits
-paint_limits = KernelScene.PaintLimits.make({ max_pattern_commands: 8, max_patterns: 2, max_shading_stops: 4, max_shadings: 2 })
+test_paint_limits : KernelScene.PaintLimits
+test_paint_limits = KernelScene.PaintLimits.make({ max_pattern_commands: 8, max_patterns: 2, max_shading_stops: 4, max_shadings: 2 })
 
 test_shading : Scene.Shading
 test_shading = {
@@ -1736,7 +1736,7 @@ paint_scene = {
 ## commands with exact per-relationship work, counting shading paints and
 ## pattern fills across the page arena.
 expect {
-	plan = KernelScene.PaintPlan.build(paint_scene, test_form_store, test_shading_store, test_pattern_store, paint_resources, test_limits, KernelScene.FormLimits.make({ max_form_commands: 2, max_forms: 1 }), paint_limits)?
+	plan = KernelScene.PaintPlan.build(paint_scene, test_form_store, test_shading_store, test_pattern_store, paint_resources, test_limits, KernelScene.FormLimits.make({ max_form_commands: 2, max_forms: 1 }), test_paint_limits)?
 	work = KernelScene.PaintPlan.work(plan)
 	page_work = KernelScene.Plan.work(KernelScene.FormPlan.page(KernelScene.PaintPlan.forms(plan)))
 	work.shading_visits == 1 and work.shading_stop_visits == 2 and work.cell_visits == 1 and work.cell_command_visits == 1 and page_work.shading_paints == 1 and page_work.pattern_fills == 1
@@ -1759,7 +1759,7 @@ expect {
 ## stops with distinct structured diagnostics.
 expect {
 	single = { ..test_shading_store, shadings: [{ ..test_shading, stops: span_of(0, 1) }] }
-	too_few = match KernelScene.PaintPlan.build(paint_scene, test_form_store, single, test_pattern_store, paint_resources, test_limits, KernelScene.FormLimits.make({ max_form_commands: 2, max_forms: 1 }), paint_limits) {
+	too_few = match KernelScene.PaintPlan.build(paint_scene, test_form_store, single, test_pattern_store, paint_resources, test_limits, KernelScene.FormLimits.make({ max_form_commands: 2, max_forms: 1 }), test_paint_limits) {
 		Err(TooFewShadingStops({ shading: 0, stops: 1 })) => True
 		_ => False
 	}
@@ -1770,7 +1770,7 @@ expect {
 			{ channels: Rgb({ blue: 65535, green: 0, red: 0 }), offset: 65535 },
 		],
 	}
-	endpoint = match KernelScene.PaintPlan.build(paint_scene, test_form_store, late_start, test_pattern_store, paint_resources, test_limits, KernelScene.FormLimits.make({ max_form_commands: 2, max_forms: 1 }), paint_limits) {
+	endpoint = match KernelScene.PaintPlan.build(paint_scene, test_form_store, late_start, test_pattern_store, paint_resources, test_limits, KernelScene.FormLimits.make({ max_form_commands: 2, max_forms: 1 }), test_paint_limits) {
 		Err(ShadingStopEndpointInvalid({ shading: 0 })) => True
 		_ => False
 	}
@@ -1782,7 +1782,7 @@ expect {
 			{ channels: Rgb({ blue: 65535, green: 0, red: 0 }), offset: 65535 },
 		],
 	}
-	not_increasing = match KernelScene.PaintPlan.build(paint_scene, test_form_store, flat, test_pattern_store, paint_resources, test_limits, KernelScene.FormLimits.make({ max_form_commands: 2, max_forms: 1 }), paint_limits) {
+	not_increasing = match KernelScene.PaintPlan.build(paint_scene, test_form_store, flat, test_pattern_store, paint_resources, test_limits, KernelScene.FormLimits.make({ max_form_commands: 2, max_forms: 1 }), test_paint_limits) {
 		Err(ShadingStopsNotIncreasing({ shading: 0, stop: 1 })) => True
 		_ => False
 	}
@@ -1793,17 +1793,17 @@ expect {
 ## single zero radius is a supported cone endpoint.
 expect {
 	flat_axis = { ..test_shading_store, shadings: [{ ..test_shading, geometry: Axial({ end: { x: unit(1000), y: unit(0) }, start: { x: unit(1000), y: unit(0) } }) }] }
-	axial_rejected = match KernelScene.PaintPlan.build(paint_scene, test_form_store, flat_axis, test_pattern_store, paint_resources, test_limits, KernelScene.FormLimits.make({ max_form_commands: 2, max_forms: 1 }), paint_limits) {
+	axial_rejected = match KernelScene.PaintPlan.build(paint_scene, test_form_store, flat_axis, test_pattern_store, paint_resources, test_limits, KernelScene.FormLimits.make({ max_form_commands: 2, max_forms: 1 }), test_paint_limits) {
 		Err(DegenerateShadingGeometry({ shading: 0 })) => True
 		_ => False
 	}
 	negative = { ..test_shading_store, shadings: [{ ..test_shading, geometry: Radial({ end_center: { x: unit(5000), y: unit(0) }, end_radius: unit(1000), start_center: { x: unit(1000), y: unit(0) }, start_radius: unit(-1) }) }] }
-	negative_rejected = match KernelScene.PaintPlan.build(paint_scene, test_form_store, negative, test_pattern_store, paint_resources, test_limits, KernelScene.FormLimits.make({ max_form_commands: 2, max_forms: 1 }), paint_limits) {
+	negative_rejected = match KernelScene.PaintPlan.build(paint_scene, test_form_store, negative, test_pattern_store, paint_resources, test_limits, KernelScene.FormLimits.make({ max_form_commands: 2, max_forms: 1 }), test_paint_limits) {
 		Err(NegativeShadingRadius({ shading: 0 })) => True
 		_ => False
 	}
 	cone = { ..test_shading_store, shadings: [{ ..test_shading, geometry: Radial({ end_center: { x: unit(5000), y: unit(0) }, end_radius: unit(1000), start_center: { x: unit(1000), y: unit(0) }, start_radius: unit(0) }) }] }
-	cone_accepted = match KernelScene.PaintPlan.build(paint_scene, test_form_store, cone, test_pattern_store, paint_resources, test_limits, KernelScene.FormLimits.make({ max_form_commands: 2, max_forms: 1 }), paint_limits) {
+	cone_accepted = match KernelScene.PaintPlan.build(paint_scene, test_form_store, cone, test_pattern_store, paint_resources, test_limits, KernelScene.FormLimits.make({ max_form_commands: 2, max_forms: 1 }), test_paint_limits) {
 		Ok(_) => True
 		_ => False
 	}
@@ -1814,7 +1814,7 @@ expect {
 ## keep positive steps and an invertible matrix.
 expect {
 	text_cell = { ..test_pattern_store, commands: [DrawText({ paint: test_text_paint, run: Text.RunId.from_index(0) })] }
-	text_rejected = match KernelScene.PaintPlan.build(paint_scene, test_form_store, test_shading_store, text_cell, paint_resources, test_limits, KernelScene.FormLimits.make({ max_form_commands: 2, max_forms: 1 }), paint_limits) {
+	text_rejected = match KernelScene.PaintPlan.build(paint_scene, test_form_store, test_shading_store, text_cell, paint_resources, test_limits, KernelScene.FormLimits.make({ max_form_commands: 2, max_forms: 1 }), test_paint_limits) {
 		Err(TextInPatternCell({ command: 0 })) => True
 		_ => False
 	}
@@ -1826,22 +1826,22 @@ expect {
 			DrawPath({ path: Scene.PathId.from_index(0), style: test_style }),
 		],
 	}
-	opacity_rejected = match KernelScene.PaintPlan.build(paint_scene, test_form_store, test_shading_store, opacity_cell, paint_resources, test_limits, KernelScene.FormLimits.make({ max_form_commands: 2, max_forms: 1 }), paint_limits) {
+	opacity_rejected = match KernelScene.PaintPlan.build(paint_scene, test_form_store, test_shading_store, opacity_cell, paint_resources, test_limits, KernelScene.FormLimits.make({ max_form_commands: 2, max_forms: 1 }), test_paint_limits) {
 		Err(TransparencyInPatternCell({ command: 0 })) => True
 		_ => False
 	}
 	nested_cell = { ..test_pattern_store, commands: [DrawPath({ path: Scene.PathId.from_index(0), style: { fill: PatternFill({ pattern: Scene.PatternId.from_index(0), rule: Nonzero }), stroke: NoStroke } })] }
-	nested_rejected = match KernelScene.PaintPlan.build(paint_scene, test_form_store, test_shading_store, nested_cell, paint_resources, test_limits, KernelScene.FormLimits.make({ max_form_commands: 2, max_forms: 1 }), paint_limits) {
+	nested_rejected = match KernelScene.PaintPlan.build(paint_scene, test_form_store, test_shading_store, nested_cell, paint_resources, test_limits, KernelScene.FormLimits.make({ max_form_commands: 2, max_forms: 1 }), test_paint_limits) {
 		Err(PatternInPatternCell({ command: 0 })) => True
 		_ => False
 	}
 	flat_step = { ..test_pattern_store, cells: [{ ..list_at(test_pattern_store.cells, 0), x_step: unit(0) }] }
-	step_rejected = match KernelScene.PaintPlan.build(paint_scene, test_form_store, test_shading_store, flat_step, paint_resources, test_limits, KernelScene.FormLimits.make({ max_form_commands: 2, max_forms: 1 }), paint_limits) {
+	step_rejected = match KernelScene.PaintPlan.build(paint_scene, test_form_store, test_shading_store, flat_step, paint_resources, test_limits, KernelScene.FormLimits.make({ max_form_commands: 2, max_forms: 1 }), test_paint_limits) {
 		Err(PatternStepInvalid({ pattern: 0 })) => True
 		_ => False
 	}
 	singular = { ..test_pattern_store, cells: [{ ..list_at(test_pattern_store.cells, 0), matrix: { a: unit(1000), b: unit(0), c: unit(0), d: unit(0), e: unit(0), f: unit(0) } }] }
-	matrix_rejected = match KernelScene.PaintPlan.build(paint_scene, test_form_store, test_shading_store, singular, paint_resources, test_limits, KernelScene.FormLimits.make({ max_form_commands: 2, max_forms: 1 }), paint_limits) {
+	matrix_rejected = match KernelScene.PaintPlan.build(paint_scene, test_form_store, test_shading_store, singular, paint_resources, test_limits, KernelScene.FormLimits.make({ max_form_commands: 2, max_forms: 1 }), test_paint_limits) {
 		Err(PatternMatrixSingular({ pattern: 0 })) => True
 		_ => False
 	}

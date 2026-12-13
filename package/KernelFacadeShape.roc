@@ -2280,19 +2280,19 @@ ordered_segments = |face_ranges, script_runs, used_faces, source_index| {
 			run = covered.run
 			$script_index = covered.index
 			$last_scalar = $cursor
-			segment_end = if (run.range.scalar_end < range_end) run.range.scalar_end else range_end
-			if segment_end <= $cursor {
+			overlap_end = if (run.range.scalar_end < range_end) run.range.scalar_end else range_end
+			if overlap_end <= $cursor {
 				return Err(UndeclaredScript({ script: run.script, source: source_index }))
 			}
 			if !declared_script(run.script) {
 				return Err(UndeclaredScript({ script: run.script, source: source_index }))
 			}
 			$segments = $segments.append({
-				clusters: Semantics.IndexRange.from_start_and_length({ start: $cursor, length: segment_end - $cursor }),
+				clusters: Semantics.IndexRange.from_start_and_length({ start: $cursor, length: overlap_end - $cursor }),
 				font,
 				script: Font.Script.from_iso15924(run.script),
 			})
-			$cursor = segment_end
+			$cursor = overlap_end
 		}
 		$range_index = $range_index + 1
 	}
