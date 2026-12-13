@@ -2309,8 +2309,8 @@
           }
         },
         "x64musl": {
-          "allocations": 121,
-          "allocated_bytes": 1632229,
+          "allocations": 110,
+          "allocated_bytes": 1629619,
           "work": {
             "input_bytes": 65535,
             "streams": 3,
@@ -2364,8 +2364,8 @@
           }
         },
         "x64musl": {
-          "allocations": 127,
-          "allocated_bytes": 3600270,
+          "allocations": 116,
+          "allocated_bytes": 3596141,
           "work": {
             "input_bytes": 262144,
             "streams": 3,
@@ -5784,8 +5784,8 @@
           }
         },
         "x64musl": {
-          "allocations": 1409,
-          "allocated_bytes": 6074343,
+          "allocations": 1368,
+          "allocated_bytes": 5931619,
           "work": {
             "chunks": 22,
             "max_chunk_bytes": 5299,
@@ -5835,8 +5835,8 @@
           }
         },
         "x64musl": {
-          "allocations": 1661,
-          "allocated_bytes": 12426579,
+          "allocations": 1620,
+          "allocated_bytes": 12284911,
           "work": {
             "chunks": 22,
             "max_chunk_bytes": 5238,
@@ -5886,8 +5886,8 @@
           }
         },
         "x64musl": {
-          "allocations": 1373,
-          "allocated_bytes": 3704496,
+          "allocations": 1332,
+          "allocated_bytes": 3559627,
           "work": {
             "chunks": 22,
             "max_chunk_bytes": 5434,
@@ -5937,8 +5937,8 @@
           }
         },
         "x64musl": {
-          "allocations": 1409,
-          "allocated_bytes": 6074343,
+          "allocations": 1368,
+          "allocated_bytes": 5931619,
           "work": {
             "chunks": 22,
             "max_chunk_bytes": 5299,
@@ -5988,8 +5988,8 @@
           }
         },
         "x64musl": {
-          "allocations": 1661,
-          "allocated_bytes": 12426579,
+          "allocations": 1620,
+          "allocated_bytes": 12284911,
           "work": {
             "chunks": 22,
             "max_chunk_bytes": 5238,
@@ -6039,8 +6039,8 @@
           }
         },
         "x64musl": {
-          "allocations": 1373,
-          "allocated_bytes": 3704496,
+          "allocations": 1332,
+          "allocated_bytes": 3559627,
           "work": {
             "chunks": 22,
             "max_chunk_bytes": 5434,
@@ -6081,8 +6081,8 @@
           }
         },
         "x64musl": {
-          "allocations": 3,
-          "allocated_bytes": 288,
+          "allocations": 2,
+          "allocated_bytes": 192,
           "work": {
             "chunk_authoring_rejected": 1,
             "output_bytes": 4204
@@ -9346,8 +9346,8 @@
           }
         },
         "x64musl": {
-          "allocations": 237,
-          "allocated_bytes": 1688203,
+          "allocations": 207,
+          "allocated_bytes": 1681305,
           "work": {
             "buffered_bytes": 749,
             "shared_bytes": 749,
@@ -11651,8 +11651,8 @@
           }
         },
         "x64musl": {
-          "allocations": 856,
-          "allocated_bytes": 1959512,
+          "allocations": 855,
+          "allocated_bytes": 1959376,
           "work": {
             "authored_forms": 1,
             "canonical_forms": 1,
@@ -21456,8 +21456,8 @@
           }
         },
         "x64musl": {
-          "allocations": 4691,
-          "allocated_bytes": 19158452,
+          "allocations": 4683,
+          "allocated_bytes": 19090410,
           "work": {
             "output_bytes": 25076,
             "chunks": 37,
@@ -21497,8 +21497,8 @@
           }
         },
         "x64musl": {
-          "allocations": 4691,
-          "allocated_bytes": 19158452,
+          "allocations": 4683,
+          "allocated_bytes": 19090410,
           "work": {
             "output_bytes": 25076,
             "chunks": 37,
@@ -21577,8 +21577,8 @@
           }
         },
         "x64musl": {
-          "allocations": 1896,
-          "allocated_bytes": 4286391,
+          "allocations": 1895,
+          "allocated_bytes": 4286293,
           "work": {
             "negatives_rejected": 6,
             "output_bytes": 9986
@@ -21860,8 +21860,8 @@
           }
         },
         "x64musl": {
-          "allocations": 2040,
-          "allocated_bytes": 5830566,
+          "allocations": 2039,
+          "allocated_bytes": 5830458,
           "work": {
             "rejections": 5,
             "boundary_bytes": 13799,
@@ -31929,8 +31929,8 @@
           }
         },
         "x64musl": {
-          "allocations": 11556,
-          "allocated_bytes": 10099861,
+          "allocations": 11548,
+          "allocated_bytes": 9776805,
           "work": {
             "pages": 1,
             "authored_blocks": 10,
@@ -31978,8 +31978,8 @@
           }
         },
         "x64musl": {
-          "allocations": 11558,
-          "allocated_bytes": 10103453,
+          "allocations": 11550,
+          "allocated_bytes": 9780397,
           "work": {
             "pages": 1,
             "authored_blocks": 10,
@@ -32030,8 +32030,8 @@
           }
         },
         "x64musl": {
-          "allocations": 13534,
-          "allocated_bytes": 18123067,
+          "allocations": 13502,
+          "allocated_bytes": 16830843,
           "work": {
             "pages": 1,
             "authored_blocks": 10,
@@ -32080,8 +32080,8 @@
           }
         },
         "x64musl": {
-          "allocations": 12878,
-          "allocated_bytes": 11744453,
+          "allocations": 12868,
+          "allocated_bytes": 10863381,
           "work": {
             "pages": 1,
             "authored_blocks": 10,
@@ -32129,8 +32129,8 @@
           }
         },
         "x64musl": {
-          "allocations": 12880,
-          "allocated_bytes": 11748045,
+          "allocations": 12870,
+          "allocated_bytes": 10866973,
           "work": {
             "pages": 1,
             "authored_blocks": 10,
@@ -32181,8 +32181,8 @@
           }
         },
         "x64musl": {
-          "allocations": 14434,
-          "allocated_bytes": 19011493,
+          "allocations": 14404,
+          "allocated_bytes": 16368277,
           "work": {
             "pages": 1,
             "authored_blocks": 10,
@@ -32231,8 +32231,8 @@
           }
         },
         "x64musl": {
-          "allocations": 7602,
-          "allocated_bytes": 8627572,
+          "allocations": 7594,
+          "allocated_bytes": 8327556,
           "work": {
             "pages": 1,
             "authored_blocks": 4,
@@ -32280,8 +32280,8 @@
           }
         },
         "x64musl": {
-          "allocations": 7604,
-          "allocated_bytes": 8631160,
+          "allocations": 7596,
+          "allocated_bytes": 8331144,
           "work": {
             "pages": 1,
             "authored_blocks": 4,
@@ -32332,8 +32332,8 @@
           }
         },
         "x64musl": {
-          "allocations": 14082,
-          "allocated_bytes": 16013038,
+          "allocations": 14050,
+          "allocated_bytes": 14814342,
           "work": {
             "pages": 1,
             "authored_blocks": 4,
@@ -32382,8 +32382,8 @@
           }
         },
         "x64musl": {
-          "allocations": 3675,
-          "allocated_bytes": 6345156,
+          "allocations": 3667,
+          "allocated_bytes": 6045140,
           "work": {
             "pages": 1,
             "authored_blocks": 1,
@@ -32431,8 +32431,8 @@
           }
         },
         "x64musl": {
-          "allocations": 19337,
-          "allocated_bytes": 10653080,
+          "allocations": 19329,
+          "allocated_bytes": 10353064,
           "work": {
             "pages": 1,
             "authored_blocks": 1,
@@ -32480,8 +32480,8 @@
           }
         },
         "x64musl": {
-          "allocations": 20970,
-          "allocated_bytes": 11446210,
+          "allocations": 20962,
+          "allocated_bytes": 11154642,
           "work": {
             "pages": 1,
             "authored_blocks": 11,
@@ -32529,8 +32529,8 @@
           }
         },
         "x64musl": {
-          "allocations": 20972,
-          "allocated_bytes": 11449804,
+          "allocations": 20964,
+          "allocated_bytes": 11158236,
           "work": {
             "pages": 1,
             "authored_blocks": 11,
@@ -32579,8 +32579,8 @@
           }
         },
         "x64musl": {
-          "allocations": 9117,
-          "allocated_bytes": 8902769,
+          "allocations": 9109,
+          "allocated_bytes": 8611201,
           "work": {
             "pages": 1,
             "authored_blocks": 2,
@@ -32627,8 +32627,8 @@
           }
         },
         "x64musl": {
-          "allocations": 68260,
-          "allocated_bytes": 21398201,
+          "allocations": 68252,
+          "allocated_bytes": 21106633,
           "work": {
             "pages": 2,
             "authored_blocks": 20,
@@ -32677,8 +32677,8 @@
           }
         },
         "x64musl": {
-          "allocations": 12586,
-          "allocated_bytes": 20316014,
+          "allocations": 12546,
+          "allocated_bytes": 18722558,
           "work": {
             "pages": 1,
             "authored_blocks": 2,
@@ -32726,8 +32726,8 @@
           }
         },
         "x64musl": {
-          "allocations": 2566,
-          "allocated_bytes": 6145829,
+          "allocations": 2562,
+          "allocated_bytes": 5862765,
           "work": {
             "pages": 1,
             "owned_paragraphs": 3,
@@ -32775,8 +32775,8 @@
           }
         },
         "x64musl": {
-          "allocations": 3373,
-          "allocated_bytes": 7828290,
+          "allocations": 3369,
+          "allocated_bytes": 7545226,
           "work": {
             "pages": 2,
             "owned_paragraphs": 21,
@@ -32825,8 +32825,8 @@
           }
         },
         "x64musl": {
-          "allocations": 2568,
-          "allocated_bytes": 6149423,
+          "allocations": 2564,
+          "allocated_bytes": 5866359,
           "work": {
             "pages": 1,
             "owned_paragraphs": 3,
@@ -32877,8 +32877,8 @@
           }
         },
         "x64musl": {
-          "allocations": 3058,
-          "allocated_bytes": 20181132,
+          "allocations": 3050,
+          "allocated_bytes": 19615004,
           "work": {
             "pages": 1,
             "owned_paragraphs": 3,
