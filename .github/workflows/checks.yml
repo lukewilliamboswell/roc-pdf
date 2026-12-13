@@ -22,11 +22,10 @@ on:
     outputs:
       release-version:
         value: ${{ jobs.bundle.outputs.version }}
-      artifact-name:
-        value: roc-pdf-release-${{ inputs.source_sha }}
+      artifact-id:
+        value: ${{ jobs.bundle.outputs.artifact-id }}
 
-permissions:
-  contents: read
+permissions: {}
 
 # Called workflows use a distinct group from their controller.
 concurrency:
@@ -35,15 +34,26 @@ concurrency:
 
 jobs:
   version:
+    permissions:
+      contents: read
     name: Record checked source and authored version
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}
+      numbered-roc: ${{ steps.compiler.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ inputs.source_sha }}
           persist-credentials: false
+      - id: compiler
+        name: Resolve the latest numbered Roc release once for all runners
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh api repos/roc-lang/roc/releases/latest --jq 'select(.draft == false and .prerelease == false and .immutable == true) | .tag_name')
+          [[ "$tag" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
       - id: version
         env:
           SOURCE_SHA: ${{ inputs.source_sha }}
@@ -62,6 +72,8 @@ jobs:
           fi
           printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
   test:
+    permissions:
+      contents: read
     needs: version
     name: Test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -70,7 +82,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ inputs.full_validation && fromJSON('["ubuntu-22.04", "macos-15"]') || fromJSON('["ubuntu-22.04"]') }}
+        os: ${{ inputs.full_validation && fromJSON('["ubuntu-24.04", "macos-15"]') || fromJSON('["ubuntu-24.04"]') }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -85,27 +97,29 @@ jobs:
       # Blueprint verifies its own binary against the reviewed digest, then
       # fetches Zig 0.16.0 by the digest in Blueprint.lock for the dev tasks.
       - name: Install Blueprint
-        uses: lukewilliamboswell/roc-automation/actions/setup-blueprint@2b0ffc9c556f465759ca81055bb819c7e15624eb
+        uses: lukewilliamboswell/roc-automation/actions/setup-blueprint@c554614bc0fe370558c10845ba94e9ef355fe11e
         with:
           cache: "true"
-          cache-workload: dev
+          cache-workload: dev-policy
 
-      - name: Check Blueprint configuration
-        run: blueprint check
+      - name: Check Blueprint configuration and source policy
+        run: |
+          blueprint check
+          blueprint run policy
 
       - name: Verify production resource generators without rewriting assets
         run: |
           python3 scripts/build_roc_font_instances.py --check
           python3 scripts/build_srgb_profile.py --check
 
-      - name: Read pinned Roc nightly
-        run: printf 'ROC_NIGHTLY_TAG=%s\n' "$(sed -n '1p' .roc-version)" >> "$GITHUB_ENV"
+      - name: Read pinned compiler
+        run: printf 'PINNED_ROC=%s\n' "$(sed -n '1p' .roc-version)" >> "$GITHUB_ENV"
 
       - name: Install Roc
         id: roc
-        uses: lukewilliamboswell/roc-automation/actions/setup-roc-nightly@dd30a5dd576973b6e224db70d96e3e12c96bcc95
+        uses: lukewilliamboswell/roc-automation/actions/setup-roc-nightly@c554614bc0fe370558c10845ba94e9ef355fe11e
         with:
-          nightly-tag: ${{ env.ROC_NIGHTLY_TAG }}
+          nightly-tag: ${{ env.PINNED_ROC }}
 
       - name: Bind clean measured source
         env:
@@ -150,13 +164,15 @@ jobs:
   # each property with its own corpus, limits and baseline. The bounded search is
   # fuzz.yml, which never runs on a pull request.
   fuzz-smoke:
+    permissions:
+      contents: read
     needs: version
     name: Fuzz smoke (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ inputs.full_validation && fromJSON('["ubuntu-22.04", "macos-15"]') || fromJSON('["ubuntu-22.04"]') }}
+        os: ${{ inputs.full_validation && fromJSON('["ubuntu-24.04", "macos-15"]') || fromJSON('["ubuntu-24.04"]') }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -165,19 +181,19 @@ jobs:
           persist-credentials: false
 
       - name: Install Blueprint
-        uses: lukewilliamboswell/roc-automation/actions/setup-blueprint@2b0ffc9c556f465759ca81055bb819c7e15624eb
+        uses: lukewilliamboswell/roc-automation/actions/setup-blueprint@c554614bc0fe370558c10845ba94e9ef355fe11e
         with:
           cache: "true"
           cache-workload: dev
 
-      - name: Read pinned Roc nightly
-        run: printf 'ROC_NIGHTLY_TAG=%s\n' "$(sed -n '1p' .roc-version)" >> "$GITHUB_ENV"
+      - name: Read pinned compiler
+        run: printf 'PINNED_ROC=%s\n' "$(sed -n '1p' .roc-version)" >> "$GITHUB_ENV"
 
       - name: Install Roc
         id: roc
-        uses: lukewilliamboswell/roc-automation/actions/setup-roc-nightly@dd30a5dd576973b6e224db70d96e3e12c96bcc95
+        uses: lukewilliamboswell/roc-automation/actions/setup-roc-nightly@c554614bc0fe370558c10845ba94e9ef355fe11e
         with:
-          nightly-tag: ${{ env.ROC_NIGHTLY_TAG }}
+          nightly-tag: ${{ env.PINNED_ROC }}
 
       - name: Bind clean measured source
         env:
@@ -202,6 +218,8 @@ jobs:
           retention-days: 14
 
   docs:
+    permissions:
+      contents: read
     name: Manual and public API
     needs: version
     uses: ./.github/workflows/docs-build.yml
@@ -210,11 +228,14 @@ jobs:
       docs_version: ${{ needs.version.outputs.version }}
 
   bundle:
+    permissions:
+      contents: read
     name: Bundle and smoke-test gallery
     needs: [docs, version]
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -229,12 +250,12 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: 3.14.0
-      - uses: lukewilliamboswell/roc-automation/actions/setup-blueprint@2b0ffc9c556f465759ca81055bb819c7e15624eb
+      - uses: lukewilliamboswell/roc-automation/actions/setup-blueprint@c554614bc0fe370558c10845ba94e9ef355fe11e
       - name: Read pinned compiler
-        run: printf 'ROC_NIGHTLY_TAG=%s\n' "$(cat .roc-version)" >> "$GITHUB_ENV"
-      - uses: lukewilliamboswell/roc-automation/actions/setup-roc-nightly@dd30a5dd576973b6e224db70d96e3e12c96bcc95
+        run: printf 'PINNED_ROC=%s\n' "$(cat .roc-version)" >> "$GITHUB_ENV"
+      - uses: lukewilliamboswell/roc-automation/actions/setup-roc-nightly@c554614bc0fe370558c10845ba94e9ef355fe11e
         with:
-          nightly-tag: ${{ env.ROC_NIGHTLY_TAG }}
+          nightly-tag: ${{ env.PINNED_ROC }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: roc-pdf-docs-${{ inputs.source_sha }}
@@ -258,7 +279,7 @@ jobs:
           PYTHON
       - name: Check release version or exact published package identity
         id: release-check
-        if: ${{ !inputs.nightly_validation && steps.version.outputs.version != 'unreleased' }}
+        if: ${{ steps.version.outputs.version != 'unreleased' && (!inputs.nightly_validation || inputs.release_payload) }}
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
@@ -268,7 +289,7 @@ jobs:
           python3 scripts/check_ci_release.py --requested "$RELEASE_VERSION" --explicit-release "$EXPLICIT_RELEASE" --bundle "$CANDIDATE_BUNDLE"
       - id: release-renderer
         if: ${{ steps.version.outputs.version != 'unreleased' && (!inputs.nightly_validation || inputs.release_payload) }}
-        uses: lukewilliamboswell/roc-automation/actions/blueprint-tool@dd30a5dd576973b6e224db70d96e3e12c96bcc95
+        uses: lukewilliamboswell/roc-automation/actions/blueprint-tool@c554614bc0fe370558c10845ba94e9ef355fe11e
         with:
           task: docs-path
           label: Locked release notes renderer
@@ -284,25 +305,77 @@ jobs:
         run: |
           ROC=roc python3 scripts/check_gallery.py --bundle-path "$CANDIDATE_BUNDLE"
           python3 scripts/release_artifacts.py --self-test
+          version="$RELEASE_VERSION"
+          if [[ "$version" == unreleased ]]; then version=0.0.1-dryrun; fi
+          blueprint run examples-archive -- --bundle-path "$CANDIDATE_BUNDLE" --tag "$version" --output-dir dist
           if [[ "$RELEASE_VERSION" == unreleased ]]; then exit 0; fi
-          ROC=roc python3 scripts/examples_archive.py --bundle-path "$CANDIDATE_BUNDLE" --tag "$RELEASE_VERSION" --output-dir dist --test-bundle
           # An explicit release rehearsal builds the same publication files.
           # Untagged compiler candidates can retain notes for the published pin.
           if [[ "$NIGHTLY_VALIDATION" != true || "$RELEASE_PAYLOAD" == true ]]; then
             ROC=roc python3 scripts/release_artifacts.py --tag "$RELEASE_VERSION" --bundle "$CANDIDATE_BUNDLE" --revision "$SOURCE_SHA" --published-compiler "$PUBLISHED_COMPILER"
           fi
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: roc-pdf-release-${{ inputs.source_sha }}
           path: dist/
           if-no-files-found: error
           retention-days: 30
 
+  release-test:
+    name: Test candidate on Roc ${{ needs.version.outputs.numbered-roc }} (${{ matrix.os }})
+    needs: [version, bundle]
+    permissions:
+      contents: read
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ inputs.full_validation && fromJSON('["ubuntu-24.04", "macos-15"]') || fromJSON('["ubuntu-24.04"]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.source_sha }}
+          persist-credentials: false
+      - uses: lukewilliamboswell/roc-automation/actions/setup-blueprint@c554614bc0fe370558c10845ba94e9ef355fe11e
+        with:
+          cache: 'true'
+          cache-workload: release-test
+      - uses: lukewilliamboswell/roc-automation/actions/setup-roc-nightly@c554614bc0fe370558c10845ba94e9ef355fe11e
+        id: compiler
+        with:
+          nightly-tag: ${{ needs.version.outputs.numbered-roc }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.bundle.outputs.artifact-id }}
+          merge-multiple: true
+          path: dist
+      - name: Check, build and run every archived example against the candidate
+        env:
+          EXPECTED_ROC: ${{ needs.version.outputs.numbered-roc }}
+          RP_COMPILER: ${{ steps.compiler.outputs.roc }}
+          RP_CASE_TIMEOUT_MS: '120000'
+          RP_DIRECTORY: ${{ runner.temp }}/example-logs
+        run: |
+          test "$("$RP_COMPILER" version)" = "Roc compiler version $EXPECTED_ROC"
+          blueprint run release-test -- test-archive
+      - name: Preserve compiler and example diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: archived-examples-${{ inputs.source_sha }}-${{ matrix.os }}
+          path: |
+            ${{ runner.temp }}/example-logs/*.log
+            ${{ runner.temp }}/example-logs/*-command.json
+          if-no-files-found: warn
+          retention-days: 14
+
   aggregate:
     name: CI
     if: always()
-    needs: [version, test, fuzz-smoke, docs, bundle]
-    runs-on: ubuntu-22.04
+    needs: [version, test, fuzz-smoke, docs, bundle, release-test]
+    runs-on: ubuntu-24.04
     steps:
       - name: Require every applicable check
         env:

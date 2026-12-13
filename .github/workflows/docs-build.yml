@@ -10,12 +10,13 @@ on:
         default: unreleased
         type: string
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   build:
-    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -24,15 +25,15 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: 3.14.0
-      - uses: lukewilliamboswell/roc-automation/actions/setup-blueprint@2b0ffc9c556f465759ca81055bb819c7e15624eb
+      - uses: lukewilliamboswell/roc-automation/actions/setup-blueprint@c554614bc0fe370558c10845ba94e9ef355fe11e
         with:
           cache: 'true'
           cache-workload: docs
       - name: Read pinned compiler
-        run: printf 'ROC_NIGHTLY_TAG=%s\n' "$(cat .roc-version)" >> "$GITHUB_ENV"
-      - uses: lukewilliamboswell/roc-automation/actions/setup-roc-nightly@dd30a5dd576973b6e224db70d96e3e12c96bcc95
+        run: printf 'PINNED_ROC=%s\n' "$(cat .roc-version)" >> "$GITHUB_ENV"
+      - uses: lukewilliamboswell/roc-automation/actions/setup-roc-nightly@c554614bc0fe370558c10845ba94e9ef355fe11e
         with:
-          nightly-tag: ${{ env.ROC_NIGHTLY_TAG }}
+          nightly-tag: ${{ env.PINNED_ROC }}
       - name: Stage authored AsciiDoc and release metadata
         env:
           DOCS_REVISION: ${{ inputs.source_sha }}
@@ -46,11 +47,11 @@ jobs:
           fi
           python3 scripts/prepare_manual.py --revision "$DOCS_REVISION" "${binding_args[@]}"
       - id: renderer
-        uses: lukewilliamboswell/roc-automation/actions/blueprint-tool@dd30a5dd576973b6e224db70d96e3e12c96bcc95
+        uses: lukewilliamboswell/roc-automation/actions/blueprint-tool@c554614bc0fe370558c10845ba94e9ef355fe11e
         with:
           task: docs-path
           label: Locked documentation renderer
-      - uses: lukewilliamboswell/roc-automation/actions/build-docs@dd30a5dd576973b6e224db70d96e3e12c96bcc95
+      - uses: lukewilliamboswell/roc-automation/actions/build-docs@c554614bc0fe370558c10845ba94e9ef355fe11e
         with:
           renderer-binary: ${{ steps.renderer.outputs.binary }}
           docs-directory: .roc-pdf-tmp/manual-source
@@ -59,6 +60,7 @@ jobs:
           pdf-filename: roc-pdf.pdf
           markdown: "true"
           docs-version: ${{ inputs.docs_version }}
+          repository-url: https://github.com/lukewilliamboswell/roc-pdf
           site-url: https://lukewilliamboswell.github.io/roc-pdf/manual/
       - name: Generate separate API, audit private types and verify manual
         env:

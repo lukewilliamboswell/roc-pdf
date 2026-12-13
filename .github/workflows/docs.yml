@@ -11,8 +11,7 @@ on:
         type: boolean
         default: false
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: pages-${{ github.ref }}
@@ -20,13 +19,17 @@ concurrency:
 
 jobs:
   render:
+    permissions:
+      contents: read
     uses: ./.github/workflows/docs-build.yml
     with:
       source_sha: ${{ github.sha }}
       docs_version: unreleased
   build:
+    permissions:
+      contents: read
     needs: render
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
@@ -48,7 +51,7 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - name: Deploy
         id: deployment

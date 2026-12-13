@@ -52,6 +52,30 @@ class SourceGateTests(unittest.TestCase):
         self.assertEqual(receipt["tracked_sha256"]["source.roc"],
                          hashlib.sha256(b"source bytes\n").hexdigest())
 
+    def test_numbered_release_identity(self):
+        system = self.compiler.parent.name.removeprefix("roc_nightly-").split("-")[0]
+        for tag in ("0.1.0", "1.22.3", "0.1", "0.1.0-rc1", "0.01.0", "latest"):
+            with self.subTest(tag=tag):
+                (self.root / ".roc-version").write_text(tag + "\n")
+                subprocess.run(["git", "-c", "commit.gpgsign=false", "commit", "-qam", "pin"],
+                               cwd=self.root, check=True)
+                sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=self.root, text=True).strip()
+                compiler = self.runner_temp / f"roc-{system}-{tag}" / "roc"
+                compiler.parent.mkdir()
+                compiler.write_text(f"#!/bin/sh\necho 'Roc compiler version {tag}'\n")
+                compiler.chmod(0o755)
+                if tag in ("0.1.0", "1.22.3"):
+                    receipt = self.run_gate(compiler=compiler, sha=sha)
+                    self.assertEqual(receipt["compiler"]["version"], f"Roc compiler version {tag}")
+                    with self.assertRaisesRegex(ValueError, "exact pinned"):
+                        self.run_gate(sha=sha)
+                    compiler.write_text(f"#!/bin/sh\necho 'Roc compiler version {tag}-rc1'\n")
+                    with self.assertRaisesRegex(ValueError, "differs from the pinned compiler"):
+                        self.run_gate(compiler=compiler, sha=sha)
+                else:
+                    with self.assertRaisesRegex(ValueError, "invalid pinned compiler tag"):
+                        self.run_gate(compiler=compiler, sha=sha)
+
     def test_rejects_unstaged_and_staged_tracked_changes(self):
         (self.root / "source.roc").write_text("changed\n")
         with self.assertRaisesRegex(ValueError, "tracked source changed"):
@@ -90,7 +114,7 @@ class SourceGateTests(unittest.TestCase):
 
     def test_refuses_wrong_compiler_version(self):
         self.compiler.write_text("#!/bin/sh\necho 'Roc compiler version other'\n")
-        with self.assertRaisesRegex(ValueError, "differs from the pinned nightly"):
+        with self.assertRaisesRegex(ValueError, "differs from the pinned compiler"):
             self.run_gate()
         self.assertTrue(self.compiler.exists())
 
