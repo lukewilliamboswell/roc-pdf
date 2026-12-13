@@ -1949,7 +1949,12 @@ Document :: { associated_files : List(KernelAssociatedFiles.File), authoring : D
 	paragraph = |text| DocumentBlock.Paragraph(text)
 
 	bullets : List(Str) -> DocumentBlock
-	bullets = |items| DocumentBlock.Bullets(items)
+	bullets = |items| if items.is_empty() {
+		# With no bullet leaves, retain the authored list as an empty group.
+		DocumentBlock.ListBlock({ marker: Bullet, items: [] })
+	} else {
+		DocumentBlock.Bullets(items)
+	}
 
 	## A `Part` grouping element around the given blocks, in logical order.
 	part : List(DocumentBlock) -> DocumentBlock
@@ -2836,13 +2841,30 @@ unavailable_leaf = |block| match block {
 normalize_compact : DocumentBuilder, SimpleState -> NormalizedAuthoring
 normalize_compact = |compact, initial| {
 	var $blocks = initial.blocks
+	var $groups = initial.groups
+	var $lists = initial.lists
 	var $block_index = 0
 	var $list_index = initial.list_index
 	while $block_index < compact.block_tags.len() {
 		tag = list_at(compact.block_tags, $block_index)
 		text = list_at(compact.block_texts, $block_index)
 		aux = list_at(compact.block_aux, $block_index)
-		if tag == bullets_tag {
+		if tag == bullets_tag and aux == 0 {
+			# Match Document.bullets([]) without assigning the next real list
+			# an extra ordinal. The group owns the diagnostic position.
+			leaf = $blocks.len()
+			after = $groups.len() + 1
+			$groups = $groups.append({
+				block_end: leaf,
+				depth: 1,
+				first_block: leaf,
+				group_end: after,
+				kind: ItemList($lists.len().to_u32_wrap()),
+				parent: 0,
+				position: $block_index,
+			})
+			$lists = $lists.append({ items: 0, marker: Bullet })
+		} else if tag == bullets_tag {
 			var $item = 0
 			while $item < aux {
 				text_index = text + $item
@@ -2880,12 +2902,12 @@ normalize_compact = |compact, initial| {
 		callouts: initial.callouts,
 		decorations: initial.decorations,
 		figures: initial.figures,
-		groups: initial.groups,
+		groups: $groups,
 		inlines: initial.inlines,
 		page_references: initial.page_references,
 		language: compact.language,
 		line_breaks: initial.line_breaks,
-		lists: initial.lists,
+		lists: $lists,
 		metadata_title: compact.metadata_title,
 		outline: [],
 		page_breaks: initial.page_breaks,

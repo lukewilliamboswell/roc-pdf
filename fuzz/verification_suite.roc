@@ -15,6 +15,7 @@ import ColumnFlowModel
 import GraphicsTransformModel
 import ContinuationPaginationModel
 import DocumentBuilderModel
+import EmptyAuthoringModel
 import FixedPageOrderModel
 import FootnotePaginationModel
 import WidgetFormsModel
@@ -47,6 +48,7 @@ target = Star.suite([
 	GraphicsTransformModel.target,
 	ContinuationPaginationModel.target,
 	DocumentBuilderModel.target,
+	EmptyAuthoringModel.target,
 	FixedPageOrderModel.target,
 	FootnotePaginationModel.target,
 	WidgetFormsModel.target,

@@ -36,7 +36,7 @@ Kind : [
 
 Leaf : { kind : Kind, parent : U64, text : Str }
 
-Reference : { leaves : List(Leaf), authored : U64, sources : U64, next_list : U64 }
+Reference : { empty_lists : List(U64), leaves : List(Leaf), authored : U64, sources : U64, next_list : U64 }
 
 metadata = { language: "en-AU", title: "Builder model" }
 
@@ -80,7 +80,7 @@ machine = {
 }
 
 reference_for : List(Action) -> Reference
-reference_for = |history| history.fold({ leaves: [], authored: 0, sources: 0, next_list: 0 }, apply_reference)
+reference_for = |history| history.fold({ empty_lists: [], leaves: [], authored: 0, sources: 0, next_list: 0 }, apply_reference)
 
 apply_builder : Document.Builder, Action -> Document.Builder
 apply_builder = |builder, action| match action {
@@ -108,12 +108,13 @@ apply_reference = |reference, action| match action {
 		list = reference.next_list
 		{
 			authored: reference.authored + 1,
+			empty_lists: reference.empty_lists,
 			leaves: reference.leaves.append(leaf(Bullet({ item: 0, list }), "Bullet first")).append(leaf(Bullet({ item: 1, list }), "Bullet second")),
 			next_list: list + 1,
 			sources: reference.sources + 2,
 		}
 	}
-	AddEmptyBullets => { ..reference, authored: reference.authored + 1, next_list: reference.next_list + 1 }
+	AddEmptyBullets => { ..reference, authored: reference.authored + 1, empty_lists: reference.empty_lists.append(reference.authored) }
 	AddUriLink => append_leaf(reference, Link("https://example.com/model"), "Link", 2)
 	AddInternalLink => append_leaf(reference, InternalLink("local"), "Jump", 2)
 	AddDestinationHeading(level) => append_leaf(reference, DestinationHeading({ level, name: "section" }), "Section", 2)
@@ -134,8 +135,11 @@ leaf = |kind, text| { kind, parent: 0, text }
 same_leaves : List(Action) -> Bool
 same_leaves = |history| {
 	normalized = Document.normalize(history.fold(Document.builder(metadata), apply_builder).finish())
+	expected = reference_for(history)
 	normalized.language == metadata.language and normalized.metadata_title == metadata.title and
-		normalized.blocks.map(observe) == reference_for(history).leaves
+		normalized.blocks.map(observe) == expected.leaves and
+			normalized.groups.map(|group| group.position) == expected.empty_lists and
+				normalized.lists.map(|list| list.items) == List.repeat(0, expected.empty_lists.len())
 }
 
 observe : Document.NormalizedBlock -> Leaf

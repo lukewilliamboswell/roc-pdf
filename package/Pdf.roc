@@ -646,7 +646,7 @@ Pdf :: [].{
 	fixed_document : { language : Str, pages : List(Document.FixedPage), title : Str } -> Document
 	fixed_document = |input| Document.from_fixed_pages(input)
 
-	## Add the document's visible title block.
+	## Add the document's visible title block. Supply nonempty text.
 	title : Str -> Document.Block
 	title = |value| Document.title(value)
 
@@ -667,7 +667,7 @@ Pdf :: [].{
 	paragraph : Str -> Document.Block
 	paragraph = |value| Document.paragraph(value)
 
-	## Add an unordered list whose items are plain text.
+	## Add an unordered list. Supply at least one item and text for each item.
 	bullets : List(Str) -> Document.Block
 	bullets = |items| Document.bullets(items)
 
@@ -2260,6 +2260,8 @@ pipeline_error_at = |error, doc, paths| match error {
 		located_error(doc, LayoutConstraintViolated, "layout.table_rule", "The theme's ${name} is ${points_text(width)} wide but ${space} is ${points_text(gap)}.", [])
 	}
 	Semantics(EmptyInline({ block, inline })) => inline_error_at(doc, paths, block, AtInline(inline), InvalidRelationship, "semantics.inline_empty", "An inline is empty: inline text, code, and expansions need text, and every inline element must contain text.")
+	Semantics(EmptyBlockText({ block })) => located_error(doc, InvalidRelationship, "semantics.block_text_empty", "Supply text for this title, heading or paragraph, or omit the block.", [diagnostic_leaf_path(doc, paths, block)])
+	Semantics(EmptyBulletText({ block, item })) => located_error(doc, InvalidRelationship, "semantics.list_item_empty", "Supply text for this bullet or omit the item.", ["${diagnostic_leaf_path(doc, paths, block)}.items[${item.to_str()}]"])
 	Semantics(EmptyBlockLinkText({ block })) => located_error(doc, InvalidRelationship, "semantics.link_text_empty", "A link has no text content to announce as its purpose.", [diagnostic_leaf_path(doc, paths, block)])
 	Semantics(EmptyLinkText({ block, inline })) => inline_error_at(doc, paths, block, AtInline(inline), InvalidRelationship, "semantics.link_text_empty", "A link has no text content to announce as its purpose.")
 	Semantics(NestedLink({ block, inline })) => inline_error_at(doc, paths, block, AtInline(inline), InvalidRelationship, "semantics.nested_link", "A link contains another link.")
@@ -2311,7 +2313,9 @@ pipeline_error_at = |error, doc, paths| match error {
 	Semantics(ListNumbering({ group })) => group_error(doc, group, InvalidRelationship, "semantics.list_numbering", "A generated list number cannot be written in its style: letters and Roman numerals start at 1, and Roman numerals stop at 3999.")
 	Shape(UnsupportedText({ block, inline, reason, scalars })) => unsupported_text_error(doc, paths, block, inline, reason, scalars)
 	Lines(LabelTooWide({ available, block, width })) => label_width_error(doc, block, width, available)
-	Pages(PageBreakPosition({ page_break })) => flow_item_error(doc, PageBreakItem(page_break), LayoutConstraintViolated, "layout.page_break_position", "A page break must separate two flow blocks; a break first, last, or directly after another would produce an empty page.")
+	Semantics(FlowWithoutBlocks(PageScope(group))) => group_error(doc, group, InvalidRelationship, "layout.page_scope", "A page scope needs body content.")
+	Semantics(FlowWithoutBlocks(Spacer(spacer))) => flow_item_error(doc, SpacerItem(spacer), LayoutConstraintViolated, "layout.spacer_position", "A spacer needs body content. Add a block such as a paragraph.")
+	Semantics(FlowWithoutBlocks(PageBreak(page_break))) | Pages(PageBreakPosition({ page_break })) => flow_item_error(doc, PageBreakItem(page_break), LayoutConstraintViolated, "layout.page_break_position", "A page break must separate two flow blocks; a break first, last, or directly after another would produce an empty page.")
 	Pages(PageLayout(KeepConflict(conflict))) => keep_conflict_error(doc, conflict)
 	Pages(PageLayout(NoteTooTall({ available, block, required }))) => located_error(doc, LayoutConstraintViolated, "document.footnote.fit", "The first citation and its whole note need ${points_text(required)} but the page body has ${points_text(available)}.", [diagnostic_leaf_path(doc, paths, block)])
 	Pages(PageLayout(Oversize({ available, block, required }))) => oversize_error(doc, block, required, available)

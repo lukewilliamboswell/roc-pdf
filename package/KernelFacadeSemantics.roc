@@ -67,6 +67,9 @@ KernelFacadeSemantics :: [].{
 		EmptyScope({ group : U64 }),
 		EmptyLanguage,
 		EmptyBlockLinkText({ block : U64 }),
+		EmptyBlockText({ block : U64 }),
+		EmptyBulletText({ block : U64, item : U64 }),
+		FlowWithoutBlocks([PageBreak(U64), PageScope(U64), Spacer(U64)]),
 		EmptyLinkText({ block : U64, inline : U64 }),
 		EmptyList({ group : U64 }),
 		EmptyListItem({ group : U64 }),
@@ -1078,6 +1081,15 @@ plan_blocks = |authoring, limits| {
 					_ => return Err(ListItemBlock({ block: $block_index }))
 				}
 			}
+			# A source input index loses the authored block and item identity.
+			# Reject empty plain text here, before constructing the source cache.
+			if block.text.is_empty() {
+				match block.kind {
+					Heading(_) | DestinationHeading(_) | Paragraph | Title => return Err(EmptyBlockText({ block: $block_index }))
+					Bullet({ item, .. }) => return Err(EmptyBulletText({ block: $block_index, item }))
+					_ => {}
+				}
+			}
 			match block.kind {
 				SourceLine(_) | EmptySourceLine(_) => {
 					crash "source leaf escaped its source group"
@@ -1240,6 +1252,17 @@ plan_blocks = |authoring, limits| {
 					$list_state = NoActiveList
 				}
 				DestinationParagraph({ name }) => {
+					is_entry = block.parent != 0 and match list_at(groups, block.parent - 1).kind {
+						Container(BibliographyItem) => True
+						_ => False
+					}
+					if is_entry {
+						if block.text.trim().is_empty() {
+							return Err(BibliographyEntry({ block: $block_index, reason: "A bibliography entry needs visible text." }))
+						}
+					} else if block.text.is_empty() {
+						return Err(EmptyBlockText({ block: $block_index }))
+					}
 					attempted_nodes = checked_add($next_node, 1)?
 					attempted_occurrences = checked_add($next_occurrence, 1)?
 					attempted_content = checked_add($content_count, 2)?
@@ -1947,6 +1970,20 @@ check_layout_items = |authoring| {
 			return Err(NegativeSpacer({ spacer: $index }))
 		}
 		$index = $index + 1
+	}
+	# A document of layout directives alone has no leaf for a font or
+	# shaping diagnostic. Keep the identity of the authored directive.
+	if authoring.blocks.is_empty() {
+		match authoring.page_scopes.first() {
+			Ok(scope) => return Err(FlowWithoutBlocks(PageScope(scope.group)))
+			Err(ListWasEmpty) => {}
+		}
+		if !authoring.page_breaks.is_empty() {
+			return Err(FlowWithoutBlocks(PageBreak(0)))
+		}
+		if !authoring.spacers.is_empty() {
+			return Err(FlowWithoutBlocks(Spacer(0)))
+		}
 	}
 	Ok({})
 }
@@ -2940,9 +2977,6 @@ bibliography_links = |authoring, ownership, planning, nodes, relationships, limi
 						bytes = record.name.to_utf8()
 						if bytes.is_empty() or !bytes.all(|byte| byte >= 0x21 and byte <= 0x7e) {
 							return Err(BibliographyEntry({ block: $block, reason: "An entry target must be nonempty printable ASCII without spaces." }))
-						}
-						if list_at(authoring.blocks, $block).text.trim().is_empty() {
-							return Err(BibliographyEntry({ block: $block, reason: "A bibliography entry needs visible text." }))
 						}
 						$entry_ids = $entry_ids.append({ block: $block, bytes, node: record.target })
 					}

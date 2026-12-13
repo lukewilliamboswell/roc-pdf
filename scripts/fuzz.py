@@ -151,7 +151,7 @@ VERIFICATION_MODES = {MODEL_SUITE: "dev", PROOF_SUITE: "speed"}
 # its target must fail even if the remaining suite runs to completion.
 MODELS = """
     anchored-figure appearance-transparency associated-files bibliography column-flow
-    content-scope continuation-pagination document-builder fixed-page-order footnote-pagination
+    content-scope continuation-pagination document-builder empty-authoring fixed-page-order footnote-pagination
     form-ambient-transparency generated-contents graphics-transform grouping-containment
     heading-family index-terms inter-latin international-coverage international-line link-region
     outline page-break page-label reference-wrap resource-graph stabilization stream-seal
