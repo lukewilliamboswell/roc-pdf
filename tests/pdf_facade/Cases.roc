@@ -44,18 +44,15 @@ facade_document = Pdf.document({
 ## The successful structural carrier is independent of the rejected document.
 ## Keep its generation outside the measured negative operation; the runtime
 ## guard and chunk export rejection below remain inside that operation.
-chunk_rejection_bytes = Pdf.to_bytes_with(Pdf.document({ contents: [], language: "en-AU", title: "Blank" }), { profile: Archive }) ?? []
+chunk_rejection_bytes = Pdf.to_bytes_with(Pdf.document({ contents: [], language: "en-AU", title: "Blank" }), { profile: Archive }) ?? crash "chunk rejection carrier failed to emit a PDF"
 
-# This is the public one-import positive boundary. Its emitted bytes are
-# checked structurally by scripts/check_facade_output.py.
+## The Archive profile emits a PDF 2.0 paragraph with accented text.
 expect {
 	bytes = Pdf.to_bytes_with(facade_document, { profile: Archive })?
 	bytes.sublist({ start: 0, len: 9 }) == Str.to_utf8("%PDF-2.0\n") and bytes.len() > 667
 }
 
-# Unavailable authored content has no text-layout facade renderer. The typed
-# error carries no bytes, so the failure is atomic rather than a blank-output
-# fallback.
+## The Archive profile rejects a standalone footnote with FeatureUnavailable.
 expect {
 	document = Pdf.document({
 		contents: [Pdf.footnote("Not implemented")],
@@ -81,7 +78,7 @@ facade_output = |context| {
 		language: "en-AU",
 		title,
 	})
-	bytes = Pdf.to_bytes_with(document, { profile: Archive }) ?? []
+	bytes = Pdf.to_bytes_with(document, { profile: Archive }) ?? crash "pdf facade failed to emit a PDF"
 
 	{ bytes, work: [bytes.len()] }
 }
@@ -205,6 +202,7 @@ figure_document = {
 	})
 }
 
+## The figure document emits a PDF 2.0 file with embedded image data.
 expect {
 	bytes = Pdf.to_bytes_with(figure_document, { profile: Archive })?
 	bytes.sublist({ start: 0, len: 9 }) == Str.to_utf8("%PDF-2.0\n") and bytes.len() > 1000
@@ -219,7 +217,7 @@ image_output = |context| {
 	} else {
 		crash "image-figure facade argument invalid"
 	}
-	bytes = Pdf.to_bytes_with(document, { profile: Archive }) ?? []
+	bytes = Pdf.to_bytes_with(document, { profile: Archive }) ?? crash "pdf facade failed to emit a PDF"
 	{ bytes, work: [image_pixels.len(), bytes.len()] }
 }
 
@@ -269,14 +267,13 @@ shared_figures = |pages, a, b, title| {
 		$page = $page + 1
 	}
 	document = Pdf.document({ contents: $blocks, language: "en", title })
-	bytes = Pdf.to_bytes_with(document, { profile: Archive }) ?? []
+	bytes = Pdf.to_bytes_with(document, { profile: Archive }) ?? crash "pdf facade failed to emit a PDF"
 	{ bytes, work: [3 * pages, bytes.len()] }
 }
 
-# Shared encoded sources still pass through the format and orientation
-# inspector. Both failures keep the facade's existing image diagnostic.
+## Shared JPEG sources still report rotation and malformed segment errors.
 expect {
-	rejects = |bytes, reason| {
+	has_image_error = |bytes, reason| {
 		image = Image.Source.jpeg_srgb(bytes, RequireDisplayReady)
 		drawing = Scene.Drawing.empty.image({ image, placement: Layout.rect({ x: 0, y: 0, width: 90, height: 36 }) })
 		document = Pdf.document({
@@ -289,18 +286,12 @@ expect {
 			_ => False
 		}
 	}
-	rejects(rotated_jpeg, "OrientationRequiresTransform")
-		and rejects([0xff, 0xd8, 0, 0], "InvalidJpegSegment")
+	has_image_error(rotated_jpeg, "OrientationRequiresTransform")
+		and has_image_error([0xff, 0xd8, 0, 0], "InvalidJpegSegment")
 }
 
-## The authored chunked facade drives the same sealed plan as the buffered
-## facade, so the concatenated chunks are byte-identical by construction.
-## The counters pin the deterministic plan-derived chunk sequence: count,
-## largest chunk, an order-sensitive offset weight, and the identity bit.
-## The compression choice is sealed by preparation: the identity bit also
-## requires the prepared buffered output to equal the one-shot output. The
-## `smallest` snapshot is byte-identical to the file this fixture wrote
-## before the choice existed.
+## Compare both buffered paths with the chunk stream for the same compression.
+## Weight chunk lengths by position to detect changes to the sequence.
 chunked_output : [Own, Share], [Balanced, Fastest, Smallest] -> { bytes : List(U8), work : List(U64) }
 chunked_output = |retention_choice, compression_choice| {
 	retention = match retention_choice {
@@ -318,62 +309,40 @@ chunked_output = |retention_choice, compression_choice| {
 		title: "text-layout public facade output",
 	})
 	options = Pdf.Options.{ profile: Archive, chunk_retention: retention, compression }
-	buffered = Pdf.to_bytes_with(document, options) ?? []
+	buffered = Pdf.to_bytes_with(document, options) ?? crash "one-shot output failed to emit a PDF"
 	prepared = match Pdf.prepare(document, options) {
 		Err(_) => crash "text-layout chunked facade preparation failed"
 		Ok(value) => value
 	}
-	prepared_buffered = Pdf.to_bytes_prepared(prepared) ?? []
+	prepared_buffered = Pdf.to_bytes_prepared(prepared) ?? crash "prepared output failed to emit a PDF"
 	var $encoder = match Pdf.to_chunks_prepared(prepared, retention) {
 		Err(_) => crash "text-layout chunked facade encoder failed"
 		Ok(value) => value
 	}
-	var $bytes = []
+	var $bytes = List.with_capacity(buffered.len())
 	var $chunks = 0
 	var $max_chunk_bytes = 0
 	var $chunk_offset_weight = 0
-	var $done = False
-	while $done == False {
+	while True {
 		match Pdf.next_chunk($encoder) {
 			Done => {
-				$done = True
+				byte_identical = if ($bytes == buffered and prepared_buffered == buffered) 1 else 0
+				return { bytes: $bytes, work: [$chunks, $max_chunk_bytes, $chunk_offset_weight, byte_identical, $bytes.len()] }
 			}
 			Emit(chunk, next) => {
 				$chunks = $chunks + 1
-				if chunk.len() > $max_chunk_bytes {
-					$max_chunk_bytes = chunk.len()
-				}
+				$max_chunk_bytes = U64.max($max_chunk_bytes, chunk.len())
 				$chunk_offset_weight = $chunk_offset_weight + $chunks * chunk.len()
-				$bytes = append_bytes($bytes, chunk)
+				for byte in chunk {
+					$bytes = $bytes.append(byte)
+				}
 				$encoder = next
 			}
 		}
 	}
-	byte_identical = if ($bytes == buffered and prepared_buffered == buffered) 1 else 0
-	{ bytes: $bytes, work: [$chunks, $max_chunk_bytes, $chunk_offset_weight, byte_identical, $bytes.len()] }
 }
 
-append_bytes : List(U8), List(U8) -> List(U8)
-append_bytes = |target, source| {
-	length = source.len()
-	var $out = List.reserve(target, length)
-	var $index = 0
-	while $index < length {
-		match source.get($index) {
-			Ok(byte) => {
-				$out = $out.append(byte)
-			}
-			Err(OutOfBounds) => {
-				crash "text-layout chunked facade chunk index invariant failed"
-			}
-		}
-		$index = $index + 1
-	}
-	$out
-}
-
-## Unavailable authored content must reject before any chunk exists; the
-## blank structural carrier is the transactional test result, not a fallback.
+## The standalone footnote must fail before the encoder returns a chunk.
 chunks_negative : U64 -> { bytes : List(U8), work : List(U64) }
 chunks_negative = |context| {
 	title = if context == 1 {

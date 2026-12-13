@@ -128,6 +128,7 @@ blank_pdf = |runtime_guard| {
 	Ok(bytes)
 }
 
+## The Type 0 font occupies seven ordered objects including two streams.
 expect {
 	sample = sample_font_objects(0)?
 	objects = KernelPdfFont.Plan.objects(sample.pdf_font)
@@ -144,6 +145,7 @@ expect {
 										counts.payloads == 2
 }
 
+## The identity CID map keeps the ToUnicode entries for A and é.
 expect {
 	sample = sample_font_objects(0)?
 	store = KernelSeal.Plan.store(sample.sealed)
@@ -153,6 +155,7 @@ expect {
 			contains_bytes(to_unicode, Str.to_utf8("<0003> <00E9>\n"))
 }
 
+## An incomplete ToUnicode map identifies CID 3 as missing.
 expect {
 	font = inspect_font({})?
 	plan = sample_font_plan(font)?
@@ -196,8 +199,8 @@ list_at = |items, index| match items.get(index) {
 	Ok(value) => value
 }
 
-# The per-destination limit counts decoded UTF-16BE bytes. The combined
-# CMap is longer than 512 bytes even when each destination is in range.
+## Each ToUnicode destination may use 512 decoded UTF-16BE bytes in a larger
+## CMap.
 expect {
 	font = inspect_font({})?
 	plan = sample_font_plan(font)?
@@ -215,6 +218,8 @@ expect {
 		contains_bytes(cmap, [Str.to_utf8("2 beginbfchar\n<0001> <"), bmp, Str.to_utf8(">\n<0003> <"), supplementary, Str.to_utf8(">\nendbfchar\n")].join())
 }
 
+## Font validation and emission both reject 514- and 516-byte destinations for
+## CID 3.
 expect {
 	font = inspect_font({})?
 	plan = sample_font_plan(font)?
@@ -236,9 +241,9 @@ expect {
 	)
 }
 
-# 101 two-CID ranges followed by 101 individual mappings require two
-# blocks of each kind. The consecutive source or destination pairs at
-# 00FF/0100 must stay individually mapped when either low byte would carry.
+## 101 two-CID ranges followed by 101 individual mappings require two
+## blocks of each kind. The consecutive source or destination pairs at
+## 00FF/0100 must stay individually mapped when either low byte would carry.
 expect {
 	font = inspect_font({})?
 	var $usages = []
@@ -271,9 +276,9 @@ expect {
 		and cmap.contains("<012E> <20AC>\nendbfchar\n1 beginbfchar\n<012F> <20AC>\nendbfchar\nendcmap\n")
 }
 
-# Source Sans 3 Regular GID 2477 is a ligature with only an hmtx bearing
-# entry. FontTools reads its inherited advance as 425, versus 653 at GID 0.
-# Both must be explicit widths in the sealed CIDFont, with CID 0 first.
+## Source Sans 3 Regular GID 2477 is a ligature with only an hmtx bearing
+## entry. FontTools reads its inherited advance as 425, versus 653 at GID 0.
+## Both must be explicit widths in the sealed CIDFont, with CID 0 first.
 expect {
 	font = KernelFont.inspect(source_sans_bytes, KernelFont.Limits.make({ max_bytes: 500000, max_cmap_mappings: 10000, max_glyphs: 10000, max_tables: 32 }))?
 	plan = KernelFontPlan.plan(font, [{ glyph: 2477 }], KernelFontPlan.Limits.make({ max_retained_glyphs: 8 }))?

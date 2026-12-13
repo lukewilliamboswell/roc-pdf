@@ -884,32 +884,39 @@ list_at = |items, index| match items.get(index) {
 	Ok(value) => value
 }
 
+## Direct construction and the builder normalize to identical work and PDF
+## bytes.
 expect {
 	simple = Fixture.normalize_simple(2)?
 	builder = Fixture.normalize_builder(2)?
 	simple.work == [5, 6, 27, 1, 1, 2, 2, 1, 715] and builder.work == simple.work and builder.bytes == simple.bytes
 }
 
+## Six scalars produce three lines in ten candidate visits.
 expect {
 	result = Fixture.line_layout(1)?
 	result.work == [1, 6, 7, 6, 6, 6, 10, 3, 715]
 }
 
+## Page layout reports all nine counters for ten repetitions.
 expect {
 	result = Fixture.page_layout(10)?
 	result.work.len() == 9
 }
 
+## Semantic planning interns eight source inputs as six unique sources.
 expect {
 	result = Fixture.semantic_facade(2)?
 	result.work == [5, 6, 12, 8, 19, 2, 8, 6, 1, 2, 12, 19, 8, 4, 26, 24, 715]
 }
 
+## Eight shaping requests produce 29 glyphs in eight runs.
 expect {
 	result = Fixture.shape_facade(2)?
 	result.work == [2, 8, 33, 29, 29, 24, 6, 8, 29, 29, 29, 166300, 17, 715]
 }
 
+## A four-scalar source fits the exact single-source budget.
 expect {
 	limits = KernelFacadeSources.Limits.make({
 		max_hash_probes: 8,

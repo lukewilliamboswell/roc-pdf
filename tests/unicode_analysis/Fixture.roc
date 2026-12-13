@@ -53,6 +53,7 @@ Fixture :: [].{
 	}
 }
 
+## Two Latin and Han samples contain twelve scalars in ten graphemes.
 expect {
 	result = Fixture.unicode_analysis(2)?
 	result.work == [2, 18, 12, 10, 13, 5]

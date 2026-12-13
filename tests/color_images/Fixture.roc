@@ -1320,35 +1320,65 @@ list_set = |items, index, value| match items.set(index, value) {
 	}
 }
 
-# The showcase deduplicates two profiles into one, four color spaces into
-# two, and five images into three while both authored orders emit identical
-# bytes.
+## Both input orders emit one profile, two color spaces and three images.
 expect {
 	result = Fixture.scenario("showcase", 0)?
-	result.work.get(0) == Ok(2) and result.work.get(1) == Ok(1) and result.work.get(3) == Ok(4) and result.work.get(4) == Ok(2) and result.work.get(6) == Ok(5) and result.work.get(7) == Ok(3)
+	actual = {
+		authored_profiles: result.work.get(0)?,
+		canonical_profiles: result.work.get(1)?,
+		authored_color_spaces: result.work.get(3)?,
+		canonical_color_spaces: result.work.get(4)?,
+		authored_images: result.work.get(6)?,
+		canonical_images: result.work.get(7)?,
+	}
+	actual == {
+		authored_profiles: 2,
+		canonical_profiles: 1,
+		authored_color_spaces: 4,
+		canonical_color_spaces: 2,
+		authored_images: 5,
+		canonical_images: 3,
+	}
 }
 
-# Byte-identical authored rasters collapse to one canonical emitted image.
+## Five identical rasters share one image object.
 expect {
 	result = Fixture.scenario("dedup", 5)?
-	result.work.get(7) == Ok(1) and result.work.get(8) == Ok(4) and result.work.get(28) == Ok(1)
+	actual = {
+		canonical_images: result.work.get(7)?,
+		deduplicated_images: result.work.get(8)?,
+		image_objects: result.work.get(28)?,
+	}
+	actual == {
+		canonical_images: 1,
+		deduplicated_images: 4,
+		image_objects: 1,
+	}
 }
 
-# Distinct rasters stay distinct canonical images.
+## Five distinct rasters retain five image objects.
 expect {
 	result = Fixture.scenario("distinct", 5)?
-	result.work.get(7) == Ok(5) and result.work.get(8) == Ok(0) and result.work.get(28) == Ok(5)
+	actual = {
+		canonical_images: result.work.get(7)?,
+		deduplicated_images: result.work.get(8)?,
+		image_objects: result.work.get(28)?,
+	}
+	actual == {
+		canonical_images: 5,
+		deduplicated_images: 0,
+		image_objects: 5,
+	}
 }
 
-# Every negative twin is rejected and no plan escapes.
+## All 24 invalid image and color inputs fail before planning completes.
 expect {
 	result = Fixture.atomic_negatives(1)?
-	result.work.get(0) == Ok(24) and result.work.get(1) == Ok(0)
+	result.work.take_first(2) == [24, 0]
 }
 
-# Two CalGray resources share a white point and differ only in one
-# nonzero BlackPoint coordinate. Path paint and raster samples use
-# separate spaces with their exact calibration and default gamma.
+## CalGray spaces with different BlackPoint coordinates retain their exact
+## calibration.
 expect {
 	base = grid_scenario(1, Duplicated)
 	white_point = { x: 956321, y: 1000000, z: 1083219 }

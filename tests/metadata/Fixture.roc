@@ -751,36 +751,38 @@ list_at = |items, index| match items.get(index) {
 	}
 }
 
-# The adversarial showcase, sharing checks, and atomic negatives hold under
-# `roc test`; the harness re-runs them as compiled scenarios with exact
-# allocation and work baselines.
-expect match Fixture.scenario("showcase", 0) {
-	Ok(result) => result.bytes.len() > 0 and list_at(result.work, 0) == 2 and list_at(result.work, 1) == 1
-	Err(_) => False
+## The output intent and color spaces share one copy of the two identical
+## profiles.
+expect {
+	result = Fixture.scenario("showcase", 0)?
+	result.bytes.len() > 0 and list_at(result.work, 0) == 2 and list_at(result.work, 1) == 1
 }
 
-expect match Fixture.scenario("share", 5) {
-	Ok(result) => list_at(result.work, 0) == 5 and list_at(result.work, 1) == 1
-	Err(_) => False
+## Five identical profiles share one canonical profile.
+expect {
+	result = Fixture.scenario("share", 5)?
+	list_at(result.work, 0) == 5 and list_at(result.work, 1) == 1
 }
 
-expect match Fixture.scenario("minimal", 0) {
-	Ok(result) => list_at(result.work, 10) == 2
-	Err(_) => False
+## Minimal metadata writes two XMP properties.
+expect {
+	result = Fixture.scenario("minimal", 0)?
+	list_at(result.work, 10) == 2
 }
 
-expect match Fixture.scenario("title", 8) {
-	Ok(result) => list_at(result.work, 11) == 8
-	Err(_) => False
+## The XMP title escapes all eight special characters.
+expect {
+	result = Fixture.scenario("title", 8)?
+	list_at(result.work, 11) == 8
 }
 
-expect match Fixture.atomic_negatives(1) {
-	Ok(result) => list_at(result.work, 0) == 18
-	Err(_) => False
+## All 18 invalid metadata inputs fail before emission.
+expect {
+	result = Fixture.atomic_negatives(1)?
+	list_at(result.work, 0) == 18
 }
 
-# The blank facade path carries the same facts: this pins the public
-# structural kernel boundary the facade uses for empty documents.
+## A blank page with XMP and an sRGB output intent needs nine objects.
 expect {
 	facts = {
 		associated: NoAssociatedFiles,

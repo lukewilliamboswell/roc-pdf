@@ -205,37 +205,35 @@ generate = |document, options| match Pdf.to_bytes_with(document, options) {
 	}
 }
 
-chunked : Document, Pdf.ChunkRetention -> { bytes : List(U8), chunks : U64 }
-chunked = |document, retention| {
+chunked : Document, Pdf.ChunkRetention, U64 -> { bytes : List(U8), chunks : U64 }
+chunked = |document, retention, expected_bytes| {
 	var $encoder = match Pdf.to_chunks_with(document, { ..archive, chunk_retention: retention }) {
 		Ok(value) => value
 		Err(_) => {
 			crash "archive chunked preparation failed"
 		}
 	}
-	var $bytes = []
+	var $bytes = List.with_capacity(expected_bytes)
 	var $chunks = 0
-	var $done = False
-	while !$done {
+	while True {
 		match Pdf.next_chunk($encoder) {
-			Done => {
-				$done = True
-			}
+			Done => return { bytes: $bytes, chunks: $chunks }
 			Emit(chunk, next) => {
-				$bytes = $bytes.concat(chunk)
+				for byte in chunk {
+					$bytes = $bytes.append(byte)
+				}
 				$chunks = $chunks + 1
 				$encoder = next
 			}
 		}
 	}
-	{ bytes: $bytes, chunks: $chunks }
 }
 
 chunked_twins : U64, Pdf.ChunkRetention -> { bytes : List(U8), work : List(U64) }
 chunked_twins = |scale, retention| {
 	document = report_document(scale)
-	streamed = chunked(document, retention)
 	buffered = generate(document, archive)
+	streamed = chunked(document, retention, buffered.len())
 	identical = if (streamed.bytes == buffered) 1 else 0
 	{ bytes: streamed.bytes, work: [streamed.bytes.len(), streamed.chunks, identical] }
 }

@@ -1656,30 +1656,68 @@ list_at = |items, index| match items.get(index) {
 	}
 }
 
-# The showcase deduplicates the authored twin shading and twin pattern,
-# shares the yellow-to-green segment function across shadings, keeps the
-# one-fact-distinct shading separate, and emits identical bytes for both
-# authored orders.
+## Equivalent shadings and patterns share resources across both input orders.
 expect {
 	result = Fixture.scenario("showcase", 0)?
-	result.work.get(9) == Ok(7) and result.work.get(10) == Ok(6) and result.work.get(11) == Ok(1) and result.work.get(12) == Ok(10) and result.work.get(13) == Ok(8) and result.work.get(14) == Ok(2) and result.work.get(15) == Ok(3) and result.work.get(16) == Ok(2) and result.work.get(17) == Ok(1)
+	actual = {
+		authored_shadings: result.work.get(9)?,
+		canonical_shadings: result.work.get(10)?,
+		deduplicated_shadings: result.work.get(11)?,
+		authored_functions: result.work.get(12)?,
+		canonical_functions: result.work.get(13)?,
+		deduplicated_functions: result.work.get(14)?,
+		authored_patterns: result.work.get(15)?,
+		canonical_patterns: result.work.get(16)?,
+		deduplicated_patterns: result.work.get(17)?,
+	}
+	actual == {
+		authored_shadings: 7,
+		canonical_shadings: 6,
+		deduplicated_shadings: 1,
+		authored_functions: 10,
+		canonical_functions: 8,
+		deduplicated_functions: 2,
+		authored_patterns: 3,
+		canonical_patterns: 2,
+		deduplicated_patterns: 1,
+	}
 }
 
-# Repeated shading paints share one canonical shading and function.
+## Repeated shading paints share one canonical shading and function.
 expect {
 	result = Fixture.scenario("share", 5)?
-	result.work.get(2) == Ok(5) and result.work.get(10) == Ok(1) and result.work.get(13) == Ok(1) and result.work.get(32) == Ok(1)
+	actual = {
+		shading_paints: result.work.get(2)?,
+		canonical_shadings: result.work.get(10)?,
+		canonical_functions: result.work.get(13)?,
+		shading_objects: result.work.get(32)?,
+	}
+	actual == {
+		shading_paints: 5,
+		canonical_shadings: 1,
+		canonical_functions: 1,
+		shading_objects: 1,
+	}
 }
 
-# Distinct shadings stay distinct canonical shadings and objects.
+## Five distinct shadings retain five objects.
 expect {
 	result = Fixture.scenario("distinct", 5)?
-	result.work.get(10) == Ok(5) and result.work.get(13) == Ok(5) and result.work.get(32) == Ok(5) and result.work.get(33) == Ok(5)
+	actual = {
+		canonical_shadings: result.work.get(10)?,
+		canonical_functions: result.work.get(13)?,
+		shading_objects: result.work.get(32)?,
+		function_objects: result.work.get(33)?,
+	}
+	actual == {
+		canonical_shadings: 5,
+		canonical_functions: 5,
+		shading_objects: 5,
+		function_objects: 5,
+	}
 }
 
-# ISO 32000-2 Table 79 assigns the first /Extend operand to the start and
-# the second to the end. Inspect each authored direction independently so
-# swapping the two emitted values cannot pass by preserving their set.
+## ISO 32000-2 Table 79 puts the start and end flags in that order in /Extend.
 expect {
 	start = run_pipeline(extension_scenario([(True, False)]))?
 	end = run_pipeline(extension_scenario([(False, True)]))?
@@ -1689,8 +1727,7 @@ expect {
 		Str.from_utf8_lossy(end_objects).contains("/Extend [false true] ")
 }
 
-# Opposite extensions change the shaded region but share the same interval
-# function. Keep both resources even when every other authored fact agrees.
+## Opposite extensions need separate shadings but share the interval function.
 expect {
 	paired = run_pipeline(extension_scenario([(True, False), (False, True)]))?
 	objects = KernelEmit.object_text(KernelFormStructure.Plan.structure(paired.structure)) ? |_| EmitFailure
@@ -1712,32 +1749,72 @@ extension_scenario = |extensions| {
 	{ ..base, shadings: { shadings, stops } }
 }
 
-# One shading with N stops derives N-1 segments plus one stitch.
+## Five shading stops produce four segments and one stitching function.
 expect {
 	result = Fixture.scenario("stops", 5)?
-	result.work.get(1) == Ok(5) and result.work.get(6) == Ok(5) and result.work.get(13) == Ok(5) and result.work.get(10) == Ok(1)
+	actual = {
+		shading_stop_visits: result.work.get(1)?,
+		derived_functions: result.work.get(6)?,
+		canonical_functions: result.work.get(13)?,
+		canonical_shadings: result.work.get(10)?,
+	}
+	actual == {
+		shading_stop_visits: 5,
+		derived_functions: 5,
+		canonical_functions: 5,
+		canonical_shadings: 1,
+	}
 }
 
-# Repeated pattern fills share one canonical pattern and stream.
+## Five pattern fills share one pattern stream.
 expect {
 	result = Fixture.scenario("pshare", 5)?
-	result.work.get(3) == Ok(5) and result.work.get(16) == Ok(1) and result.work.get(30) == Ok(1) and result.work.get(34) == Ok(1)
+	actual = {
+		pattern_fills: result.work.get(3)?,
+		canonical_patterns: result.work.get(16)?,
+		pattern_streams: result.work.get(30)?,
+		pattern_objects: result.work.get(34)?,
+	}
+	actual == {
+		pattern_fills: 5,
+		canonical_patterns: 1,
+		pattern_streams: 1,
+		pattern_objects: 1,
+	}
 }
 
-# Distinct patterns stay distinct canonical patterns and streams.
+## Five distinct patterns retain five streams.
 expect {
 	result = Fixture.scenario("pdistinct", 5)?
-	result.work.get(16) == Ok(5) and result.work.get(30) == Ok(5) and result.work.get(34) == Ok(5)
+	actual = {
+		canonical_patterns: result.work.get(16)?,
+		pattern_streams: result.work.get(30)?,
+		pattern_objects: result.work.get(34)?,
+	}
+	actual == {
+		canonical_patterns: 5,
+		pattern_streams: 5,
+		pattern_objects: 5,
+	}
 }
 
-# Per-cell-command work scales inside one canonical pattern.
+## Five cell commands contribute to a single pattern.
 expect {
 	result = Fixture.scenario("pcells", 5)?
-	result.work.get(5) == Ok(5) and result.work.get(7) == Ok(5) and result.work.get(16) == Ok(1)
+	actual = {
+		cell_command_visits: result.work.get(5)?,
+		pattern_cell_use_visits: result.work.get(7)?,
+		canonical_patterns: result.work.get(16)?,
+	}
+	actual == {
+		cell_command_visits: 5,
+		pattern_cell_use_visits: 5,
+		canonical_patterns: 1,
+	}
 }
 
-# Every negative twin is rejected and no plan escapes.
+## All 27 invalid shadings and patterns fail before planning completes.
 expect {
 	result = Fixture.atomic_negatives(1)?
-	result.work.get(0) == Ok(27) and result.work.get(1) == Ok(0)
+	result.work.take_first(2) == [27, 0]
 }

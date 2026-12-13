@@ -1319,52 +1319,58 @@ list_set = |items, index, value| match items.set(index, value) {
 	}
 }
 
-# The adversarial showcase, sharing checks, and atomic negatives hold under
-# `roc test`; the harness re-runs them as compiled scenarios with exact
-# allocation and work baselines.
-expect match Fixture.scenario("showcase", 0) {
-	Ok(result) => result.bytes.len() > 0 and list_at(result.work, 0) == 2 and list_at(result.work, 1) == 3 and list_at(result.work, 8) == 3
-	Err(_) => False
+## Two destinations serve three links with one annotation object per link.
+expect {
+	result = Fixture.scenario("showcase", 0)?
+	result.bytes.len() > 0 and list_at(result.work, 0) == 2 and list_at(result.work, 1) == 3 and list_at(result.work, 8) == 3
 }
 
-expect match Fixture.scenario("annots", 4) {
-	Ok(result) => list_at(result.work, 1) == 4 and list_at(result.work, 8) == 4
-	Err(_) => False
+## Four links produce four annotation objects.
+expect {
+	result = Fixture.scenario("annots", 4)?
+	list_at(result.work, 1) == 4 and list_at(result.work, 8) == 4
 }
 
-expect match Fixture.scenario("quads", 6) {
-	Ok(result) => list_at(result.work, 2) == 6 and list_at(result.work, 12) == 48
-	Err(_) => False
+## Six link quadrilaterals require 48 coordinates.
+expect {
+	result = Fixture.scenario("quads", 6)?
+	list_at(result.work, 2) == 6 and list_at(result.work, 12) == 48
 }
 
-expect match Fixture.scenario("share", 3) {
-	Ok(result) => list_at(result.work, 0) == 1 and list_at(result.work, 1) == 3
-	Err(_) => False
+## Three annotations share one destination.
+expect {
+	result = Fixture.scenario("share", 3)?
+	list_at(result.work, 0) == 1 and list_at(result.work, 1) == 3
 }
 
-expect match Fixture.scenario("appearance", 3) {
-	Ok(result) => list_at(result.work, 8) == 3
-	Err(_) => False
+## Three links with appearances retain three annotation objects.
+expect {
+	result = Fixture.scenario("appearance", 3)?
+	list_at(result.work, 8) == 3
 }
 
-expect match Fixture.scenario("names", 33) {
-	Ok(result) => list_at(result.work, 9) == 3
-	Err(_) => False
+## A name tree with 33 destinations needs a root and two leaves.
+expect {
+	result = Fixture.scenario("names", 33)?
+	list_at(result.work, 9) == 3
 }
 
-expect match Fixture.scenario("outline_deep", 4) {
-	Ok(result) => list_at(result.work, 10) == 5
-	Err(_) => False
+## A four-entry outline needs five objects including the root.
+expect {
+	result = Fixture.scenario("outline_deep", 4)?
+	list_at(result.work, 10) == 5
 }
 
-expect match Fixture.scenario("labels", 4) {
-	Ok(result) => list_at(result.work, 6) == 4 and list_at(result.work, 11) == 1
-	Err(_) => False
+## Four page label ranges fit in one number tree node.
+expect {
+	result = Fixture.scenario("labels", 4)?
+	list_at(result.work, 6) == 4 and list_at(result.work, 11) == 1
 }
 
-expect match Fixture.atomic_negatives(1) {
-	Ok(result) => list_at(result.work, 0) == 32
-	Err(_) => False
+## All 32 invalid navigation inputs fail before emission.
+expect {
+	result = Fixture.atomic_negatives(1)?
+	list_at(result.work, 0) == 32
 }
 
 # The only alpha on the page belongs to an annotation appearance. Without a
@@ -1378,6 +1384,7 @@ transparent_appearance = |_| {
 	{ ..input, forms: { forms: [form], commands: [alpha, drawing] } }
 }
 
+## A transparent link appearance requires a page blending space.
 expect match run_pipeline(transparent_appearance({}), 0) {
 	Err(FactsFailure(MissingBlendingSpace({ page: 0 }))) => True
 	_ => False
@@ -1404,6 +1411,8 @@ blending_colors = {
 	tags: KernelSrgbProfile.tags,
 }
 
+## Appearance transparency creates a page group while the form stays out of the
+## page resources.
 expect {
 	built = run_pipeline_with_blending(transparent_appearance({}), 0, True)?
 	sealed = KernelStructure.Plan.sealed(KernelFormStructure.Plan.structure(built.structure))
@@ -1499,6 +1508,8 @@ destination_link_annotation = |page, fragment| {
 	}
 }
 
+## A destination anchor must match the first page in the target's reading
+## order.
 expect {
 	different = |first, anchor, order| match run_pipeline(destination_page_pair(first, anchor, order), 64) {
 		Err(StructureFailure(Navigation(DestinationPageMismatch(facts)))) => facts == { anchor_page: anchor, destination: 0, structure_page: first }
@@ -1531,6 +1542,7 @@ destination_objr_first = |annotation_page| {
 	}
 }
 
+## An OBJR before marked content determines the destination page.
 expect {
 	rejected = match run_pipeline(destination_objr_first(0), 64) {
 		Err(StructureFailure(Navigation(DestinationPageMismatch({ anchor_page: 1, destination: 0, structure_page: 0 })))) => True

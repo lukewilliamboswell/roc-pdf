@@ -125,6 +125,8 @@ line_decision_code = |boundaries, index| {
 	}
 }
 
+## Four Unicode boundary vectors preserve grapheme counts and line break
+## decisions.
 expect {
 	result = Fixture.uax_boundary_vectors(0)?
 	result.work == [4, 26, 10, 7, 14, 4, 1, 1, 3, 4, 0, 1, 2, 0, 0, 1, 2]

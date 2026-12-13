@@ -1032,36 +1032,73 @@ list_at = |items, index| match items.get(index) {
 	}
 }
 
-# The showcase deduplicates the authored twin mask into one canonical mask
-# state over one canonical mask form, keeps the constant-alpha state
-# separate, and emits identical bytes for both authored orders.
+## Duplicate masks share a form and state while constant alpha keeps its own
+## state.
 expect {
 	result = Fixture.scenario("showcase", 0)?
-	result.work.get(0) == Ok(6) and result.work.get(1) == Ok(2) and result.work.get(2) == Ok(1) and result.work.get(3) == Ok(1) and result.work.get(8) == Ok(2) and result.work.get(10) == Ok(1) and result.work.get(28) == Ok(4) and result.work.get(27) == Ok(3)
+	actual = {
+		soft_mask_commands: result.work.get(0)?,
+		mask_states: result.work.get(1)?,
+		canonical_mask_states: result.work.get(2)?,
+		deduplicated_mask_states: result.work.get(3)?,
+		canonical_ext_g_states: result.work.get(8)?,
+		transparency_page_groups: result.work.get(10)?,
+		authored_forms: result.work.get(28)?,
+		canonical_forms: result.work.get(27)?,
+	}
+	actual == {
+		soft_mask_commands: 6,
+		mask_states: 2,
+		canonical_mask_states: 1,
+		deduplicated_mask_states: 1,
+		canonical_ext_g_states: 2,
+		transparency_page_groups: 1,
+		authored_forms: 4,
+		canonical_forms: 3,
+	}
 }
 
-# Repeated mask groups over one mask Form share one canonical mask state;
-# the mask Form's internal half-opacity band adds the one alpha state.
+## Repeated masks share one state and one internal alpha state.
 expect {
 	result = Fixture.scenario("reuse", 5)?
-	result.work.get(0) == Ok(5) and result.work.get(2) == Ok(1) and result.work.get(15) == Ok(5) and result.work.get(12) == Ok(2)
+	actual = {
+		soft_mask_commands: result.work.get(0)?,
+		canonical_mask_states: result.work.get(2)?,
+		mask_groups: result.work.get(15)?,
+		state_objects: result.work.get(12)?,
+	}
+	actual == {
+		soft_mask_commands: 5,
+		canonical_mask_states: 1,
+		mask_groups: 5,
+		state_objects: 2,
+	}
 }
 
-# Distinct mask Forms stay distinct canonical mask states and objects,
-# while their identical internal bands share one alpha state.
+## Five mask forms share the internal alpha state and retain distinct mask
+## states.
 expect {
 	result = Fixture.scenario("masks", 5)?
-	result.work.get(2) == Ok(5) and result.work.get(12) == Ok(6) and result.work.get(27) == Ok(5)
+	actual = {
+		canonical_mask_states: result.work.get(2)?,
+		state_objects: result.work.get(12)?,
+		canonical_forms: result.work.get(27)?,
+	}
+	actual == {
+		canonical_mask_states: 5,
+		state_objects: 6,
+		canonical_forms: 5,
+	}
 }
 
-# A mask chain records its exact depth.
+## Three nested masks record a depth of three.
 expect {
 	result = Fixture.scenario("chain", 3)?
-	result.work.get(4) == Ok(3) and result.work.get(2) == Ok(3)
+	result.work.get(4)? == 3 and result.work.get(2)? == 3
 }
 
-# Every negative twin is rejected and no plan escapes.
+## All nine invalid soft masks fail before planning completes.
 expect {
 	result = Fixture.atomic_negatives(1)?
-	result.work.get(0) == Ok(9) and result.work.get(1) == Ok(0)
+	result.work.take_first(2) == [9, 0]
 }
