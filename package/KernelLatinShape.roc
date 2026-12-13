@@ -29,16 +29,16 @@ KernelLatinShape :: [].{
 		range : KernelUnicode.UnicodeRange,
 	}
 
-	## Endpoints have already been validated in the running source walk.
-	span_length = |start, end| end.minus_wrap(start)
+	default_max_scalars : U64
+	default_max_scalars = 16384
 
-	eligible_face : KernelFont.Inspection -> Bool
-	eligible_face = |inspection| inspection.digest == inter_regular_sha256
+	is_eligible_face : KernelFont.Inspection -> Bool
+	is_eligible_face = |inspection| inspection.digest == inter_regular_sha256
 
-	## This initial horizontal English run policy covers printable ASCII and
-	## the literal right arrow. Other text uses the existing coverage path.
-	input : Str, KernelUnicode.UnicodeAnalysis -> Try([Eligible(List(ScalarAt)), OutsidePolicy], Error)
-	input = |source, analysis| {
+	## Only eligible paragraphs consume the Inter Latin budget. Keep checking
+	## eligibility past the limit without growing the scalar list.
+	input : Str, { analysis : KernelUnicode.UnicodeAnalysis, max_run_scalars : U64 } -> Try([Eligible(List(ScalarAt)), OutsidePolicy], Error)
+	input = |source, { analysis, max_run_scalars }| {
 		if analysis.graphemes.len() != analysis.work.scalar_visits {
 			return Ok(OutsidePolicy)
 		}
@@ -62,7 +62,7 @@ KernelLatinShape :: [].{
 	## identity. OpenType owns shaping data and retained feature lookups only.
 	prepare : KernelFont.Inspection -> Try(Plan, Error)
 	prepare = |inspection| {
-		if !eligible_face(inspection) {
+		if !is_eligible_face(inspection) {
 			return Err(FontDisagreement)
 		}
 		font = OpenType.from_bytes(inspection.bytes, OpenType.ReadOptions.{ strict: True }) ? |_| FontRejected
@@ -77,14 +77,14 @@ KernelLatinShape :: [].{
 	## all legal boundaries before accepting advances. Fitting then uses only
 	## the final runs and can never reuse cross-boundary glyphs or advances.
 	## The checked provider sees at most twice the input scalars in total.
-	shape : Plan, KernelFont.Inspection, List(ScalarAt), KernelUnicode.UnicodeAnalysis -> Try({ glyphs : List(Glyph), scalar_visits : U64 }, Error)
-	shape = |plan, inspection, scalars, analysis| {
+	shape : Plan, { inspection : KernelFont.Inspection, scalars : List(ScalarAt), analysis : KernelUnicode.UnicodeAnalysis } -> Try({ glyphs : List(Glyph), scalar_visits : U64 }, Error)
+	shape = |plan, { inspection, scalars, analysis }| {
 		if scalars.is_empty() or scalars.len() != analysis.graphemes.len() or analysis.line_boundaries.len() != scalars.len() + 1 {
 			return Err(InvalidProviderInput)
 		}
 		traced = shape_checked(plan, scalars)?
-		if !needs_isolation(traced.run, analysis.line_boundaries) {
-			glyphs = adapt_glyphs(inspection, traced, analysis.graphemes, 0, scalars.len())?
+		if !is_isolation_required(traced.run, analysis.line_boundaries) {
+			glyphs = adapt_glyphs(traced, { inspection, graphemes: analysis.graphemes, start: 0, end: scalars.len() })?
 			return Ok({ glyphs, scalar_visits: scalars.len() })
 		}
 		var $glyphs = List.with_capacity(scalars.len())
@@ -97,7 +97,7 @@ KernelLatinShape :: [].{
 				}
 				segment = scalars.sublist({ start: $start, len: end - $start })
 				shaped = shape_checked(plan, segment)?
-				adapted = adapt_glyphs(inspection, shaped, analysis.graphemes, $start, end)?
+				adapted = adapt_glyphs(shaped, { inspection, graphemes: analysis.graphemes, start: $start, end })?
 				for glyph in adapted {
 					$glyphs = $glyphs.append(glyph)
 				}
@@ -134,8 +134,8 @@ shape_checked = |plan, scalars| {
 	Ok(traced)
 }
 
-needs_isolation : OpenType.Run, List(KernelUnicode.LineBoundary) -> Bool
-needs_isolation = |run, boundaries| {
+is_isolation_required : OpenType.Run, List(KernelUnicode.LineBoundary) -> Bool
+is_isolation_required = |run, boundaries| {
 	var $cluster = 0
 	var $index = 1
 	while $index + 1 < boundaries.len() {
@@ -158,8 +158,8 @@ needs_isolation = |run, boundaries| {
 ## offsets partition the earlier UAX #29 ranges and that a many-scalar cluster
 ## carries the matching trace kind. Keep the classification and full source
 ## range for ISO 32000-2:2020 9.10.3 and 14.9.4 mapping at PDF lowering.
-adapt_glyphs : KernelFont.Inspection, Traced, List(KernelUnicode.UnicodeRange), U64, U64 -> Try(List(KernelLatinShape.Glyph), KernelLatinShape.Error)
-adapt_glyphs = |inspection, traced, graphemes, start, end| {
+adapt_glyphs : Traced, { inspection : KernelFont.Inspection, graphemes : List(KernelUnicode.UnicodeRange), start : U64, end : U64 } -> Try(List(KernelLatinShape.Glyph), KernelLatinShape.Error)
+adapt_glyphs = |traced, { inspection, graphemes, start, end }| {
 	run = traced.run
 	end_byte = list_at(graphemes, end - 1).byte_end
 	var $glyphs = List.with_capacity(run.glyphs.len())
@@ -200,9 +200,6 @@ adapt_glyphs = |inspection, traced, graphemes, start, end| {
 		Err(InvalidProviderOutput)
 	}
 }
-
-max_run_scalars : U64
-max_run_scalars = 16384
 
 inter_regular_sha256 : List(U8)
 inter_regular_sha256 = [0x40, 0xd6, 0x92, 0xfc, 0xe1, 0x88, 0xe4, 0x47, 0x1e, 0x2b, 0x3c, 0xba, 0x93, 0x7b, 0xe9, 0x67, 0x87, 0x8f, 0x63, 0x1a, 0xd3, 0xeb, 0xbb, 0xdc, 0xd5, 0x87, 0x68, 0x7c, 0x7e, 0xbe, 0x0c, 0x82]

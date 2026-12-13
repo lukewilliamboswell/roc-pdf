@@ -127,8 +127,16 @@ Inter Regular kerning and default OpenType substitutions in plain
 the byte-identical static Inter Regular that the package ships. The
 shaping path covers printable ASCII and U+2192 in documents with English
 language tags. It accepts one horizontal glyph per shaped cluster, including
-ligatures, up to 16,384 scalars per paragraph. Paragraph colour affects paint
-only. Rich inline spans, other faces and repertoires, ordered font policies,
+ligatures. Paragraph colour affects paint only.
+
+Each eligible paragraph may contain up to 16,384 Unicode scalars by default.
+Set `budgets.max_inter_latin_scalars` in `Pdf.Options` to change that limit.
+The count covers the original text before substitutions. For example, `->`
+counts as two scalars and `→` as one. Over the limit, preparation reports
+`text.latin_shaping_budget` at the paragraph before it returns any bytes.
+The document-wide text budget still applies.
+
+Rich inline spans, other faces and repertoires, ordered font policies,
 fixed pages, and layout-dependent reference documents use their established
 shaping paths. A failed Inter shape reports a diagnostic at the paragraph.
 

@@ -46,7 +46,7 @@ KernelInternationalSelection :: [].{
 		for face in ordered {
 			provision = list_at(store.faces, face.index()).provision
 			inspection = registry.prepared_face(face) ? |_| RegistryFace(face)
-			if provision != BuiltIn or !(KernelLatinShape.eligible_face(inspection) or inspection.digest == script_digest) {
+			if provision != BuiltIn or !(KernelLatinShape.is_eligible_face(inspection) or inspection.digest == script_digest) {
 				return Err(UnsupportedFace(face))
 			}
 			shaper = KernelInternationalShape.prepare(inspection) ? |cause| ShaperFace({ face, cause })

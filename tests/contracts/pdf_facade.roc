@@ -372,3 +372,25 @@ expect {
 	explicit_bytes = Pdf.to_bytes(explicit)?
 	ordinary_bytes == configured_bytes and configured_bytes == explicit_bytes
 }
+
+## Count source scalars before ligature substitution. The arrow occupies three
+## UTF-8 bytes and "->" can become one glyph, but the paragraph has four scalars.
+expect {
+	document = Pdf.document({
+		title: "Approval",
+		language: "en",
+		contents: [Pdf.paragraph("A->→"), Pdf.paragraph("A->→")],
+	})
+	limited : Pdf.Options
+	limited = {
+		theme: { latin_shaping: InterLatin },
+		budgets: { max_inter_latin_scalars: 3 },
+	}
+	rejected = match Pdf.to_chunks_with(document, limited) {
+		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, feature: Feature("text.latin_shaping_budget"), details: ["contents[0]"], .. }], .. })) => True
+		_ => False
+	}
+	exact = Pdf.to_bytes_with(document, { ..limited, budgets: { max_inter_latin_scalars: 4 } })?
+	ordinary = Pdf.to_bytes_with(document, { theme: limited.theme })?
+	rejected and exact == ordinary
+}

@@ -62,9 +62,14 @@ KernelFacadeShape :: [].{
 	## role's `Candidate(k)` names its face.
 	StyledFaces := { faces : List(Font.FaceId), fonts : List(KernelFont.Inspection), inline_faces : List(Font.FaceId) ?? [], face_indexes : List(U64) ?? [], roles : { code : RoleFace, emphasis : RoleFace, quote : RoleFace, strong : RoleFace } }.{}
 	RoleFace : [Candidate(U64), Inherited]
-	Limits :: { max_requests : U64, shape : KernelShape.Limits }.{
-		make : { max_requests : U64, shape : KernelShape.Limits } -> Limits
-		make = |limits| Limits.(limits)
+	LimitProps := {
+		max_requests : U64,
+		max_inter_latin_scalars : U64 ?? KernelLatinShape.default_max_scalars,
+		shape : KernelShape.Limits,
+	}
+	Limits :: { max_requests : U64, max_inter_latin_scalars : U64, shape : KernelShape.Limits }.{
+		make : LimitProps -> Limits
+		make = |props| Limits.{ max_requests: props.max_requests, max_inter_latin_scalars: props.max_inter_latin_scalars, shape: props.shape }
 		max_requests : Limits -> U64
 		max_requests = |limits| limits.max_requests
 		shape : Limits -> KernelShape.Limits
@@ -369,7 +374,17 @@ build_plan = |authoring, owners, store, source_store, font, theme, limits| {
 	## the exact whole-source batch shaper applies. A rich paragraph's
 	## occurrences cover sub-ranges of one source, which the range-exact
 	## selected shaper consumes with the one resolved face.
-	latin = inter_latin(authoring, { blocks: preparation.block_runs, requests: preparation.requests.len() }, font, 0, theme)?
+	latin = inter_latin(
+		authoring,
+		{
+			blocks: preparation.block_runs,
+			requests: preparation.requests.len(),
+			font: font,
+			face: 0,
+			shaping: theme.latin_shaping,
+			max_scalars: limits.max_inter_latin_scalars,
+		},
+	)?
 	shaped = match latin {
 		InterLatin(plan) => KernelShape.shape_selected_inter_batch([font], source_store, { direction: LeftToRight, language: preparation.options.language, writing_mode: Horizontal }, single_face_requests(preparation, source_store), limits.shape, plan)
 		NoInterLatin => if preparation.ranges.is_empty() {
@@ -455,7 +470,17 @@ build_styled_plan = |authoring, owners, store, source_store, styled, theme, limi
 		$index = $index + 1
 	}
 	body = list_at($dense, 0)
-	shaped = match inter_latin(authoring, { blocks: preparation.block_runs, requests: preparation.requests.len() }, list_at($fonts, body), body, theme)? {
+	shaped = match inter_latin(
+		authoring,
+		{
+			blocks: preparation.block_runs,
+			requests: preparation.requests.len(),
+			font: list_at($fonts, body),
+			face: body,
+			shaping: theme.latin_shaping,
+			max_scalars: limits.max_inter_latin_scalars,
+		},
+	)? {
 		InterLatin(plan) => KernelShape.shape_selected_inter_batch($fonts, source_store, { direction: LeftToRight, language: preparation.options.language, writing_mode: Horizontal }, $selected, limits.shape, plan)
 		NoInterLatin => KernelShape.shape_selected_batch($fonts, source_store, { direction: LeftToRight, language: preparation.options.language, writing_mode: Horizontal }, $selected, limits.shape)
 	}
@@ -571,7 +596,17 @@ build_source_styled = |authoring, preparation, store, sources, styled, candidate
 	options = { direction: LeftToRight, language: preparation.options.language, writing_mode: Horizontal }
 	# On the source-aware path the body face need not be present at all.
 	# Try the original candidate for eligibility, even if it was unused.
-	shaped = match inter_latin(authoring, { blocks: $block_runs, requests: $requests.len() }, list_at(styled.fonts, 0), list_at(dense, 0), theme)? {
+	shaped = match inter_latin(
+		authoring,
+		{
+			blocks: $block_runs,
+			requests: $requests.len(),
+			font: list_at(styled.fonts, 0),
+			face: list_at(dense, 0),
+			shaping: theme.latin_shaping,
+			max_scalars: limits.max_inter_latin_scalars,
+		},
+	)? {
 		InterLatin(plan) => KernelShape.shape_ranged_inter_batch(fonts, sources, options, $selected, limits.shape, plan)
 		NoInterLatin => KernelShape.shape_ranged_selected_batch(fonts, sources, options, $selected, limits.shape)
 	}
@@ -811,9 +846,19 @@ single_face_requests = |preparation, sources| {
 
 ## The selected face and the authored block/occurrence boundaries decide
 ## eligibility. No late glyph or paint inspection changes those boundaries.
-inter_latin : Document.NormalizedAuthoring, { blocks : List(KernelFacadeShape.BlockRuns), requests : U64 }, KernelFont.Inspection, U64, Theme -> Try([InterLatin(KernelShape.InterLatinPlan), NoInterLatin], KernelFacadeShape.Error)
-inter_latin = |authoring, preparation, font, face, theme| {
-	if theme.latin_shaping != InterLatin or !KernelLatinShape.eligible_face(font) {
+InterParagraphs : {
+	blocks : List(KernelFacadeShape.BlockRuns),
+	requests : U64,
+	font : KernelFont.Inspection,
+	face : U64,
+	shaping : [InterLatin, NominalGlyphs],
+	max_scalars : U64,
+}
+
+inter_latin : Document.NormalizedAuthoring, InterParagraphs -> Try([InterLatin(KernelShape.InterLatinPlan), NoInterLatin], KernelFacadeShape.Error)
+inter_latin = |authoring, preparation| {
+	font = preparation.font
+	if preparation.shaping != InterLatin or !KernelLatinShape.is_eligible_face(font) {
 		return Ok(NoInterLatin)
 	}
 	language = authoring.language.to_utf8()
@@ -847,7 +892,7 @@ inter_latin = |authoring, preparation, font, face, theme| {
 		return Ok(NoInterLatin)
 	}
 	plan = KernelLatinShape.prepare(font) ? |reason| LatinShaping({ block: $first, reason })
-	Ok(InterLatin({ face, paragraphs: $paragraphs, plan }))
+	Ok(InterLatin({ face: preparation.face, max_scalars: preparation.max_scalars, paragraphs: $paragraphs, plan }))
 }
 
 inter_block : List(KernelFacadeShape.BlockRuns), U64 -> U64

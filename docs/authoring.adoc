@@ -537,7 +537,12 @@ occurrences, structure elements, and source inputs. Its default is 16,384.
 `max_text_units` sets work limits for text such as UTF-8 bytes, scalars, and
 shaped glyphs. `max_paint_items` bounds layout rows, fragments, placements, and
 scene arenas. Both default to 1,000,000. `max_source_script_runs` defaults to
-2,048 Unicode script runs per body text source. Navigation counts can be
+2,048 Unicode script runs per body text source.
+For xref:roc-font.adoc#inter-latin-shaping[Inter Latin shaping],
+`max_inter_latin_scalars` limits each eligible paragraph to 16,384 scalars
+by default.
+
+Navigation counts can be
 configured separately for destinations, annotations, outlines, labels, and
 link quadrilaterals. Generated contents also use independent budgets for
 scanned blocks, requests, retained entries, and title overrides. The index

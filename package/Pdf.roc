@@ -9,6 +9,7 @@ import Document
 import Font
 import Image
 import KernelLex
+import KernelLatinShape
 import KernelColumnLayout
 import KernelDeflate
 import KernelEmit
@@ -482,6 +483,9 @@ Pdf :: [].{
 		max_list_depth : U64 ?? 4,
 		max_semantic_depth : U64 ?? 48,
 		max_text_units : U64 ?? 1000000,
+
+		## Maximum Unicode scalars in each eligible Inter Latin paragraph.
+		max_inter_latin_scalars : U64 ?? KernelLatinShape.default_max_scalars,
 		max_source_script_runs : U64 ?? 2048,
 		max_table_grid_work : U64 ?? 1000000,
 		max_paint_items : U64 ?? 1000000,
@@ -4211,7 +4215,16 @@ pipeline_limits = |options| {
 			}),
 			text_semantics: KernelTextSemantics.Limits.make({ max_text_properties: content_items, max_text_property_bytes: text_units, max_text_source_bytes: text_units, max_text_source_scalars: text_units, max_text_sources: content_items }),
 		}).with_uri_bytes(budgets.max_uri_bytes).with_table_grid_work(budgets.max_table_grid_work).with_list_depth(budgets.max_list_depth).with_identifier_budgets({ max_bibliography_target_bytes: budgets.max_bibliography_target_bytes, max_table_key_bytes: budgets.max_table_key_bytes }),
-		shape: KernelFacadeShape.Limits.make({ max_requests: runs, shape: KernelShape.Limits.make({ max_clusters: text_units, max_glyphs: text_units, max_scalars: text_units, max_source_bytes: text_units }) }),
+		shape: KernelFacadeShape.Limits.make({
+			max_requests: runs,
+			max_inter_latin_scalars: budgets.max_inter_latin_scalars,
+			shape: KernelShape.Limits.make({
+				max_clusters: text_units,
+				max_glyphs: text_units,
+				max_scalars: text_units,
+				max_source_bytes: text_units,
+			}),
+		}),
 		text: KernelFacadeText.Limits.make({ max_clusters: text_units, max_glyph_indices: text_units, max_glyphs: text_units, max_pages, max_placements: paint_items, max_runs: paint_items }),
 	}).with_artifact_text(options.artifact_text_budgets).with_drawing_group_depth(budgets.max_drawing_group_depth).with_reference_page_label_bytes(budgets.max_reference_page_label_bytes).with_flow_reference({
 		max_layout_work: budgets.max_flow_reference_layout_work,

@@ -1,0 +1,9 @@
+[#release-unreleased]
+= Unreleased
+
+Use Roc 0.1.0 with this checkout. The package uses roc-font 0.3.0 for
+OpenType shaping and ships the same ten static font faces.
+
+If an English paragraph exceeds the Inter Latin shaping limit, set
+`budgets.max_inter_latin_scalars` in `Pdf.Options`. The default remains
+16,384 Unicode scalars per eligible paragraph.

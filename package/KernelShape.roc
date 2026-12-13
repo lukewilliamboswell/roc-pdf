@@ -189,7 +189,7 @@ KernelShape :: [].{
 	shape_selected_inter_batch : List(KernelFont.Inspection), List(SimpleSource), SelectedBatchOptions, List(SelectedBatchRequest), Limits, InterLatinPlan -> Try(Batch, Error)
 	shape_selected_inter_batch = |fonts, sources, options, requests, limits, latin| shape_selected_batch_horizontal(fonts, sources, options, requests, limits, InterLatin(latin))
 
-	InterLatinPlan : { face : U64, paragraphs : List(Bool), plan : KernelLatinShape.Plan }
+	InterLatinPlan : { face : U64, max_scalars : U64, paragraphs : List(Bool), plan : KernelLatinShape.Plan }
 
 	## Explicit partial-source shaping for preformatted logical lines. Requests
 	## retain canonical source coordinates and may exclude LF separators and
@@ -601,10 +601,10 @@ build_inter_source = |latin, font, source, request, index| {
 	if request.clusters.start() != 0 or request.clusters.length() != source.analysis.graphemes.len() {
 		return Err(SelectedRequestInvalid({ reason: ClusterRange, request: index }))
 	}
-	match KernelLatinShape.input(source.unicode, source.analysis) ? |reason| InterLatin({ request: index, reason }) {
+	match KernelLatinShape.input(source.unicode, { analysis: source.analysis, max_run_scalars: latin.max_scalars }) ? |reason| InterLatin({ request: index, reason }) {
 		OutsidePolicy => Ok({ value: Ordinary, work: 0 })
 		Eligible(scalars) => {
-			ready = KernelLatinShape.shape(latin.plan, font, scalars, source.analysis) ? |reason| InterLatin({ request: index, reason })
+			ready = KernelLatinShape.shape(latin.plan, { inspection: font, scalars, analysis: source.analysis }) ? |reason| InterLatin({ request: index, reason })
 			Ok({ value: Shaped(ready.glyphs), work: ready.scalar_visits })
 		}
 	}
@@ -1883,8 +1883,8 @@ inter_entry = |shaped, size, units_per_em, index| {
 			glyphs: Semantics.IndexRange.from_start_and_length({ start: index, length: 1 }),
 			kind: shaped.kind,
 			source: {
-				scalars: Semantics.IndexRange.from_start_and_length({ start: shaped.range.scalar_start, length: KernelLatinShape.span_length(shaped.range.scalar_start, shaped.range.scalar_end) }),
-				utf8_bytes: Semantics.IndexRange.from_start_and_length({ start: shaped.range.byte_start, length: KernelLatinShape.span_length(shaped.range.byte_start, shaped.range.byte_end) }),
+				scalars: Semantics.IndexRange.from_start_and_length({ start: shaped.range.scalar_start, length: shaped.range.scalar_end - shaped.range.scalar_start }),
+				utf8_bytes: Semantics.IndexRange.from_start_and_length({ start: shaped.range.byte_start, length: shaped.range.byte_end - shaped.range.byte_start }),
 			},
 		},
 	})

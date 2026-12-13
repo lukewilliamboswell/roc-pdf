@@ -649,9 +649,8 @@ those painted positions and the vertical mark in U+0E27 U+0E31 U+0E19 U+0E19 U+0
 
 One unspaced paragraph at two and twenty dictionary repetitions retains ten
 and one hundred owned word fragments, respectively. Both documents stay on
-one page. The exact x64musl references are 3,695 allocations and 6,378,436
-bytes for two repetitions, and 19,361 allocations and 10,746,280 bytes for
-twenty. The PDF oracle verifies the single owner, exact original text, and
+one page. The `Thai Latin dictionary` cases in
+`tests/spec.json` record both allocation ceilings. The PDF oracle verifies the single owner, exact original text, and
 paint order within each committed baseline. Arlington 1.30.2 and explicit
 veraPDF `4` and `ua2` accept both scale snapshots.
 
@@ -666,10 +665,8 @@ consecutive spaces without reversing any shaped run.
 
 The structured `international_text` fuzz target varies widths, repeated
 text, occurrence boundaries, four scripts and font or control failures
-through actual shape, fit and positioning. Eight pinned examples and
-64 generated smoke inputs passed the bounded lane. The smoke report
-recorded 56 accepted and eight rejected generated inputs. Public fixture
-cases separately check the atomic byte/chunk diagnostics and emitted PDF
+through actual shape, fit and positioning. The named examples exercise both successful
+shaping and rejection. Public fixture cases separately check the atomic byte/chunk diagnostics and emitted PDF
 ownership.
 
 [#contributor-inter-latin]
@@ -689,8 +686,9 @@ the shape while applying its own colour to the same cluster positions.
 At a legal cut inside a cluster or one the shaper marks unsafe, preparation
 isolates the legal spans and shapes each side. This bounded policy also
 isolates potential cuts that happen to fit on one line. The final advances
-are measured together with the existing Unicode break facts. The input cap
-is 16,384 scalars per eligible paragraph. The provider sees at most two
+are measured together with the existing Unicode break facts. The shaping plan carries the
+caller’s per-paragraph scalar limit. The adapter stops storing scalars at
+that limit and checks the remaining text for eligibility. The provider sees at most two
 passes of the source scalars, and its checked substitution budget applies
 to each call. The pass counter counts those input scalars in the facade's
 shaping work. Signed offsets use the same checked round-half-away-from-zero
