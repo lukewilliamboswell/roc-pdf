@@ -1344,33 +1344,56 @@ list_set = |items, index, value| match items.set(index, value) {
 	}
 }
 
-# The showcase deduplicates nine authored forms into five physical ones while
-# keeping five distinct semantic placements and four artifact placements.
+## Five physical forms serve five semantic and four artifact placements.
 expect {
 	result = Fixture.scenario("showcase", 0)?
-	result.work.get(0) == Ok(9) and result.work.get(1) == Ok(5) and result.work.get(2) == Ok(4) and result.work.get(3) == Ok(0) and result.work.get(5) == Ok(5) and result.work.get(6) == Ok(4)
+	actual = {
+		authored_forms: result.work.get(0)?,
+		canonical_forms: result.work.get(1)?,
+		deduplicated_forms: result.work.get(2)?,
+		semantically_duplicated_forms: result.work.get(3)?,
+		semantic_placements: result.work.get(5)?,
+		artifact_placements: result.work.get(6)?,
+	}
+	actual == {
+		authored_forms: 9,
+		canonical_forms: 5,
+		deduplicated_forms: 4,
+		semantically_duplicated_forms: 0,
+		semantic_placements: 5,
+		artifact_placements: 4,
+	}
 }
 
-# Repeated artifact placement shares one physical form at any scale.
+## Five artifact placements share one physical form.
 expect {
 	result = Fixture.scenario("repeat", 5)?
-	result.work.get(1) == Ok(1) and result.work.get(4) == Ok(1) and result.work.get(6) == Ok(5)
+	actual = {
+		canonical_forms: result.work.get(1)?,
+		shared_artifact_forms: result.work.get(4)?,
+		artifact_placements: result.work.get(6)?,
+	}
+	actual == {
+		canonical_forms: 1,
+		shared_artifact_forms: 1,
+		artifact_placements: 5,
+	}
 }
 
-# The nested DAG keeps exactly its direct edges and shared base forms.
+## The nested form graph preserves seven forms and twelve direct edges.
 expect {
 	result = Fixture.scenario("dag", 3)?
-	result.work.get(1) == Ok(7) and result.work.get(9) == Ok(12)
+	result.work.get(1)? == 7 and result.work.get(9)? == 12
 }
 
-# A deep legal chain plans iteratively without recursion.
+## A chain of eight forms has seven direct edges.
 expect {
 	result = Fixture.scenario("deep", 8)?
-	result.work.get(1) == Ok(8) and result.work.get(9) == Ok(7)
+	result.work.get(1)? == 8 and result.work.get(9)? == 7
 }
 
-# Every negative twin is rejected and no plan escapes.
+## All 22 invalid forms fail before planning completes.
 expect {
 	result = Fixture.atomic_negatives(1)?
-	result.work.get(0) == Ok(22) and result.work.get(1) == Ok(0)
+	result.work.take_first(2) == [22, 0]
 }

@@ -352,12 +352,14 @@ tagged_object_limits = {
 	max_values: 256,
 }
 
-# The prohibited twin is checksum-valid but never returns usable handles.
+## Embedding restrictions reject a checksum-valid caller font.
 expect match Font.Registry.empty.register({ bytes: restricted_font_bytes, registration: { provision: BuiltIn, scripts: [Font.Script.from_iso15924("Latn")] }, limits: Font.ValidationLimits.default }) {
 	Err(EmbeddingRightsProhibited({ fs_type: 2 })) => True
 	_ => False
 }
 
+## The first registered face supplies the tagged document's embedded Type 0
+## font.
 expect {
 	sample = build_sample({})?
 	structure = KernelTaggedTextStructure.Plan.structure(sample.structure)

@@ -55,6 +55,7 @@ expect {
 		visual == [KernelFont.glyph_for_scalar(font, 0x5d1), KernelFont.glyph_for_scalar(font, 0x29), KernelFont.glyph_for_scalar(font, 0x5d0)]
 }
 
+## The Hebrew run needs three glyphs and rejects a two-glyph budget.
 expect {
 	font = inspection?
 	face = KernelInternationalShape.prepare(font)?
@@ -131,6 +132,8 @@ positioned_run = |index, direction, script, start, length, bytes| {
 	writing_mode: Horizontal,
 }
 
+## Mixed Hebrew and Latin select faces by grapheme. Latin alone leaves the
+## first Hebrew letter uncovered.
 expect {
 	limits = Font.ValidationLimits.default
 	registered = Font.Registry.empty.register({ bytes: invoice_hebrew, registration: { provision: BuiltIn, scripts: [Font.Script.from_iso15924("Hebr")] }, limits })?
@@ -181,8 +184,8 @@ expect {
 }
 
 ## HarfBuzz 14.6.0, IBM Plex Sans Arabic Regular, Arab/ar/RTL and default
-## OpenType features. Arabic joining classes are Unicode 18.0.0
-## DerivedJoiningType.txt, as pinned by roc-font 0.2.0.
+## OpenType features. roc-font takes Arabic joining classes from
+## DerivedJoiningType.txt in Unicode 18.0.0.
 expect {
 	font = KernelFont.inspect(invoice_arabic, KernelFont.Limits.make({ max_bytes: 1000000, max_cmap_mappings: 2000, max_glyphs: 2000, max_tables: 128 }))?
 	face = KernelInternationalShape.prepare(font)?
@@ -231,6 +234,7 @@ expect {
 		ranges == [(0, 3, 0, 2), (3, 1, 2, 1), (4, 1, 3, 1)]
 }
 
+## The Thai lexicon adds four line breaks without changing grapheme boundaries.
 expect {
 	source = "กรุณาชำระเงินภายในวันนี้"
 	base = KernelUnicode.analyze(source, KernelUnicode.default_limits)?

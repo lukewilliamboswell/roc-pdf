@@ -80,5 +80,6 @@ build_minimal_pdf = |_| {
 	Ok(bytes)
 }
 
-# The tagged-visual evidence package links the private analytical geometry kernel.
+## A quarter turn followed by translation maps the tagged point to (2000,
+## 9000).
 expect Fixture.geometry_probe({ x: 2000, y: 3000 }) == { x: 2000, y: 9000 }

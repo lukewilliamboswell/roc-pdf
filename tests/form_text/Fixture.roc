@@ -486,9 +486,24 @@ list_at = |items, index| match items.get(index) {
 	}
 }
 
-# Text painted inside a meaningful form keeps its run, mapping, ActualText,
-# and font behavior while the form's own dictionary carries the font.
+## A tagged form owns its font resource and preserves ActualText and CID
+## mappings.
 expect {
 	result = Fixture.text_form(0)?
-	result.work.get(0) == Ok(1) and result.work.get(1) == Ok(1) and result.work.get(2) == Ok(1) and result.work.get(4) == Ok(1) and result.work.get(12) == Ok(8) and result.work.get(19) == Ok(2)
+	actual = {
+		authored_forms: result.work.get(0)?,
+		canonical_forms: result.work.get(1)?,
+		semantic_placements: result.work.get(2)?,
+		text_forms: result.work.get(4)?,
+		mappings: result.work.get(12)?,
+		rejections: result.work.get(19)?,
+	}
+	actual == {
+		authored_forms: 1,
+		canonical_forms: 1,
+		semantic_placements: 1,
+		text_forms: 1,
+		mappings: 8,
+		rejections: 2,
+	}
 }

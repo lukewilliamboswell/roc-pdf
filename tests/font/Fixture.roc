@@ -294,17 +294,19 @@ list_at = |items, index| match items.get(index) {
 	Ok(value) => value
 }
 
+## Font inspection reports all twelve counters for the built-in face.
 expect {
 	result = Fixture.font_inspection(0)?
 	result.work.len() == 12
 }
 
+## Font planning reports all twelve counters for the built-in face.
 expect {
 	result = Fixture.font_planning(0)?
 	result.work.len() == 12
 }
 
-# Invalid caller bytes fail without returning a usable face or registry.
+## Twelve zero bytes cannot register a face.
 expect match Font.Registry.empty.register({ bytes: List.repeat(0, 12), registration: { provision: BuiltIn, scripts: [Font.Script.from_iso15924("Latn")] }, limits: Font.ValidationLimits.default }) {
 	Err(UnsupportedFormat(0)) => True
 	_ => False
