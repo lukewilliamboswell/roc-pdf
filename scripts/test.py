@@ -948,6 +948,11 @@ def roc_version_matches_pin(pinned_roc: str, actual_roc: str) -> bool:
 
 
 def self_test_roc_version_pin() -> None:
+    if not roc_version_matches_pin("0.1.0", "Roc compiler version 0.1.0"):
+        raise SystemExit("Roc version verifier rejected the numbered release")
+    for other in ("0.1", "0.1.1", "0.1.0-rc1", "nightly-2026-08-18-e9be50a"):
+        if roc_version_matches_pin("0.1.0", f"Roc compiler version {other}"):
+            raise SystemExit(f"Roc version verifier accepted {other} for a numbered pin")
     for pin in ("nightly-2026-08-18-e9be50a", "nightly-2026-August-05-24f0b47"):
         if not roc_version_matches_pin(pin, f"Roc compiler version {pin}"):
             raise SystemExit("Roc version verifier rejected the nightly tag identity")
@@ -1756,6 +1761,13 @@ def validation_phase_plan(suite: TestSuite, jobs: int) -> tuple[ValidationPlan, 
         | {group.source for group in suite.groups if any(case.group == group.name for case in suite.cases)},
         jobs,
     )
+    # A documented skip can outlive the import that justified it. Compare
+    # against every source independently of the chosen roots.
+    covered = {module for task in plan.tasks for module in task.covers}
+    missing = [relative(source) for source in suite.validation_sources
+               if source not in covered and has_expect(source)]
+    if missing:
+        raise SystemExit(f"No roc test root reaches expectations in {', '.join(sorted(missing))}")
     for task in plan.tasks:
         if task.action == "test":
             log(
@@ -1823,6 +1835,8 @@ def run_suite(
                 "host.zig",
                 "retention_host.zig",
                 "roc_platform_abi.zig",
+                "roc_retention_abi.zig",
+                "build.zig.zon",
                 cwd=TEST_PLATFORM,
             )
         command(

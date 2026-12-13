@@ -227,7 +227,8 @@ Theme := {
 	## rows' outer boxes, so it must fit in the cell padding and in half
 	## the row gap. Both are layout decoration artifacts painted after the
 	## text, like the other rules. Their outer half-gap footprint participates
-	## in page fitting; invalid widths report `layout.table_rule`.
+	## in page fitting. Use nonnegative padding, gaps and rule widths.
+	## Invalid widths report `layout.table_rule`.
 	TableStyle := {
 		body_fills : BodyFills ?? {},
 		body_rule : TableRule ?? NoRule,
@@ -401,19 +402,19 @@ resolve_face = |theme, choice| match choice {
 	ThemeFace => theme.face
 }
 
-# Every nested field default is its type's own defaults (`?? {}`), so a
-# partial nested literal and an omitted field agree: the one exception
-# would be a field default of `X.{ ... }` that differs from `X.{}`.
+## Every nested field default is its type's own defaults (`?? {}`), so a
+## partial nested literal and an omitted field agree: the one exception
+## would be a field default of `X.{ ... }` that differs from `X.{}`.
 expect {
 	theme = Theme.{}
 	inline = theme.inline
 	theme.body == Theme.BodyStyle.{} and theme.title == Theme.TitleStyle.{} and theme.headings == Theme.Headings.{} and theme.headings.all == Theme.HeadingStyle.{} and theme.inline == Theme.InlineRoles.{} and inline.code == Theme.InlineStyle.{} and inline.emphasis == Theme.InlineStyle.{} and inline.quote == Theme.InlineStyle.{} and inline.strong == Theme.InlineStyle.{} and theme.link == Theme.LinkStyle.{} and theme.table == Theme.TableStyle.{} and theme.table.body_fills == Theme.BodyFills.{} and theme.page_margin == Theme.PageMargin.{} and Theme.Scope.{} == { code: Inherited, emphasis: Inherited, link: Inherited, quote: Inherited, strong: Inherited, text: Inherited }
 }
 
-# The versioned built-in values: 11/14 pt body, 24/28 pt title, 15/18 pt
-# headings in black in the packaged face, 72 pt margins, 8 pt paragraph
-# spacing, 18 pt list indent, 4 pt cell padding and row gap, and a
-# 0.5 pt black rule under table headers.
+## The versioned built-in values: 11/14 pt body, 24/28 pt title, 15/18 pt
+## headings in black in the packaged face, 72 pt margins, 8 pt paragraph
+## spacing, 18 pt list indent, 4 pt cell padding and row gap, and a
+## 0.5 pt black rule under table headers.
 expect {
 	theme = Theme.default
 	black = Srgb(Rgb({ blue: 0, green: 0, red: 0 }))
@@ -424,8 +425,8 @@ expect {
 	body == { color: black, font: face, leading: Layout.Unit.points(14), size: Layout.Unit.points(11) } and title == { color: black, font: face, leading: Layout.Unit.points(28), size: Layout.Unit.points(24) } and heading == { color: black, font: face, leading: Layout.Unit.points(18), size: Layout.Unit.points(15) } and theme.page_margin == { bottom: Layout.Unit.points(72), left: Layout.Unit.points(72), right: Layout.Unit.points(72), top: Layout.Unit.points(72) } and theme.paragraph_spacing == Layout.Unit.points(8) and theme.bullet_indent == Layout.Unit.points(18) and theme.table.cell_padding == Layout.Unit.points(4) and theme.table.row_gap == Layout.Unit.points(4) and theme.table.rule == Rule({ color: black, width: Layout.Unit.millipoints(500) }) and theme.font_selection == StyleFaces
 }
 
-# One heading level's own style replaces `all` for that level alone, and
-# a style's `ThemeFace` resolves to the theme's face.
+## One heading level's own style replaces `all` for that level alone, and
+## a style's `ThemeFace` resolves to the theme's face.
 expect {
 	theme : Theme
 	theme = { face: Font.FaceId.from_index(2), headings: { all: { size: 16 }, h2: Own({ size: 20, face: Face(Font.FaceId.from_index(5)) }) } }
@@ -434,8 +435,8 @@ expect {
 	h1.size == Layout.Unit.points(16) and h1.font == Font.FaceId.from_index(2) and h2.size == Layout.Unit.points(20) and h2.font == Font.FaceId.from_index(5) and h2.leading == Layout.Unit.points(18)
 }
 
-# A partial nested literal takes its own type's defaults, not a base
-# theme's values; `{ ..base.body, ... }` keeps them.
+## A partial nested literal takes its own type's defaults, not a base
+## theme's values; `{ ..base.body, ... }` keeps them.
 expect {
 	base : Theme
 	base = { body: { size: 12, leading: 16 } }
@@ -444,6 +445,7 @@ expect {
 	reset.body.size == Layout.Unit.points(11) and kept.body.size == Layout.Unit.points(12) and kept.body.leading == Layout.Unit.points(20)
 }
 
+## Apply body style defaults independently of caller overrides.
 expect {
 	theme : Theme
 	theme = { body: { size: 11, leading: 15 }, furniture: Own({ size: 8, leading: 10, face: Face(Font.FaceId.from_index(2)) }) }

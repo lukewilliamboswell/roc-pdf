@@ -234,7 +234,7 @@ tabs_key = Str.to_utf8("Tabs")
 standard_namespace : List(U8)
 standard_namespace = Str.to_utf8("http://iso.org/pdf2/ssn")
 
-# Each range's edges, adjacent non-PUA values and original UTF-8 offsets.
+## Each range's edges, adjacent non-PUA values and original UTF-8 offsets.
 expect {
 	KernelPdfUa2.private_use_offset("e\u(D7FF)\u(F900)\u(E000)") == PrivateUse(7)
 		and KernelPdfUa2.private_use_offset("\u(F8FF)") == PrivateUse(0)

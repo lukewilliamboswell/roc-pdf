@@ -829,8 +829,8 @@ verify_committed_anchors = |proof, fragments, rects, occurrences| {
 	Ok({})
 }
 
-# Printed references and final destinations share committed physical anchors.
-# Literal clusters may coalesce into a wider run without moving that point.
+## Printed references and final destinations share committed physical anchors.
+## Literal clusters may coalesce into a wider run without moving that point.
 expect {
 	registry = KernelNavigation.Registry.build([{ anchor: Semantics.OccurrenceId.from_index(0), name: "chapter", target: Semantics.NodeId.from_index(0) }], { forms: 0, nodes: 1, occurrences: 1, pages: 1, semantic_annotations: 0 }, KernelNavigation.standard_limits)?
 	labels = KernelNavigation.LabelPlan.build([], 1, KernelNavigation.standard_limits)?

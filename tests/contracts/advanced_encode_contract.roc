@@ -6,7 +6,7 @@ app [main!] {
 import pdf.Encode
 import pdf.Metadata
 
-# Authored metadata makes timestamps and identifier derivation explicit.
+## Authored metadata makes timestamps and identifier derivation explicit.
 expect {
 	metadata : Metadata.Logical
 	metadata = {
@@ -20,8 +20,8 @@ expect {
 	metadata.created == Omitted and metadata.identifier == Derived
 }
 
-# Canonical byte policy is fixed rather than supplied through Pdf.Options;
-# `Pdf.Options.compression` selects only which stream preset applies.
+## Canonical byte policy is fixed rather than supplied through Pdf.Options;
+## `Pdf.Options.compression` selects only which stream preset applies.
 expect {
 	policy : Encode.Policy
 	policy = Encode.canonical
@@ -37,4 +37,4 @@ expect {
 }
 
 main! : List(Str) => { bytes : List(U8), work : List(U64) }
-main! = |_| { bytes: [], work: [] }
+main! = |_args| { bytes: [], work: [] }

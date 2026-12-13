@@ -84,7 +84,7 @@ object_id = |number| match KernelObject.ObjectId.from_number(number) {
 objects_per_font : U64
 objects_per_font = 7
 
-# Font identities append after the complete tagged-visual plan and move only xref.
+## Font identities append after the complete tagged-visual plan and move only xref.
 expect {
 	pipeline = KernelPipelineFixture.pipeline({})?
 	base = pipeline.objects
@@ -106,8 +106,8 @@ list_at = |items, index| match items.get(index) {
 	Ok(value) => value
 }
 
-# Contentless source pages do not invent an unused font. An empty font plan
-# preserves every base identity and leaves xref directly after that base.
+## Contentless source pages do not invent an unused font. An empty font plan
+## preserves every base identity and leaves xref directly after that base.
 expect {
 	pipeline = KernelPipelineFixture.pipeline({})?
 	base = pipeline.objects

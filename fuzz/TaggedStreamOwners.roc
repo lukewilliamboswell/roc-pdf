@@ -1,3 +1,6 @@
+import Search
+import star.Target
+import star.Model
 import pdf.KernelContent
 import pdf.KernelFixture
 import pdf.KernelScene
@@ -6,14 +9,32 @@ import pdf.KernelTagged
 import pdf.Scene
 import pdf.Semantics
 
-TaggedStreamOwners := [].{}
+TaggedStreamOwners :: [].{
+	target : Target
+	target = search.target()
+}
 
-# The valid pair reuses MCID zero without sharing a ParentTree row. The
-# negative twins use the same in-range stream IDs and even the same counts
-# per stream in the swapped case. Only the page-to-stream link differs.
-expect agrees([0, 0, 1])
-expect agrees([0, 0, 0])
-expect agrees([1, 0, 0])
+# Each of the three fragments can name either in-range stream. The first
+# mismatch must follow page paint order even when both pages have the
+# correct total number of fragment owners (ISO 32000-2:2020 §14.7.5).
+machine : Model.Machine(List(U64), U64)
+machine = {
+	init: [],
+	enabled: |streams| if (streams.len() < 3) [0, 1] else [],
+	step: |streams, stream| streams.append(stream),
+	rules: [
+		Model.always("MCIDs and rejection locations follow page paint order", |streams| streams.len() < 3 or agrees(streams)),
+		Model.sometimes("both pages use MCID zero", |streams| streams == [0, 0, 1]),
+		Model.sometimes("all fragments claim the first stream", |streams| streams == [0, 0, 0]),
+		Model.sometimes("swapped owners preserve the per-stream counts", |streams| streams == [1, 0, 0]),
+	],
+}
+
+search : Search(List(U64), U64)
+search = { name: "roc-pdf-model-tagged-stream-owners", machine, depth: 4 }
+
+## All eight stream assignments preserve paint order or identify the invalid fragment.
+expect search.coverage() == { states: 15, steps: 14, depth: 3, goals: 3 }
 
 # Paint order deliberately differs from the fragment arena and logical order.
 # The authored page paint lists supply the expected stream keys and each MCID

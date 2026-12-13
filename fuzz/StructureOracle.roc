@@ -510,7 +510,7 @@ inflate = |bytes, start, length| {
 		return Err(Malformed)
 	}
 	raw = bytes.sublist({ start: start + 2, len: length - 6 })
-	decoded = Deflate.decompress(raw) ? |_| Malformed
+	decoded = Deflate.decompress(raw, {}) ? |_| Malformed
 	if read_big_endian(bytes, start + length - 4, 4) != adler32(decoded) {
 		return Err(Malformed)
 	}
@@ -1391,32 +1391,26 @@ corrupted = |bytes, index| {
 	list_put(bytes, index, if (byte == 48) 49 else 48)
 }
 
-# The positive expects pin the oracle against real emitter output rather than a
-# hand-written sample: a facade document with no visible content, a document
-# whose content stream is deflated, and a document carrying a JPEG image and an
-# unfiltered ICC profile. Committed snapshots are used rather than documents
-# generated here so no part of the emitter runs at compile time;
-# `fuzz/FacadeStructure.roc` generates documents at run time.
+## The committed blank document passes structural checks.
 expect StructureOracle.check(blank_document) == Ok({})
+
+## The committed document with a deflated content stream passes structural checks.
 expect StructureOracle.check(deflate_document) == Ok({})
+
+## The committed JPEG and ICC document passes structural checks.
 expect StructureOracle.check(image_document) == Ok({})
 
-## An oracle that never rejects is worthless, so these prove that it does.
-## `scripts/check_pdf_structure.py --self-test` exists for the same reason.
-
-# Moving the last digit of the `startxref` offset points it at bytes that are
-# not the cross-reference object header.
+## Changing the final startxref digit invalidates the object offset.
 expect StructureOracle.check(corrupted(blank_document, blank_document.len() - 8)) != Ok({})
 
-# Dropping the final newline destroys the `%%EOF\n` marker.
+## Dropping the final newline breaks the end-of-file marker.
 expect StructureOracle.check(blank_document.sublist({ start: 0, len: blank_document.len() - 1 })) == Err(BadEndOfFile)
 
-# The first top-level object always starts at offset fifteen, so renumbering
-# its header makes the recorded offset describe a different object than the
-# one it indexes.
+## Renumbering the first object breaks its cross-reference entry.
 expect StructureOracle.check(corrupted(blank_document, 15)) != Ok({})
 
-# Corrupting the header, and the empty document, are both rejected before any
-# parsing begins.
+## A corrupt header fails before object parsing.
 expect StructureOracle.check(corrupted(blank_document, 1)) == Err(BadHeader)
+
+## An empty byte list is too short to be a PDF.
 expect StructureOracle.check([]) == Err(TooShort)

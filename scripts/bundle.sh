@@ -23,9 +23,8 @@ while (($# > 0)); do
 done
 
 pinned_roc="$(sed -n '1p' "$root_dir/.roc-version")"
-pinned_revision="${pinned_roc##*-}"
 actual_roc="$("$roc_bin" version)"
-if [[ "$actual_roc" != *"$pinned_roc"* && "$actual_roc" != *"$pinned_revision"* ]]; then
+if [[ "$actual_roc" != "Roc compiler version $pinned_roc" ]]; then
     echo "ERROR: repository requires $pinned_roc, got '$actual_roc'" >&2
     exit 1
 fi

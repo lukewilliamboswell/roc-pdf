@@ -1,3 +1,5 @@
+import Search
+import star.Target
 import star.Model
 import pdf.Color
 import pdf.KernelColor
@@ -9,7 +11,10 @@ import pdf.KernelSrgbProfile
 import pdf.Scene
 import pdf.Semantics
 
-FormAmbientTransparencyModel := [].{}
+FormAmbientTransparencyModel :: [].{
+	target : Target
+	target = search.target()
+}
 
 Ambient : [Alpha, Mask, AlphaAndMask]
 
@@ -171,7 +176,8 @@ limits = KernelForm.Limits.make({
 	max_recipe_bytes: 1024,
 })
 
-expect {
+fixture : Model.Machine(World, Action)
+fixture = {
 	colors = KernelColor.Plan.build(
 		{ profiles: [KernelSrgbProfile.profile(0, 0)], spaces: [{ id: Color.SpaceId.from_index(0), space: Srgb(Color.ProfileId.from_index(0)) }], tags: KernelSrgbProfile.tags },
 		KernelColor.Limits.make({ max_icc_bytes: KernelSrgbProfile.byte_count, max_profiles: 1, max_spaces: 1, max_tags: KernelSrgbProfile.tag_count }),
@@ -181,9 +187,11 @@ expect {
 		colors,
 		KernelImage.Limits.make({ max_decoded_bytes: 0, max_encoded_bytes: 0, max_height: 0, max_markers: 0, max_resources: 0, max_width: 0 }),
 	) ?? crash "invalid empty image fixture"
-	report = Model.explore(machine({ colors, images }), { depth: 4, key: |world| world, verify: EveryStep })
-	if report.verdict != Holds(Exhausted) {
-		crash "${Model.explain(report)} ${Str.inspect(report.verdict)}"
-	}
-	report.states == 64 and report.steps == 63 and report.depth == 3 and report.reached.len() == 4
+	machine({ colors, images })
 }
+
+search : Search(World, Action)
+search = { name: "roc-pdf-model-form-ambient-transparency", machine: fixture, depth: 4 }
+
+## Form transparency follows each invocation path.
+expect search.coverage() == { states: 64, steps: 63, depth: 3, goals: 4 }

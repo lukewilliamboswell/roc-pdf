@@ -1066,7 +1066,7 @@ list_set = |items, index, value| match items.set(index, value) {
 initial_capacity : U64
 initial_capacity = 1024
 
-# Adjustment rounding is floor(n / d + 1/2) for both signs.
+## Adjustment rounding is floor(n / d + 1/2) for both signs.
 expect round_half_up(5, 10) == Ok(1) and
 	round_half_up(-5, 10) == Ok(0) and
 		round_half_up(-6, 10) == Ok(-1) and
@@ -1074,9 +1074,9 @@ expect round_half_up(5, 10) == Ok(1) and
 				round_half_up(-15, 10) == Ok(-1) and
 					round_half_up(0, 7) == Ok(0)
 
-# Check the postcondition directly without dividing or using another
-# rounding function. Subtracting the returned number of size steps must
-# leave a position between -1/2 (included) and +1/2 (excluded).
+## Check the postcondition directly without dividing or using another
+## rounding function. Subtracting the returned number of size steps must
+## leave a position between -1/2 (included) and +1/2 (excluded).
 expect {
 	var $within_half_step = True
 	var $size = 1.I64
@@ -1085,7 +1085,7 @@ expect {
 		while $within_half_step and $distance <= 256 {
 			steps = round_half_up($distance, $size)?
 			twice_error = ($distance - steps * $size) * 2
-			$within_half_step = twice_error >= -$size and twice_error < $size
+			$within_half_step = twice_error >= 0 - $size and twice_error < $size
 			$distance = $distance + 1
 		}
 		$size = $size + 1
@@ -1093,13 +1093,13 @@ expect {
 	$within_half_step
 }
 
-# One-digit adjustments print as canonical decimals.
+## One-digit adjustments print as canonical decimals.
 expect append_adjustment([], -3, 16) == Ok(Str.to_utf8("-0.3")) and
 	append_adjustment([], 25, 16) == Ok(Str.to_utf8("2.5")) and
 		append_adjustment([], 40, 16) == Ok(Str.to_utf8("4"))
 
-# Explicit replacement intervals preserve UTF-8 boundaries and share the
-# cumulative scalar budget. Splitting a label emits its separator once.
+## Explicit replacement intervals preserve UTF-8 boundaries and share the
+## cumulative scalar budget. Splitting a label emits its separator once.
 expect {
 	first = actual_text_slice("pré-2 ", Semantics.IndexRange.from_start_and_length({ start: 0, length: 5 }), 0, 6, 0)?
 	last = actual_text_slice("pré-2 ", Semantics.IndexRange.from_start_and_length({ start: 5, length: 2 }), 4, 6, 1)?

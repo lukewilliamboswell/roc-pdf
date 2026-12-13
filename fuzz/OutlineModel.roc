@@ -1,3 +1,5 @@
+import Search
+import star.Target
 import star.Model
 import pdf.KernelObject
 import pdf.KernelOutline
@@ -5,7 +7,10 @@ import pdf.Document
 import pdf.Pdf
 import StructureOracle
 
-OutlineModel := [].{}
+OutlineModel :: [].{
+	target : Target
+	target = search.target()
+}
 
 Entry : { depth : U64, open : Bool }
 
@@ -55,13 +60,11 @@ machine = {
 	],
 }
 
-expect {
-	report = Model.explore(machine, { depth: 6, key: |entries| entries, verify: EveryStep })
-	if report.verdict != Holds(Exhausted) {
-		crash "${Model.explain(report)} ${Str.inspect(report.verdict)}"
-	}
-	report.states == 1587 and report.steps == 1586 and report.depth == 5 and report.reached.len() == 2
-}
+search : Search(List(Entry), Entry)
+search = { name: "roc-pdf-model-outline", machine, depth: 6 }
+
+## Outline links and signed visible counts agree with the authored forest.
+expect search.coverage() == { states: 1587, steps: 1586, depth: 5, goals: 2 }
 
 agrees : List(Entry) -> Bool
 agrees = |entries| {
@@ -69,7 +72,7 @@ agrees = |entries| {
 	candidates = indices.map(
 		|index| {
 			entry = at(entries, index)
-			KernelOutline.Entry.make({ depth: entry.depth, open: entry.open, title: title(index), target: TargetValue(target(index)) })
+			KernelOutline.Entry.make({ depth: entry.depth, open: entry.open, title: title(index), target: TargetValue(target_value(index)) })
 		},
 	)
 	limits = KernelOutline.Limits.make({ max_depth: 3, max_entries: 5, text_string_count: 5, value_count: 5 })
@@ -149,7 +152,7 @@ agrees_on_item = |plan, entries, indices, parents, index| {
 	}
 	matches_target = match item.target() {
 		NoTarget => False
-		TargetValue(id) => id == target(index)
+		TargetValue(id) => id == target_value(index)
 	}
 	item.id().index() == index and item.title() == title(index) and matches_target and
 		actual_parent == parent and matches_count and
@@ -176,15 +179,17 @@ indices_for = |length| {
 
 title = KernelObject.TextStringId.from_index
 
-target = KernelObject.ValueId.from_index
+target_value = KernelObject.ValueId.from_index
 
 at = |items, index| items.get(index) ?? crash "outline model index escaped"
 
-# The initial state of a leaf is irrelevant because its dictionary never
-# serializes a nonzero Count. A hidden open branch still supplies an open item,
-# so the outline root records the one currently visible top-level entry.
+## A single leaf needs no root count.
 expect observed_root([{ depth: 0, open: True }]) == Ok(NoCount)
+
+## A closed branch with only an open leaf needs no root count.
 expect observed_root([{ depth: 0, open: False }, { depth: 1, open: False }, { depth: 2, open: True }]) == Ok(NoCount)
+
+## A hidden open branch leaves one visible top-level entry.
 expect observed_root([{ depth: 0, open: False }, { depth: 1, open: True }, { depth: 2, open: True }]) == Ok(Count(1))
 
 observed_root : List(Entry) -> Try([NoCount, Count(U64)], [OutputFailed, StructureFailed(StructureOracle.Failure)])

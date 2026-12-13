@@ -1144,41 +1144,93 @@ list_at = |items, index| match items.get(index) {
 	}
 }
 
-# The showcase collapses six non-opaque groups over 0.5-equivalent products
-# into one canonical state, keeps four distinct states, normalizes the
-# opaque identity away, and emits identical bytes for both authored orders.
+## Equivalent opacity products share a state and opaque groups need no state.
 expect {
 	result = Fixture.scenario("showcase", 0)?
-	result.work.get(0) == Ok(10) and result.work.get(1) == Ok(9) and result.work.get(2) == Ok(1) and result.work.get(4) == Ok(4) and result.work.get(5) == Ok(5) and result.work.get(8) == Ok(1) and result.work.get(9) == Ok(1)
+	actual = {
+		opacity_commands: result.work.get(0)?,
+		opacity_groups: result.work.get(1)?,
+		opaque_normalized: result.work.get(2)?,
+		canonical_ext_g_states: result.work.get(4)?,
+		deduplicated_opacity_groups: result.work.get(5)?,
+		transparency_page_groups: result.work.get(8)?,
+		isolated_canonical_forms: result.work.get(9)?,
+	}
+	actual == {
+		opacity_commands: 10,
+		opacity_groups: 9,
+		opaque_normalized: 1,
+		canonical_ext_g_states: 4,
+		deduplicated_opacity_groups: 5,
+		transparency_page_groups: 1,
+		isolated_canonical_forms: 1,
+	}
 }
 
-# Shared constants collapse to one canonical ExtGState.
+## Repeated opacity values share one ExtGState.
 expect {
 	result = Fixture.scenario("share", 5)?
-	result.work.get(1) == Ok(5) and result.work.get(4) == Ok(1) and result.work.get(5) == Ok(4) and result.work.get(10) == Ok(1)
+	actual = {
+		opacity_groups: result.work.get(1)?,
+		canonical_ext_g_states: result.work.get(4)?,
+		deduplicated_opacity_groups: result.work.get(5)?,
+		state_objects: result.work.get(10)?,
+	}
+	actual == {
+		opacity_groups: 5,
+		canonical_ext_g_states: 1,
+		deduplicated_opacity_groups: 4,
+		state_objects: 1,
+	}
 }
 
-# Distinct constants stay distinct canonical states and objects.
+## Distinct opacity values retain separate state objects.
 expect {
 	result = Fixture.scenario("states", 5)?
-	result.work.get(4) == Ok(5) and result.work.get(5) == Ok(0) and result.work.get(10) == Ok(5)
+	actual = {
+		canonical_ext_g_states: result.work.get(4)?,
+		deduplicated_opacity_groups: result.work.get(5)?,
+		state_objects: result.work.get(10)?,
+	}
+	actual == {
+		canonical_ext_g_states: 5,
+		deduplicated_opacity_groups: 0,
+		state_objects: 5,
+	}
 }
 
-# A nested chain records its depth and its distinct effective products.
+## Four nested groups yield four distinct effective opacity values.
 expect {
 	result = Fixture.scenario("nest", 4)?
-	result.work.get(6) == Ok(4) and result.work.get(3) == Ok(4) and result.work.get(4) == Ok(4)
+	actual = {
+		max_opacity_depth: result.work.get(6)?,
+		distinct_opacity_values: result.work.get(3)?,
+		canonical_ext_g_states: result.work.get(4)?,
+	}
+	actual == {
+		max_opacity_depth: 4,
+		distinct_opacity_values: 4,
+		canonical_ext_g_states: 4,
+	}
 }
 
-# Per-form opacity over one shared constant keeps one canonical state while
-# forms and their state edges scale.
+## Three forms each reference the same opacity state.
 expect {
 	result = Fixture.scenario("forms", 3)?
-	result.work.get(4) == Ok(1) and result.work.get(25) == Ok(3) and result.work.get(14) == Ok(3)
+	actual = {
+		canonical_ext_g_states: result.work.get(4)?,
+		canonical_forms: result.work.get(25)?,
+		opacity_groups: result.work.get(14)?,
+	}
+	actual == {
+		canonical_ext_g_states: 1,
+		canonical_forms: 3,
+		opacity_groups: 3,
+	}
 }
 
-# Every negative twin is rejected and no plan escapes.
+## All twelve invalid transparency inputs fail before planning completes.
 expect {
 	result = Fixture.atomic_negatives(1)?
-	result.work.get(0) == Ok(12) and result.work.get(1) == Ok(0)
+	result.work.take_first(2) == [12, 0]
 }

@@ -71,11 +71,11 @@ Metadata :: [].{
 	}
 }
 
-# Canonical metadata never obtains an implicit timestamp.
+## Canonical metadata never obtains an implicit timestamp.
 expect Metadata.canonical.timestamps == ExplicitOrOmitted
 
-# Canonical metadata orders properties independently of map iteration.
+## Canonical metadata orders properties independently of map iteration.
 expect Metadata.canonical.property_order == NamespaceUriThenLocalName
 
-# The metadata title is required independently of a visible title.
+## The metadata title is required independently of a visible title.
 expect Metadata.authoring.visible_title == AuthoredWhenPresent

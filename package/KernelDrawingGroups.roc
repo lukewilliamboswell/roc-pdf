@@ -19,6 +19,7 @@ KernelDrawingGroups :: [].{
 	}
 }
 
+## Reject coordinate sums outside the drawing bounds, including integer overflow.
 expect {
 	room = 5 * KernelDrawingGroups.coordinate_bound
 	last = I64.highest - room

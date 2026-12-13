@@ -94,16 +94,14 @@ list_at = |items, index| match items.get(index) {
 	Ok(value) => value
 }
 
-# The selected Latin default language system exposes `ccmp`, whose Type-4
-# lookup 4 proves the exact A + grave -> glyph 5 relationship. This validates
-# the prerequisite without pretending that this font has an `fi` `liga` rule.
+## Latin ccmp lookup 4 combines A and a grave accent into glyph 5.
 expect {
 	work = GsubFixture.validation_work({})?
 	work == [4, 2, 37, 2, 2, 61, 23, 19]
 }
 
-# The returned value is the durable stage fact. It records all selection
-# inputs, rather than leaving a later advanced-run stage to rediscover them.
+## The GSUB result records the script, language, feature, lookup and both sides
+## of the substitution.
 expect {
 	font = fixture_font({})?
 	request = fixture_request(font)?
@@ -118,8 +116,7 @@ expect {
 	}
 }
 
-# An otherwise valid lookup whose declared output glyph is wrong is rejected
-# before any advanced run, scene, or object plan can exist.
+## A lookup with a mismatched output glyph cannot validate a ligature.
 expect {
 	font = fixture_font({})?
 	request = fixture_request(font)?
@@ -129,9 +126,7 @@ expect {
 	}
 }
 
-# A corrupt GSUB header is rejected at this boundary, independently of the
-# earlier sfnt-directory inspection. No malformed lookup becomes a shaping
-# fact merely because the outer font was once inspected successfully.
+## A valid sfnt directory cannot hide a corrupt GSUB header.
 expect {
 	font = fixture_font({})?
 	table = find_gsub(font.tables)?

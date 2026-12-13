@@ -625,21 +625,21 @@ list_set = |items, index, value| match items.set(index, value) {
 	}
 }
 
-# A four-node fan plans its shared dependencies first, keeps one direct root
-# entry, and copies no payload bytes.
+## A four-node fan plans its shared dependencies first, keeps one direct root
+## entry, and copies no payload bytes.
 expect {
 	result = Fixture.resource_plan("fan", 4)?
 	result.work == [4, 3, 1, 8, 6, 13, 4, 1, 3, 4, 32, 0, 0, 0, 0, 0, 0, 4, 0, 32, 0, 3, 13, 0]
 }
 
-# A forced collision bucket merges only exactly equal payloads.
+## A hash collision merges only byte-identical payloads.
 expect {
 	result = Fixture.collision_plan(4)?
-	result.work.get(11) == Ok(4) and result.work.get(17) == Ok(2) and result.work.get(18) == Ok(2)
+	result.work.get(11)? == 4 and result.work.get(17)? == 2 and result.work.get(18)? == 2
 }
 
-# Every negative twin is rejected and no plan escapes.
+## All 18 invalid resource graphs fail before planning completes.
 expect {
 	result = Fixture.atomic_negatives(1)?
-	result.work.get(0) == Ok(18) and result.work.get(1) == Ok(0)
+	result.work.take_first(2) == [18, 0]
 }

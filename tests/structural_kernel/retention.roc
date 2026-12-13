@@ -14,9 +14,12 @@ main! : List(Str) => {
 	work : List(U64),
 }
 main! = |args| {
-	fill = match args.get(1) {
-		Ok(value) => U8.from_str(value) ?? 32
-		Err(OutOfBounds) => 32
+	fill = match args {
+		[_, value] => match U8.from_str(value) {
+			Ok(byte) => byte
+			Err(_) => crash "retention: expected a single byte value"
+		}
+		_ => crash "retention: missing or extra fill argument"
 	}
 	Fixture.retention_probe(fill)
 }

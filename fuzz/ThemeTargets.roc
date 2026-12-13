@@ -1,4 +1,4 @@
-import pdf.Color
+import OutputOracle
 import pdf.Document
 import pdf.Layout
 import pdf.Pdf
@@ -56,10 +56,8 @@ ThemeTargets :: [].{
 
 		match (Pdf.to_bytes_with(document, options), Pdf.to_bytes_with(document, options)) {
 
-			## Transactional failure is an ordinary outcome, but it must repeat
-			## and it must agree across both entrypoints.
-			(Err(_), Err(_)) => match Pdf.to_chunks_with(document, options) {
-				Err(_) => True
+			(Err(first), Err(second)) => match Pdf.to_chunks_with(document, options) {
+				Err(chunked) => OutputOracle.same_rejection(first, second) and OutputOracle.same_rejection(first, chunked)
 				Ok(_) => False
 			}
 			(Ok(first), Ok(second)) => {
@@ -106,9 +104,7 @@ unit_for = |choice| Layout.Unit.from_raw(
 ## page width.
 options_for : ThemeTargets.Input -> Pdf.Options
 options_for = |input| {
-	black = Color.srgb8({ blue: 0, green: 0, red: 0 })
-	face = Theme.body_font(Theme.default)
-	styled = Theme.{ body: { color: black, face: Face(face), leading: unit_for(input.body_leading), size: unit_for(input.body_size) }, headings: { all: { color: black, face: Face(face), leading: unit_for(input.heading_leading), size: unit_for(input.heading_size) } }, title: { color: black, face: Face(face), leading: unit_for(input.title_leading), size: unit_for(input.title_size) } }
+	styled = Theme.{ body: { leading: unit_for(input.body_leading), size: unit_for(input.body_size) }, headings: { all: { leading: unit_for(input.heading_leading), size: unit_for(input.heading_size) } }, title: { leading: unit_for(input.title_leading), size: unit_for(input.title_size) } }
 	spaced = {
 		..styled,
 		bullet_indent: unit_for(input.bullet_indent),
@@ -129,11 +125,7 @@ options_for = |input| {
 		{ ..base, page_size: Letter }
 	}
 
-	## Standard and Archive both lay out and seal; Archive additionally runs
-	## static PDF/A-4 profile and lowered-plan validation, so extreme themes
-	## exercise the whitelist as well. AccessibleArchive is still an
-	## unavailable capability that rejects before layout; the contract that it
-	## is a stable typed rejection rather than a crash is held here too.
+	## Exercise the profile checks as well as standard layout.
 	match input.profile % 3 {
 		0 => { ..sized, profile: Standard }
 		1 => { ..sized, profile: Archive }
@@ -153,19 +145,15 @@ drain : Pdf.Encode -> List(U8)
 drain = |encoder| {
 	var $encoder = encoder
 	var $bytes = []
-	var $done = False
-	while $done == False {
+	while True {
 		match Pdf.next_chunk($encoder) {
-			Done => {
-				$done = True
-			}
+			Done => return $bytes
 			Emit(chunk, next) => {
 				$bytes = append_all($bytes, chunk)
 				$encoder = next
 			}
 		}
 	}
-	$bytes
 }
 
 block_for : ThemeTargets.Block -> Document.Block
@@ -203,8 +191,8 @@ sample_blocks = [
 	{ items: ["first bullet", "second bullet"], kind: 3, level: 0, text: "" },
 ]
 
-## An ordinary theme in ladder terms: 14pt leading over 11pt body, 18/15 for
-## headings, 28-ish leading over 24pt titles, and 72pt margins.
+## An ordinary theme in ladder terms: 14pt leading over 11pt body, 18/14 for
+## headings, 24pt leading over 24pt titles, and 72pt margins.
 ordinary_input : ThemeTargets.Input
 ordinary_input = {
 	blocks: sample_blocks,
@@ -212,7 +200,7 @@ ordinary_input = {
 	body_size: 6,
 	bullet_indent: 8,
 	heading_leading: 8,
-	heading_size: 9,
+	heading_size: 7,
 	margin_bottom: 10,
 	margin_left: 10,
 	margin_right: 10,
@@ -225,29 +213,38 @@ ordinary_input = {
 	title_size: 9,
 }
 
-# The ordinary theme is the control: whatever the extremes below do, the
-# everyday case still satisfies the same contracts.
+## The ordinary theme must reach both emitters.
+expect {
+	doc = Pdf.document({ contents: sample_blocks.map(block_for), language: "en-AU", title: ordinary_input.title })
+	bytes = Pdf.to_bytes_with(doc, options_for(ordinary_input))?
+	bytes.len() > 0
+}
+
+## A short leading must give a stable authoring error.
+expect ThemeTargets.theme_output({ ..ordinary_input, body_leading: 5 })
+
+## A bullet indent wider than the body must give a stable authoring error.
+expect ThemeTargets.theme_output({ ..ordinary_input, bullet_indent: 11 })
+
+## The ordinary theme produces a stable result.
 expect ThemeTargets.theme_output(ordinary_input)
 
-# The minimized October 14 fuzz failure: two negative half-range margins
-# overflowed the signed subtraction before layout could reject the theme.
+## Negative half-range horizontal margins cannot overflow frame subtraction.
 expect ThemeTargets.theme_output({ ..ordinary_input, blocks: [], margin_left: 15, margin_right: 15, title: "" })
+
+## Negative half-range vertical margins cannot overflow frame subtraction.
 expect ThemeTargets.theme_output({ ..ordinary_input, margin_bottom: 15, margin_top: 15 })
+
+## Positive half-range horizontal margins cannot overflow frame subtraction.
 expect ThemeTargets.theme_output({ ..ordinary_input, margin_left: 14, margin_right: 14 })
 
-# Zero leading on every style. A paginator that advances by leading cannot
-# make progress on a zero step, so this is the shape that either terminates
-# with a typed rejection or does not terminate at all.
+## Zero leading on every style terminates with a stable result.
 expect ThemeTargets.theme_output({ ..ordinary_input, body_leading: 0, heading_leading: 0, title_leading: 0 })
 
-# Negative margins on all four sides, which place the text frame outside the
-# media box. Nothing in the public surface prevents this, so it must still
-# resolve to one stable outcome.
+## Negative margins on all sides still give a stable result.
 expect ThemeTargets.theme_output({ ..ordinary_input, margin_bottom: 3, margin_left: 3, margin_right: 3, margin_top: 3 })
 
-# Sizes and leadings near `I64` saturation in both directions, mixed so that
-# adding a size to a leading, or a top margin to a bottom margin, would wrap
-# if either sum were unchecked.
+## Mixed extreme sizes and leading cannot wrap signed layout arithmetic.
 expect ThemeTargets.theme_output({
 	..ordinary_input,
 	body_leading: 14,

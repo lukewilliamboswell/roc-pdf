@@ -2,6 +2,7 @@ app [main!] {
 	pdf: "../../package/main.roc",
 	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
 }
+import pf.OsStr
 import pf.Path
 import pf.Stdout
 import pdf.Color
@@ -23,6 +24,7 @@ import "fonts/Literata-Italic.ttf" as italic_bytes : List(U8)
 ## hairline; an unsplittable signature block; and an explicit break before
 ## the covered-items schedule. The letter has no visible title; readers
 ## show its metadata title.
+main! : List(OsStr) => Try({}, _)
 main! = |_args| {
 	fonts = register_fonts({})?
 	options : Pdf.Options
@@ -35,11 +37,11 @@ main! = |_args| {
 		created: Explicit("2026-09-21T00:00:00Z"),
 		modified: Explicit("2026-09-21T00:00:00Z"),
 	})
-	bytes = Pdf.to_bytes_with(document, options).map_err(|err| PdfFailed(err))?
+	bytes = Pdf.to_bytes_with(document, options) ? PdfFailed
 	output : Path
 	output = "warranty-letter.pdf"
-	output.write_bytes!(bytes).map_err(|err| WriteFailed(err))?
-	Stdout.line!("Wrote warranty-letter.pdf").map_err(|err| OutputFailed(err))?
+	output.write_bytes!(bytes) ? WriteFailed
+	Stdout.line!("Wrote warranty-letter.pdf") ? OutputFailed
 	Ok({})
 }
 

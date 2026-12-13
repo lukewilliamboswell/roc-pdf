@@ -6,7 +6,7 @@ app [main!] {
 import pdf.Document
 import pdf.Pdf
 
-# The public compact builder chains through its nested opaque Builder type.
+## The public compact builder chains through its nested opaque Builder type.
 expect {
 	builder : Document.Builder
 	builder = Document.builder({ language: "en-AU", title: "Quarterly report" })
@@ -18,20 +18,20 @@ expect {
 	builder.stats() == { blocks: 4, text_sources: 5 }
 }
 
-# Level 9 must reach the facade's diagnostic in both authoring paths.
-heading_error : Document -> Bool
-heading_error = |document| match Pdf.to_bytes_with(document, { profile: Standard }) {
+has_heading_error : Document -> Bool
+has_heading_error = |document| match Pdf.to_bytes_with(document, { profile: Standard }) {
 	Err(InvalidDocument({ diagnostics: [{ feature: Feature("semantics.heading_level"), details: ["contents[0]"], .. }], .. })) => True
 	_ => False
 }
 
+## The builder and direct document reject heading level nine at the same path.
 expect {
 	metadata = { language: "en-AU", title: "Quarterly report" }
 	heading = { level: 9, name: "section", text: "Section" }
 	compact = Document.builder(metadata).add_destination_heading(heading).finish()
 	direct = Pdf.document({ language: metadata.language, title: metadata.title, contents: [Pdf.destination_heading(heading)] })
-	heading_error(compact) and heading_error(direct)
+	has_heading_error(compact) and has_heading_error(direct)
 }
 
 main! : List(Str) => { bytes : List(U8), work : List(U64) }
-main! = |_| { bytes: [], work: [] }
+main! = |_args| { bytes: [], work: [] }

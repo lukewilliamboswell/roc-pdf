@@ -335,6 +335,7 @@ identifier_limits = {
 	max_values: 1024,
 }
 
+## Table headers and the split ID tree use the same UTF-8 identifier bytes.
 expect {
 	sample = build_sample_with(identifier_case("hdr-é"), identifier_limits)?
 	plan = KernelTaggedTextStructure.Plan.structure(sample.structure)

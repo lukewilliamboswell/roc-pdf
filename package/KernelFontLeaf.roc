@@ -426,8 +426,8 @@ test_bundle = |_| {
 	subset: test_subset({}),
 }
 
-# The recipe serializes every emitted fact in fixed order and embeds the
-# exact subset bytes, and derivation is deterministic.
+## The recipe serializes every emitted fact in fixed order and embeds the
+## exact subset bytes, and derivation is deterministic.
 expect {
 	leaf = KernelFontLeaf.Leaf.build(test_bundle({}))?
 	again = KernelFontLeaf.Leaf.build(test_bundle({}))?
@@ -452,9 +452,9 @@ expect {
 								descriptor.kind == Font and descriptor.subtype == 0
 }
 
-# Every identity axis flips the recipe: mappings, widths, subset bytes,
-# descriptor policy, and the subset tag each produce a distinct payload
-# while a byte-identical bundle reproduces it exactly.
+## Every identity axis flips the recipe: mappings, widths, subset bytes,
+## descriptor policy, and the subset tag each produce a distinct payload
+## while a byte-identical bundle reproduces it exactly.
 expect {
 	bundle = test_bundle({})
 	base = KernelFontLeaf.Leaf.build(bundle)?
@@ -505,8 +505,8 @@ expect {
 	$distinct
 }
 
-# Metric scaling in the recipe matches the emitted descriptor integers for
-# a non-trivial units-per-em (2048: 800 font units emit 391).
+## Metric scaling in the recipe matches the emitted descriptor integers for
+## a non-trivial units-per-em (2048: 800 font units emit 391).
 expect {
 	base = test_inspection({})
 	source = test_bundle({})
@@ -524,8 +524,8 @@ expect {
 	expected_ascent == 391 and $value == 391
 }
 
-# Each identity-boundary rejection is a distinct typed error and no recipe
-# escapes.
+## Each identity-boundary rejection is a distinct typed error and no recipe
+## escapes.
 expect {
 	bundle = test_bundle({})
 	bad_descriptor = match KernelFontLeaf.Leaf.build({ ..bundle, descriptor: { flags: 32, italic_angle: 0, stem_v: 0 } }) {

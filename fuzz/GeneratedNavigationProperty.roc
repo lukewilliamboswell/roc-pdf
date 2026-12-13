@@ -1,10 +1,5 @@
-app [target] {
-	pdf: "../package/main.roc",
-	star: platform "https://github.com/lukewilliamboswell/roc-star/releases/download/0.9.0-rc1/47WEERg4Tv2vSQ2YZhenqkxy2TEE38sJpfUkX1UgsRR8.tar.zst",
-}
-
 import star.Fuzz
-import star.Star
+import star.Target
 import pdf.Document
 import pdf.Layout
 import pdf.Pdf
@@ -16,8 +11,9 @@ Input := { count : U8, depth : U8, mode : U8, width : U8 }.{
 	generator_for = |_| { count: Fuzz.u8, depth: Fuzz.u8, mode: Fuzz.u8, width: Fuzz.u8 }.Fuzz
 }
 
-target = Star.suite([
-	Fuzz.target({
+GeneratedNavigationProperty :: [].{
+	target : Target
+	target = Fuzz.target({
 		name: "roc-pdf-generated-navigation",
 		examples: [
 			Fuzz.example({ name: "scoped-depth-and-shared-destination", revision: "1", make: || Input.{ count: 5, depth: 0, mode: 0, width: 33 } }),
@@ -28,8 +24,8 @@ target = Star.suite([
 		],
 		test,
 		show: |input| Str.inspect(input),
-	}),
-])
+	})
+}
 
 test : Input -> Fuzz.Outcome
 test = |Input.({ count: selector, depth: depth_input, mode: mode_input, width: width_input })| {

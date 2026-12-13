@@ -24,9 +24,9 @@ jobs:
     permissions:
       contents: read
       issues: write
-    uses: lukewilliamboswell/roc-automation/.github/workflows/nightly-compatibility.yml@dd30a5dd576973b6e224db70d96e3e12c96bcc95
+    uses: lukewilliamboswell/roc-automation/.github/workflows/nightly-compatibility.yml@c554614bc0fe370558c10845ba94e9ef355fe11e
     with:
       nightly-tag: ${{ inputs.nightly-tag || '' }}
       release-tag: ${{ inputs.release-tag || '' }}
-      runners: '["ubuntu-22.04", "macos-15"]'
+      runners: '["ubuntu-24.04", "macos-15"]'
       case-timeout-ms: '120000'

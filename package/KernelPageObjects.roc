@@ -639,7 +639,7 @@ test_limits = {
 	max_values: 512,
 }
 
-# Page lowering consumes the planned page-tree, page, stream, and length IDs.
+## Page lowering consumes the planned page-tree, page, stream, and length IDs.
 expect {
 	pipeline = KernelPipelineFixture.pipeline({})?
 	prefix = KernelTaggedObjects.Plan.build(pipeline.tagged, pipeline.objects, test_limits)?
@@ -650,7 +650,7 @@ expect {
 	counts.objects + 1 == KernelObject.ObjectId.number(first_color) and counts.payloads == 1 and counts.streams == 1 and work.pages == 1 and work.page_tree_nodes == 1 and work.page_tree_edges == 1 and work.box_values == 5 and work.resource_references == 2
 }
 
-# The additive text-layout path references each planned Type 0 font without widening tagged-visual plans.
+## The additive text-layout path references each planned Type 0 font without widening tagged-visual plans.
 expect {
 	pipeline = KernelPipelineFixture.pipeline({})?
 	fonts = KernelFontObjects.Plan.build(pipeline.objects, 1, 24)?

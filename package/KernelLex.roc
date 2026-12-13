@@ -803,13 +803,25 @@ byte_at = |bytes, index| match bytes.get(index) {
 	}
 }
 
+## Serialize true as a lowercase PDF keyword.
 expect KernelLex.boolean(True) == Str.to_utf8("true")
+
+## Serialize false as a lowercase PDF keyword.
 expect KernelLex.boolean(False) == Str.to_utf8("false")
+
+## Serialize null as a lowercase PDF keyword.
 expect KernelLex.null_value == Str.to_utf8("null")
+
+## Render the minimum signed integer without negating its magnitude.
 expect KernelLex.integer(I64.lowest) == Str.to_utf8("-9223372036854775808")
+
+## Render the maximum signed integer in decimal.
 expect KernelLex.integer(I64.highest) == Str.to_utf8("9223372036854775807")
+
+## Render the full unsigned range in decimal.
 expect KernelLex.unsigned(U64.highest) == Str.to_utf8("18446744073709551615")
 
+## Omit trailing fractional zeroes from a PDF real.
 expect {
 	match KernelLex.Decimal.from_coefficient(1200, 3) {
 		Ok(value) => KernelLex.real(value) == Str.to_utf8("1.2")
@@ -817,6 +829,7 @@ expect {
 	}
 }
 
+## Preserve the sign and leading zeroes of a negative fraction.
 expect {
 	match KernelLex.Decimal.from_coefficient(-25, 3) {
 		Ok(value) => KernelLex.real(value) == Str.to_utf8("-0.025")
@@ -824,6 +837,7 @@ expect {
 	}
 }
 
+## Reject decimal scales greater than nine.
 expect {
 	match KernelLex.Decimal.from_coefficient(1, 10) {
 		Err(DecimalScaleOutOfRange(scale)) => scale == 10
@@ -831,6 +845,7 @@ expect {
 	}
 }
 
+## Escape spaces, slashes and number signs in PDF names.
 expect {
 	match KernelLex.Name.from_bytes([65, 32, 66, 47, 35]) {
 		Ok(name) => KernelLex.name(name) == Str.to_utf8("/A#20B#2F#23")
@@ -838,23 +853,34 @@ expect {
 	}
 }
 
+## Reject NUL in a PDF name.
 expect {
 	match KernelLex.Name.from_bytes([65, 66, 0]) {
 		Err(NullNameByte(index)) => index == 2
 		_ => False
 	}
 }
+
+## Encode arbitrary byte strings in hexadecimal.
 expect KernelLex.byte_string([0, 255]) == Str.to_utf8("<00FF>")
+
+## Represent the empty byte string with empty angle brackets.
 expect KernelLex.byte_string([]) == Str.to_utf8("<>")
+
+## Encode a supplementary scalar as a UTF-16 surrogate pair.
 expect KernelLex.text_string("A😀") == Ok(Str.to_utf8("<FEFF0041D83DDE00>"))
+
+## Keep accented and CJK characters in the same UTF-16BE string.
 expect KernelLex.text_string("é水") == Ok(Str.to_utf8("<FEFF00E96C34>"))
 
+## Preserve a leading byte order mark in the authored text.
 expect {
 	# The encoding marker and an authored leading U+FEFF are distinct.
 	value = Str.from_utf8([239, 187, 191, 13, 10]) ?? crash "invalid test text"
 	KernelLex.text_string(value) == Ok(Str.to_utf8("<FEFFFEFF000D000A>"))
 }
 
+## Reject ESC in text at its byte offset but preserve it in binary strings.
 expect {
 	# The leading two-byte scalar makes the error location a UTF-8 byte
 	# offset. The same control remains valid binary data.
@@ -863,6 +889,7 @@ expect {
 		KernelLex.byte_string([27]) == Str.to_utf8("<1B>")
 }
 
+## Render the smallest supported decimal increment exactly.
 expect {
 	match KernelLex.Decimal.from_coefficient(1, 9) {
 		Ok(value) => KernelLex.real(value) == Str.to_utf8("0.000000001")
@@ -870,6 +897,7 @@ expect {
 	}
 }
 
+## Render a decimal with the minimum signed coefficient.
 expect {
 	match KernelLex.Decimal.from_coefficient(I64.lowest, 0) {
 		Ok(value) => KernelLex.real(value) == Str.to_utf8("-9223372036854775808")
@@ -877,17 +905,17 @@ expect {
 	}
 }
 
-# Fixed kernel scales append without constructing an opaque Decimal value.
+## Fixed kernel scales append without constructing an opaque Decimal value.
 expect KernelLex.append_thousandths([], -25) == Str.to_utf8("-0.025") and KernelLex.append_billionths([], 1) == Str.to_utf8("0.000000001")
 
-# Byte strings take the shorter canonical form; ties and binary stay hex.
+## Byte strings take the shorter canonical form; ties and binary stay hex.
 expect KernelLex.byte_string(Str.to_utf8("c000008")) == Str.to_utf8("(c000008)") and
 	KernelLex.byte_string(Str.to_utf8("a(b)\\")) == Str.to_utf8("(a\\(b\\)\\\\)") and
 		KernelLex.byte_string([0, 255]) == Str.to_utf8("<00FF>") and
 			KernelLex.byte_string([65, 10]) == Str.to_utf8("<410A>") and
 				KernelLex.byte_string([]) == Str.to_utf8("<>")
 
-# Printable-ASCII text is written as PDFDocEncoding bytes; other text is UTF-16BE.
+## Printable-ASCII text is written as PDFDocEncoding bytes; other text is UTF-16BE.
 expect KernelLex.text_string("en-AU") == Ok(Str.to_utf8("(en-AU)")) and
 	KernelLex.text_string("Café") == Ok(Str.to_utf8("<FEFF00430061006600E9>")) and
 		KernelLex.text_string("") == Ok(Str.to_utf8("<>"))
@@ -936,8 +964,8 @@ next_byte = |iter| {
 	}
 }
 
-# UTF-8 byte order: a proper prefix sorts first, and a multi-byte scalar
-# compares by its encoded bytes (é is C3 A9, above every ASCII byte).
+## UTF-8 byte order: a proper prefix sorts first, and a multi-byte scalar
+## compares by its encoded bytes (é is C3 A9, above every ASCII byte).
 expect KernelLex.compare_utf8("c000001", "c000002") == Less and
 	KernelLex.compare_utf8("c000002", "c000001") == Greater and
 		KernelLex.compare_utf8("c000001", "c000001") == Equal and
@@ -946,11 +974,23 @@ expect KernelLex.compare_utf8("c000001", "c000002") == Less and
 					KernelLex.compare_utf8("", "") == Equal and
 						KernelLex.compare_utf8("z", "é") == Less
 
-# Fractional source angles retain every bit without floating point or rounding.
+## Fractional source angles retain every bit without floating point or rounding.
 expect KernelLex.append_fixed16([], -616038) == Str.to_utf8("-9.399993896484375")
+
+## Keep every significant digit of a negative fixed-point value.
 expect KernelLex.append_fixed16([], -511180) == Str.to_utf8("-7.79998779296875")
+
+## Trim insignificant fractional zeroes from fixed-point output.
 expect KernelLex.append_fixed16([], 98304) == Str.to_utf8("1.5")
+
+## Preserve the least negative increment of a 16.16 value.
 expect KernelLex.append_fixed16([], -1) == Str.to_utf8("-0.0000152587890625")
+
+## Render the largest signed 16.16 value exactly.
 expect KernelLex.append_fixed16([], I32.highest) == Str.to_utf8("32767.9999847412109375")
+
+## Render the minimum 16.16 value as an integer.
 expect KernelLex.append_fixed16([], I32.lowest) == Str.to_utf8("-32768")
+
+## Render fixed-point zero without a fractional part.
 expect KernelLex.append_fixed16([], 0) == Str.to_utf8("0")

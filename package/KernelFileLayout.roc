@@ -103,11 +103,13 @@ KernelFileLayout :: [].{
 	}
 }
 
+## Allocate one object stream for each group of up to 400 objects.
 expect KernelFileLayout.stream_count(0) == 0 and
 	KernelFileLayout.stream_count(1) == 1 and
 		KernelFileLayout.stream_count(400) == 1 and
 			KernelFileLayout.stream_count(401) == 2
 
+## Distinguish a compressed object index from a direct file offset.
 expect {
 	entry = KernelFileLayout.compressed_entry(3, 199)
 	KernelFileLayout.is_compressed_entry(entry) and
@@ -116,6 +118,7 @@ expect {
 				!KernelFileLayout.is_compressed_entry(4096)
 }
 
+## Cross-reference fields widen at byte boundaries, including 4 GiB.
 expect KernelFileLayout.byte_width(0) == 1 and
 	KernelFileLayout.byte_width(255) == 1 and
 		KernelFileLayout.byte_width(256) == 2 and

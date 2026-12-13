@@ -1,10 +1,21 @@
+import Search
+import star.Target
 import star.Model
 import pdf.Document
 import pdf.KernelContentsSelection
 import pdf.KernelStabilization
 import pdf.Pdf
 
-GeneratedNavigationModel := [].{}
+GeneratedNavigationModel :: [].{
+	transitions_target : Target
+	transitions_target = transitions_search.target()
+
+	headings_target : Target
+	headings_target = headings_search.target()
+
+	index_terms_target : Target
+	index_terms_target = index_terms_search.target()
+}
 
 Outcome : [StableAt(U64), CycleAt({ first : U64, repeat : U64 }), ExhaustedAt(U64), Invalid]
 
@@ -69,13 +80,11 @@ transitions = {
 	],
 }
 
-expect {
-	report = Model.explore(transitions, { depth: 5, key: |table| table, verify: EveryStep })
-	if report.verdict != Holds(Exhausted) {
-		crash Model.explain(report)
-	}
-	report.states == 341 and report.steps == 340 and report.reached.len() == 3
-}
+transitions_search : Search(List(U64), U64)
+transitions_search = { name: "roc-pdf-model-stabilization", machine: transitions, depth: 5 }
+
+## Anchor changes distinguish stable layouts, cycles and exhausted pass budgets.
+expect transitions_search.coverage() == { states: 341, steps: 340, depth: 4, goals: 3 }
 
 Heading : [First, Deeper, Anonymous, End]
 
@@ -121,13 +130,11 @@ headings = {
 	],
 }
 
-expect {
-	report = Model.explore(headings, { depth: 5, key: |state| state, verify: EveryStep })
-	if report.verdict != Holds(Exhausted) {
-		crash Model.explain(report)
-	}
-	report.states == 65 and report.steps == 64 and report.reached.len() == 2
-}
+headings_search : Search(List(Heading), Heading)
+headings_search = { name: "roc-pdf-model-generated-contents", machine: headings, depth: 5 }
+
+## Contents selection respects heading order, scope and relative depth.
+expect headings_search.coverage() == { states: 65, steps: 64, depth: 4, goals: 2 }
 
 term : U64 -> Str
 term = |ordinal| match ordinal {
@@ -166,10 +173,8 @@ index_terms = {
 	],
 }
 
-expect {
-	report = Model.explore(index_terms, { depth: 4, key: |state| state, verify: EveryStep })
-	if report.verdict != Holds(Exhausted) {
-		crash Model.explain(report)
-	}
-	report.states == 85 and report.steps == 84 and report.reached.len() == 2
-}
+index_terms_search : Search(List(U64), U64)
+index_terms_search = { name: "roc-pdf-model-index-terms", machine: index_terms, depth: 4 }
+
+## Index terms sort by bytes and preserve authored positions.
+expect index_terms_search.coverage() == { states: 85, steps: 84, depth: 3, goals: 2 }

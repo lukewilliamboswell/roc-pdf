@@ -30,11 +30,12 @@ import "fonts/SourceCodePro-Bold.ttf" as bold_bytes : List(U8)
 ## and shaded excursions that continues across pages with its header
 ## repeated and a summary footer, under a running header inset above its
 ## rule.
+main! : List(OsStr) => Try({}, _)
 main! = |args| {
 	{ compression, delivery } = match Cli.parse_or_display_message(cli, args, OsStr.to_raw) {
 		Err(Help(message)) | Err(Version(message)) => return Stdout.line!(message).map_err(|error| OutputFailed(error))
 		Err(InvalidUsage(message)) => {
-			Stderr.line!(message).map_err(|error| OutputFailed(error))?
+			Stderr.line!(message) ? OutputFailed
 			return Err(Exit(2))
 		}
 		Ok({ compression: Err(NoValue), delivery: Err(NoValue) }) => { compression: Balanced, delivery: Chunked(ShareUnchangedResources) }
@@ -58,7 +59,7 @@ main! = |args| {
 	fonts = register_fonts({})?
 	options : Pdf.Options
 	options = { theme: theme(fonts), fonts: Registered(fonts.registry), compression }
-	blocks = contents(options).map_err(|err| PdfFailed(err))?
+	blocks = contents(options) ? PdfFailed
 	document = Pdf.document({
 		contents: blocks,
 		language: "en-AU",
@@ -67,26 +68,26 @@ main! = |args| {
 		created: Explicit("2026-09-30T00:00:00Z"),
 		modified: Explicit("2026-09-30T00:00:00Z"),
 	})
-	prepared = Pdf.prepare(document, options).map_err(|err| PdfFailed(err))?
+	prepared = Pdf.prepare(document, options) ? PdfFailed
 	output : Path
 	output = "chunked-export.pdf"
 	match delivery {
 		Buffered => {
-			bytes = Pdf.to_bytes_prepared(prepared).map_err(|err| EmitFailed(err))?
-			output.write_bytes!(bytes).map_err(|err| WriteFailed(err))?
-			Stdout.line!("Wrote chunked-export.pdf (${bytes.len().to_str()} buffered bytes)").map_err(|err| OutputFailed(err))?
+			bytes = Pdf.to_bytes_prepared(prepared) ? EmitFailed
+			output.write_bytes!(bytes) ? WriteFailed
+			Stdout.line!("Wrote chunked-export.pdf (${bytes.len().to_str()} buffered bytes)") ? OutputFailed
 		}
 		Chunked(retention) => {
-			encoder = Pdf.to_chunks_prepared(prepared, retention).map_err(|err| EmitFailed(err))?
-			counts = File.with_writer!(output, Truncate, {}, |writer| write_chunks!(writer, encoder)).map_err(|err| WriteFailed(err))?
-			Stdout.line!("Wrote chunked-export.pdf from ${counts.chunks.to_str()} chunks (${counts.bytes.to_str()} bytes)").map_err(|err| OutputFailed(err))?
+			encoder = Pdf.to_chunks_prepared(prepared, retention) ? EmitFailed
+			counts = File.with_writer!(output, Truncate, {}, |writer| write_chunks!(writer, encoder)) ? WriteFailed
+			Stdout.line!("Wrote chunked-export.pdf from ${counts.chunks.to_str()} chunks (${counts.bytes.to_str()} bytes)") ? OutputFailed
 		}
 	}
 	Ok({})
 }
 
 usage! = || {
-	Stderr.line!("Usage: roc run main.roc [balanced|smallest|fastest share|own|buffered]").map_err(|err| OutputFailed(err))?
+	Stderr.line!("Usage: roc run main.roc [balanced|smallest|fastest share|own|buffered]") ? OutputFailed
 	Err(Exit(2))
 }
 

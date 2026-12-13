@@ -18,24 +18,25 @@ import "fonts/SourceCodePro-Regular.ttf" as mono_bytes : List(U8)
 
 ## One locally styled source block continues over pages. Body paragraphs
 ## keep their own face, size, leading, and spacing throughout the document.
+main! : List(OsStr) => Try({}, _)
 main! = |args| {
 	mode = match Cli.parse_or_display_message(cli, args, OsStr.to_raw) {
 		Err(Help(message)) | Err(Version(message)) => return Stdout.line!(message).map_err(|error| OutputFailed(error))
 		Err(InvalidUsage(message)) => {
-			Stderr.line!(message).map_err(|error| OutputFailed(error))?
+			Stderr.line!(message) ? OutputFailed
 			return Err(Exit(2))
 		}
 		Ok(Err(NoValue)) => Highlighted
 		Ok(Ok("plain")) => Plain
 		Ok(Ok("bad-range")) => InvalidRange
 		Ok(Ok(_)) => {
-			Stderr.line!("Usage: roc run main.roc [plain|bad-range]").map_err(|error| OutputFailed(error))?
+			Stderr.line!("Usage: roc run main.roc [plain|bad-range]") ? OutputFailed
 			return Err(Exit(2))
 		}
 	}
-	body = RocFont.register(Font.Registry.empty, Font.ValidationLimits.default).map_err(|error| FontFailed(error))?
+	body = RocFont.register(Font.Registry.empty, Font.ValidationLimits.default) ? FontFailed
 	theme = RocFont.theme(body, {})
-	mono = body.registry.register({ bytes: mono_bytes, registration: { provision: BuiltIn, scripts: [Font.Script.from_iso15924("Latn")] }, limits: Font.ValidationLimits.default }).map_err(|error| FontFailed(error))?
+	mono = body.registry.register({ bytes: mono_bytes, registration: { provision: BuiltIn, scripts: [Font.Script.from_iso15924("Latn")] }, limits: Font.ValidationLimits.default }) ? FontFailed
 	options : Pdf.Options
 	options = { fonts: Registered(mono.registry), theme }
 	{ text, foregrounds } = recipe(mode)
@@ -52,14 +53,14 @@ main! = |args| {
 	bytes = match Pdf.to_bytes_with(document, options) {
 		Ok(value) => value
 		Err(error) => {
-			Stderr.line!(Pdf.Error.to_inspect(error)).map_err(|err| OutputFailed(err))?
+			Stderr.line!(Pdf.Error.to_inspect(error)) ? OutputFailed
 			return Err(Exit(1))
 		}
 	}
 	output : Path
 	output = "source-blocks.pdf"
-	output.write_bytes!(bytes).map_err(|error| WriteFailed(error))?
-	Stdout.line!("Wrote source-blocks.pdf").map_err(|error| OutputFailed(error))?
+	output.write_bytes!(bytes) ? WriteFailed
+	Stdout.line!("Wrote source-blocks.pdf") ? OutputFailed
 	Ok({})
 }
 

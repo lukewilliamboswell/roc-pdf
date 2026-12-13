@@ -67,8 +67,7 @@ def verify_pinned_roc(roc: str) -> None:
         raise TestFailure(f"could not read Roc version from {roc!r}")
     actual = result.stdout.strip()
     pinned = (ROOT / ".roc-version").read_text(encoding="utf-8").strip()
-    revision = pinned.rsplit("-", 1)[-1]
-    if pinned not in actual and revision not in actual:
+    if actual != f"Roc compiler version {pinned}":
         raise TestFailure(f"repository requires {pinned}, got {actual!r}")
     print(f"Using {actual}")
 

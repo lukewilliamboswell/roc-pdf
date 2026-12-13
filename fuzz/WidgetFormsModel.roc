@@ -1,3 +1,5 @@
+import Search
+import star.Target
 import star.Model
 import star.Solve
 import pdf.Document
@@ -6,7 +8,16 @@ import pdf.KernelWidgetFields
 import pdf.Layout
 import pdf.Pdf
 
-WidgetFormsModel := [].{}
+WidgetFormsModel :: [].{
+	text_widget_fit_target : Target
+	text_widget_fit_target = Solve.prove_target(text_widget_fit)
+
+	checkbox_fit_target : Target
+	checkbox_fit_target = Solve.prove_target(checkbox_fit)
+
+	target : Target
+	target = search.target()
+}
 
 World : { fields : List(U8), closed : Bool }
 
@@ -167,20 +178,21 @@ planned_values_agree = |doc, codes| {
 	True
 }
 
-expect {
-	report = Model.explore(machine, { depth: 5, key: |world| world, verify: EveryStep })
-	if report.verdict != Holds(Exhausted) {
-		crash Model.explain(report)
-	}
-	report.states == 518 and report.steps == 517 and report.depth == 4 and report.reached.len() == 4
-}
+search : Search(World, Action)
+search = { name: "roc-pdf-model-widget-forms", machine, depth: 5 }
+
+## Public preparation preserves valid widgets in authored page order.
+expect search.coverage() == { states: 518, steps: 517, depth: 4, goals: 4 }
 
 ## The widest admitted page bounds checked coordinates. The label occupies
 ## the top half of the exact vertical footprint; its origin and upper edge
 ## therefore fit the same checked span used by fixed-widget geometry.
-expect Solve.prove_within(
-	{ start: Solve.u64_in(0, 14400000), available: Solve.u64_in(0, 14400000) }.Solve,
-	|{ start, available }| {
+text_widget_fit : Solve.ProofTarget({ start : Solve.Uint, available : Solve.Uint })
+text_widget_fit = {
+	name: "roc-pdf-solve-text-widget-fit",
+	variable_names: ["start", "available"],
+	vars: { start: Solve.u64_in(0, 14400000), available: Solve.u64_in(0, 14400000) }.Solve,
+	claim: |{ start, available }| {
 		length = Solve.num(48000)
 		end = KernelSpan.Arithmetic.wrapped_end(start, length)
 		fits = KernelSpan.Arithmetic.fits(start, end, available, |left, right| left.lte(right), |left, right| Solve.all([left, right]))
@@ -192,16 +204,25 @@ expect Solve.prove_within(
 			]),
 		)
 	},
-	5000,
-) == Ok(Proved)
+	budget: 5000,
+}
+
+## A fitting text widget reserves its full label above the field.
+expect Solve.prove_within(text_widget_fit.vars, text_widget_fit.claim, text_widget_fit.budget) == Ok(Proved)
 
 ## A live checkbox reserves the widget, its gap and the complete label.
-expect Solve.prove_within(
-	{ start: Solve.u64_in(0, 14400000), available: Solve.u64_in(0, 14400000) }.Solve,
-	|{ start, available }| {
+checkbox_fit : Solve.ProofTarget({ start : Solve.Uint, available : Solve.Uint })
+checkbox_fit = {
+	name: "roc-pdf-solve-checkbox-fit",
+	variable_names: ["start", "available"],
+	vars: { start: Solve.u64_in(0, 14400000), available: Solve.u64_in(0, 14400000) }.Solve,
+	claim: |{ start, available }| {
 		end = KernelSpan.Arithmetic.wrapped_end(start, Solve.num(266000))
 		fits = KernelSpan.Arithmetic.fits(start, end, available, |left, right| left.lte(right), |left, right| Solve.all([left, right]))
 		fits.implies(Solve.all([(start + 22000).lt(start + 26000), (start + 26000 + 240000).eq(end)]))
 	},
-	5000,
-) == Ok(Proved)
+	budget: 5000,
+}
+
+## A fitting checkbox leaves space for its gap and complete label.
+expect Solve.prove_within(checkbox_fit.vars, checkbox_fit.claim, checkbox_fit.budget) == Ok(Proved)

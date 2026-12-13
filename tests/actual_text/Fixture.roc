@@ -1994,6 +1994,8 @@ unselected_external_hyphen_rejected = |_| {
 	}
 }
 
+## One ActualText run preserves both scalars and both CID mappings in the
+## tagged PDF.
 expect {
 	sample = build_sample({})?
 	work = KernelPdfText.ScenePlan.work(sample.text)
@@ -2008,8 +2010,7 @@ expect {
 						KernelObject.ObjectId.number(first.type0) == 18
 }
 
-# A many-to-many advanced cluster is accepted only with occurrence-derived
-# ActualText; every painted CID still receives a deterministic ToUnicode map.
+## A many-to-many cluster carries occurrence text and maps both painted CIDs.
 expect {
 	sample = build_sample({})?
 	registered = Font.Registry.empty.register({ bytes: caller_font_bytes, registration: { provision: BuiltIn, scripts: [Font.Script.from_iso15924("Latn")] }, limits: Font.ValidationLimits.default })?
@@ -2048,8 +2049,7 @@ expect {
 	work.actual_text_runs == 1 and work.actual_text_scalars == 2 and work.mappings == 2
 }
 
-# An explicit semantic override is resolved only through the occurrence's
-# owned text-property range, and its scalar budget fails atomically.
+## A seven-scalar override fits its exact budget and fails at six.
 expect {
 	sample = build_sample({})?
 	occurrence = list_at(semantics.occurrences, 0)
@@ -2073,9 +2073,8 @@ expect {
 	accepted_work.actual_text_runs == 1 and accepted_work.actual_text_scalars == 7 and bounded
 }
 
-# Explicit replacement slices on the three physical runs of "C中é " preserve
-# each run's original Unicode plus one trailing separator. The same string
-# also belongs to the enclosing paragraph, which a run may not reference.
+## Replacement slices preserve the trailing space and reject a paragraph's text
+## property on a child run.
 expect {
 	sample = build_multi_face_sample({})?
 	occurrence = list_at(multi_face_semantics.occurrences, 0)
@@ -2123,9 +2122,8 @@ expect {
 	pieces == expected and rejected
 }
 
-# A font-level CID cannot carry two occurrence mappings. The plain twin is
-# rejected; the reordered twin has exact ActualText, retains the first CMap
-# fallback deterministically, and reports the resolved conflict.
+## A conflicting CID needs ActualText to preserve the second reading while the
+## CMap keeps the first.
 expect {
 	registered = Font.Registry.empty.register({ bytes: caller_font_bytes, registration: { provision: BuiltIn, scripts: [Font.Script.from_iso15924("Latn")] }, limits: Font.ValidationLimits.default })?
 	font = registered.registry.prepared_face(registered.face)?
@@ -2210,8 +2208,7 @@ list_at = |items, index| match items.get(index) {
 	Ok(value) => value
 }
 
-# Advanced shaped inputs can author many scalars per glyph. Even when the
-# run carries ActualText, each selected ToUnicode destination must fit.
+## ActualText still requires each ToUnicode destination to fit in 512 bytes.
 expect {
 	sample = build_sample({})?
 	registered = Font.Registry.empty.register({ bytes: caller_font_bytes, registration: { provision: BuiltIn, scripts: [Font.Script.from_iso15924("Latn")] }, limits: Font.ValidationLimits.default })?
@@ -2289,11 +2286,13 @@ heading_scope_semantic = |store| KernelTextSemantics.Plan.build(
 	KernelTextSemantics.Limits.make({ max_text_properties: 0, max_text_property_bytes: 0, max_text_source_bytes: 2, max_text_source_scalars: 2, max_text_sources: 1 }),
 )
 
+## A section cannot mix generic and numbered headings in one scope.
 expect match heading_scope_semantic(heading_scope_store("Sect")) {
 	Err(Semantic(MixedHeadingFamilies({ node: 4, scope: 0 }))) => True
 	_ => False
 }
 
+## A document fragment can start a separate heading family.
 expect {
 	base = build_sample({})?
 	validated = heading_scope_semantic(heading_scope_store("DocumentFragment"))?
@@ -2312,7 +2311,7 @@ expect {
 	!bytes.is_empty() and roles.contains(Str.to_utf8("DocumentFragment")) and roles.contains(Str.to_utf8("H")) and roles.contains(Str.to_utf8("H1"))
 }
 
-# Reject a language escape in an occurrence-owned replacement before emitting ActualText.
+## An occurrence replacement rejects the language escape at its scalar offset.
 expect {
 	sample = build_sample({})?
 	occurrence = list_at(semantics.occurrences, 0)

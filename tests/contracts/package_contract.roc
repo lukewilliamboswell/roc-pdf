@@ -90,7 +90,7 @@ contract_report = {
 	\\exhaustion represented: ${Str.inspect(exhausted == BudgetExhausted({ attempted: 8, passes: 4, work: 100 }))}
 }
 
-# contract-definition types preserve mixed order, fragmented ownership, and stabilization outcomes.
+## contract-definition types preserve mixed order, fragmented ownership, and stabilization outcomes.
 expect {
 	expected =
 		\\root index: 0
@@ -106,4 +106,4 @@ expect {
 }
 
 main! : List(Str) => { bytes : List(U8), work : List(U64) }
-main! = |_| { bytes: [], work: [] }
+main! = |_args| { bytes: [], work: [] }

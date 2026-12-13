@@ -1,3 +1,5 @@
+import Search
+import star.Target
 import star.Model
 import pdf.Font
 import pdf.KernelFacadeFragments
@@ -10,7 +12,10 @@ import pdf.Layout
 import pdf.Semantics
 import pdf.Text
 
-LinkRegionModel := [].{}
+LinkRegionModel :: [].{
+	target : Target
+	target = search.target()
+}
 
 World : { wrap : Bool, continuation : Bool, repeated_header : Bool }
 
@@ -50,13 +55,11 @@ machine = {
 	],
 }
 
-expect {
-	report = Model.explore(machine, { depth: 4, key: |world| world, verify: EveryStep })
-	if report.verdict != Holds(Exhausted) {
-		crash "${Model.explain(report)} ${Str.inspect(report.verdict)}"
-	}
-	report.states == 6 and report.steps == 7 and report.depth == 3 and report.reached.len() == 2
-}
+search : Search(World, Action)
+search = { name: "roc-pdf-model-link-region", machine, depth: 4 }
+
+## Each link fragment owns its annotation region and object reference.
+expect search.coverage() == { states: 6, steps: 7, depth: 3, goals: 2 }
 
 # A, B and C belong to one Link. B has its own Strong element and paint.
 # A second Link shares the same URI and touches C, but owns a separate action

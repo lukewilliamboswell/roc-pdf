@@ -1137,11 +1137,11 @@ store kind.
 [#contributor-object-store-executable-evidence]
 === Executable evidence
 
-structural-kernel now has sealing-time reference validation, compact emission-plan
+structural kernel has sealing-time reference validation, compact emission-plan
 measurements, exact optimized allocation scenarios, and thousands-of-pages
 stress plus greater-than-4-GiB counting-sink coverage. It also has
 shared-versus-owned backing-storage retention and final-use release evidence.
-An exact all-value integration check now constructs, seals, and emits every
+An exact all-value integration check constructs, seals, and emits every
 direct value form through this store, including nested arrays/dictionaries and
 a resolved reference. The strict PDFBox lane separately checks the emitted
 structural object range, references, and streams.
@@ -1191,7 +1191,7 @@ for every stream. No public type in `package/main.roc` exposes the builder,
 store, or sealed plan.
 
 Catalog/page-tree invariants, output bounds, xref dimensions, and the emission
-state machine now consume this same sealing transaction before the facade can
+state machine consume this same sealing transaction before the facade can
 return an encoder or bytes.
 
 [#contributor-sealed-plan-representation-and-traversal]
@@ -1221,7 +1221,7 @@ span arithmetic is checked.
 [#contributor-sealed-plan-stream-allocation-and-ownership]
 === Stream allocation and ownership
 
-Stream construction now allocates the stream object and its indirect length
+Stream construction allocates the stream object and its indirect length
 object atomically as one consecutive pair. The length object carries
 `LengthOf(StreamId)` rather than a placeholder integer value. The stateful
 emitter can therefore write the measured compressed byte length immediately
@@ -1236,15 +1236,15 @@ retention decision without undoing an intermediate arena.
 
 The current blank structural plan stores its checked output bound before
 emission, the generated-stream probe adds a checked multi-block compressor
-bound, and an independent counting sink covers offsets beyond 4 GiB. qpdf,
-Arlington, and strict PDFBox lanes now validate the emitted structural plans.
+bound, and an independent counting sink covers offsets beyond 4 GiB. For independent checks, run qpdf, Arlington and strict PDFBox locally on
+the emitted structural plans.
 Shared/owned unchanged-resource retention is checked against actual backing
 allocations and final-use release.
 
 [#contributor-sealed-plan-bounded-stream-pair-model]
 === Bounded stream-pair model
 
-Run `roc test fuzz/document_suite.roc --no-cache` with the pinned compiler.
+Run `roc test fuzz/verification_suite.roc --no-cache` with the pinned compiler.
 The stream expectations live in `fuzz/StreamSealModel.roc`.
 The model applies the same authored commands to the object builder and a
 plain ledger. After each command it compares the seal result with the
@@ -1437,11 +1437,20 @@ escapes. The compression transition consumes the source and checks the
 exact framed length against the bound. Work counts streams, input bytes,
 and emitted bytes.
 
+The encoder allocates a short-stream workspace on first use for
+`Balanced` inputs up to `Deflate.short_input_limit` (16 KiB). The codec
+clears the match history between streams. Larger inputs and other presets
+use fresh tables so the encoder never retains a workspace sized to the
+largest stream. The encoder releases the short-stream tables after the
+cross-reference stream. Each output buffer starts at the checked bound
+and gives up unused capacity before it can escape as a chunk.
+
 [#contributor-deflate-executable-evidence]
 === Executable evidence
 
 `KernelDeflate` checks framing, FLEVEL, Adler-32, round trip, bounds, and
-empty-stream bytes. The `structural-kernel` generated-stream fixture
+empty-stream bytes. It compares consecutive streams with fresh compression
+on both sides of the short-input limit. The `structural-kernel` generated-stream fixture
 family in `tests/spec.json` pins output, allocation and deterministic
 work. `scripts/check_pdf_structure.py` uses independent zlib
 decompression to check the original payload, indirect length, xref

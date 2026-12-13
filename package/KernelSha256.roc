@@ -64,7 +64,7 @@ KernelSha256 :: [].{
 check_length : U64 -> Try({}, KernelSha256.Error)
 check_length = |length| if (length > KernelSha256.max_input_length) Err(InputTooLarge) else Ok({})
 
-# Empty input matches the NIST SHA-256 example digest.
+## Empty input matches the NIST SHA-256 example digest.
 expect KernelSha256.digest([])? == [
 	0xe3,
 	0xb0,
@@ -100,7 +100,7 @@ expect KernelSha256.digest([])? == [
 	0x55,
 ]
 
-# Multi-block input matches an independently published SHA-256 vector.
+## Multi-block input matches an independently published SHA-256 vector.
 expect KernelSha256.digest(Str.to_utf8("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"))? == [
 	0x24,
 	0x8d,
@@ -136,15 +136,15 @@ expect KernelSha256.digest(Str.to_utf8("abcdbcdecdefdefgefghfghighijhijkijkljklm
 	0xc1,
 ]
 
-# Hashing an exact range of an owned allocation with a prefix equals hashing
-# the concatenation, without materializing that concatenation.
+## Hashing an exact range of an owned allocation with a prefix equals hashing
+## the concatenation, without materializing that concatenation.
 expect {
 	prefix = Str.to_utf8("abcdbcdecdefdefgefghfghighijhijk")
 	payload = Str.to_utf8("XXXXijkljklmklmnlmnomnopnopqYYYY")
 	KernelSha256.digest_range(prefix, payload, 4, 24)? == KernelSha256.digest(Str.to_utf8("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"))?
 }
 
-# Independent SHA-256 vectors straddle both padding and compression blocks.
+## Independent SHA-256 vectors straddle both padding and compression blocks.
 expect [
 	(0, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
 	(1, "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"),
@@ -177,6 +177,7 @@ verify_digest_splits = |length, hex| {
 	True
 }
 
+## Appending a digest leaves the existing byte prefix intact.
 expect {
 	input = [0, 0x80, 0xff, 1]
 	prefix = [9, 8, 7]
@@ -185,6 +186,11 @@ expect {
 	appended == prefix.concat(expected) and prefix == [9, 8, 7]
 }
 
+## Reject input too long for the SHA-256 bit count.
 expect KernelSha256.digest_range([], [], 0, 2305843009213693952) == Err(InputTooLarge)
+
+## Include the prefix in the SHA-256 length bound.
 expect KernelSha256.digest_range([1], [], 0, 2305843009213693951) == Err(InputTooLarge)
+
+## Reject an overflowing input range before accessing bytes.
 expect KernelSha256.digest_range([1], [], 0, U64.highest) == Err(InputTooLarge)

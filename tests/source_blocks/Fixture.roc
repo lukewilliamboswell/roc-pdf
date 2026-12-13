@@ -475,7 +475,7 @@ foreground_rejected = |outcome, feature, range, byte, reason| match outcome {
 	_ => False
 }
 
-# Foreground ranges accept neutral sRGB and preserve their exact channel data.
+## Neutral sRGB foregrounds preserve their exact channel values.
 expect {
 	registered = faces(False)?
 	document = |color| Pdf.document({

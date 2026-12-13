@@ -15,41 +15,42 @@ import pdf.Pdf
 import pdf.RocFont
 import "fonts/ReceivingHan-Regular.ttf" as han_bytes : List(U8)
 
+main! : List(OsStr) => Try({}, _)
 main! = |args| {
 	with_han = match Cli.parse_or_display_message(cli, args, OsStr.to_raw) {
 		Err(Help(message)) | Err(Version(message)) => return Stdout.line!(message).map_err(|error| OutputFailed(error))
 		Err(InvalidUsage(message)) => {
-			Stderr.line!(message).map_err(|error| OutputFailed(error))?
+			Stderr.line!(message) ? OutputFailed
 			return Err(Exit(2))
 		}
 		Ok(Err(NoValue)) => True
 		Ok(Ok("latin-only")) => False
 		Ok(Ok(_)) => {
-			Stderr.line!("Usage: roc run main.roc [latin-only]").map_err(|err| OutputFailed(err))?
+			Stderr.line!("Usage: roc run main.roc [latin-only]") ? OutputFailed
 			return Err(Exit(2))
 		}
 	}
 	limits = Font.ValidationLimits.default
-	packaged = RocFont.register(Font.Registry.empty, limits).map_err(|err| FontRejected(err))?
+	packaged = RocFont.register(Font.Registry.empty, limits) ? FontRejected
 	latin = packaged.body
 	ordered = if with_han {
-		han = packaged.registry.register({ bytes: han_bytes, registration: { provision: BuiltIn, scripts: ["Hani"] }, limits }).map_err(|err| FontRejected(err))?
-		han.registry.with_policy([latin, han.face]).map_err(|err| InvalidPolicy(err))?
-	} else packaged.registry.with_policy([latin]).map_err(|err| InvalidPolicy(err))?
+		han = packaged.registry.register({ bytes: han_bytes, registration: { provision: BuiltIn, scripts: ["Hani"] }, limits }) ? FontRejected
+		han.registry.with_policy([latin, han.face]) ? InvalidPolicy
+	} else packaged.registry.with_policy([latin]) ? InvalidPolicy
 
 	options : Pdf.Options
 	options = { page_size: Custom({ width: 432, height: 288 }), fonts: Registered(ordered.registry), theme: { font_selection: Policy(ordered.policy) } }
 	bytes = match Pdf.to_bytes_with(document, options) {
 		Ok(value) => value
 		Err(error) => {
-			Stderr.line!(Pdf.Error.to_inspect(error)).map_err(|err| OutputFailed(err))?
+			Stderr.line!(Pdf.Error.to_inspect(error)) ? OutputFailed
 			return Err(Exit(1))
 		}
 	}
 	output : Path
 	output = "ordered-han.pdf"
-	output.write_bytes!(bytes).map_err(|err| WriteFailed(err))?
-	Stdout.line!("Wrote ordered-han.pdf").map_err(|err| OutputFailed(err))?
+	output.write_bytes!(bytes) ? WriteFailed
+	Stdout.line!("Wrote ordered-han.pdf") ? OutputFailed
 	Ok({})
 }
 

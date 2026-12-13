@@ -10,7 +10,7 @@ renderer="${ROC_DOCS_BINARY:-roc-docs}"
 version="${DOCS_VERSION:-unreleased}"
 compiler_identity="$("$roc_bin" version)"
 pinned_compiler="$(cat "$root_dir/.roc-version")"
-if [[ "$compiler_identity" != *"$pinned_compiler"* ]]; then
+if [[ "$compiler_identity" != "Roc compiler version $pinned_compiler" ]]; then
     echo "ERROR: API extraction requires $pinned_compiler, got $compiler_identity" >&2
     exit 1
 fi
@@ -34,12 +34,13 @@ if [[ "$manual_built" == false ]]; then
     "$renderer" build --workspace "$root_dir" --docs-directory .roc-pdf-tmp/manual-source \
         --entrypoint index.adoc --output-directory .roc-pdf-tmp/manual-build \
         --pdf-filename roc-pdf.pdf --docs-version "$version" --markdown true \
+        --repository-url https://github.com/lukewilliamboswell/roc-pdf \
         --site-url https://lukewilliamboswell.github.io/roc-pdf/manual/
 fi
 mkdir -p "$output_dir"
 "$roc_bin" docs --output="$output_dir" "$root_dir/package/main.roc"
 
-if (cd "$output_dir" && rg -n --glob '!manual/**' 'Kernel[A-Za-z]+' .); then
+if (cd "$output_dir" && rg --text -n --glob '!manual/**' 'Kernel[A-Za-z]+' .); then
     echo "ERROR: generated public documentation exposes a private Kernel type" >&2
     exit 1
 fi

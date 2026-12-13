@@ -55,6 +55,16 @@ keep earlier builder/normalization versions. The work vector records authoring
 descriptors, normalized blocks, referenced UTF-8 bytes, title/heading/paragraph/
 bullet counts, list count, and the structural evidence-carrier bytes.
 
+A plain list normally expands to one leaf per item. An empty list keeps
+its authored position as an empty list group in both authoring paths.
+The semantic planner rejects it before assigning sources. It also checks
+for missing text and for layout directives with no body blocks, while the
+authored identities can still locate those errors.
+`fuzz/EmptyAuthoringModel.roc` checks all single directives and pairs in
+its input set under default and ArabicLatin shaping.
+`tests/contracts/empty_authoring.roc` checks the paths across preparation,
+reporting and both output modes.
+
 [#contributor-facade-source-cache]
 === Facade text-source cache
 
@@ -227,7 +237,7 @@ for the pinned dev backend. No other backend result is used or claimed.
 [#contributor-roc-font]
 === Packaged roc-font families and asset provenance
 
-The facade gets its packaged static font programs and shaping tables from roc-font 0.2.0. The immutable source-oracle assets in `vendor/fonts/roc-font/static/` let independent checks compare emitted subsets with the exact package inputs. Preserve the license and source pins with those assets.
+The facade gets its packaged static font programs and shaping tables from roc-font. The immutable source-oracle assets in `vendor/fonts/roc-font/static/` let independent checks compare emitted subsets with the exact package inputs. Preserve the license and source pins with those assets.
 
 The ordinary facade resolves exact family and style requirements before shaping. A fixed demand set records the needed package faces and only those faces are inspected. Registry construction consumes its accumulator and extracts the scalar handle before the next append. Exact work records count inspections, registered font bytes and inline and source traversal. Font descriptors consume validated source style-link, fixed-pitch and italic-angle facts. Keep the exact 16.16 angle in font-leaf identity and emission rather than converting to whole degrees.
 
@@ -560,7 +570,7 @@ Logical requests preserve authored text and semantic ownership across line wrapp
 
 The bilingual invoice uses Unicode 18.0.0 analysis from Unicode 4.4.0
 (UAX #9 revision 52, UAX #14 revision 57 and UAX #29 revision 49) and
-roc-font 0.2.0 shaping. Earlier checked-in Unicode vectors continue to
+roc-font shaping. Earlier checked-in Unicode vectors continue to
 exercise their pinned cases. UAX #24 script facts are intersected with
 paragraph levels and authored occurrences. Coverage then uses the caller's
 ordered exact faces. The shaper uses the provider's default features with
@@ -596,7 +606,7 @@ The exact UTF-8 inputs and profile cases are in https://github.com/lukewilliambo
 
 The supplier invoice exercises initial, medial, final and isolated forms
 with the audited IBM Plex Sans Arabic Regular font. The Arabic shaper uses
-Unicode 18.0.0 DerivedJoiningType supplied by roc-font 0.2.0 and OpenType
+Unicode 18.0.0 DerivedJoiningType supplied by roc-font and OpenType
 Arabic joining and contextual substitutions. The production adapter checks
 all positions, glyph IDs and cluster ranges in `U+0627 U+0644 U+0633 U+0644 U+0627 U+0645` against HarfBuzz
 14.6.0 with the exact face, Arab, ar, RTL and default features. The checked
@@ -649,9 +659,8 @@ those painted positions and the vertical mark in U+0E27 U+0E31 U+0E19 U+0E19 U+0
 
 One unspaced paragraph at two and twenty dictionary repetitions retains ten
 and one hundred owned word fragments, respectively. Both documents stay on
-one page. The exact x64musl references are 3,695 allocations and 6,378,436
-bytes for two repetitions, and 19,361 allocations and 10,746,280 bytes for
-twenty. The PDF oracle verifies the single owner, exact original text, and
+one page. The `Thai Latin dictionary` cases in
+`tests/spec.json` record both allocation ceilings. The PDF oracle verifies the single owner, exact original text, and
 paint order within each committed baseline. Arlington 1.30.2 and explicit
 veraPDF `4` and `ua2` accept both scale snapshots.
 
@@ -666,10 +675,8 @@ consecutive spaces without reversing any shaped run.
 
 The structured `international_text` fuzz target varies widths, repeated
 text, occurrence boundaries, four scripts and font or control failures
-through actual shape, fit and positioning. Eight pinned examples and
-64 generated smoke inputs passed the bounded lane. The smoke report
-recorded 56 accepted and eight rejected generated inputs. Public fixture
-cases separately check the atomic byte/chunk diagnostics and emitted PDF
+through actual shape, fit and positioning. The named examples exercise both successful
+shaping and rejection. Public fixture cases separately check the atomic byte/chunk diagnostics and emitted PDF
 ownership.
 
 [#contributor-inter-latin]
@@ -689,8 +696,9 @@ the shape while applying its own colour to the same cluster positions.
 At a legal cut inside a cluster or one the shaper marks unsafe, preparation
 isolates the legal spans and shapes each side. This bounded policy also
 isolates potential cuts that happen to fit on one line. The final advances
-are measured together with the existing Unicode break facts. The input cap
-is 16,384 scalars per eligible paragraph. The provider sees at most two
+are measured together with the existing Unicode break facts. The shaping plan carries the
+caller’s per-paragraph scalar limit. The adapter stops storing scalars at
+that limit and checks the remaining text for eligibility. The provider sees at most two
 passes of the source scalars, and its checked substitution budget applies
 to each call. The pass counter counts those input scalars in the facade's
 shaping work. Signed offsets use the same checked round-half-away-from-zero

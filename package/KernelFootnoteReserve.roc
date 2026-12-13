@@ -92,6 +92,7 @@ prefix = |marks, past| if (past == 0) 0 else mark_at(marks, past - 1).through
 mark_at : List(Mark), U64 -> Mark
 mark_at = |marks, index| marks.get(index) ?? crash "checked footnote mark index"
 
+## Reserve footnote space on the page that fits its first citation.
 expect {
 	plan = KernelFootnoteReserve.Plan.build(
 		[

@@ -158,14 +158,14 @@ blank_pdf = |runtime_guard| {
 	Ok(bytes)
 }
 
+## The shaping fixture reports all 22 counters.
 expect {
 	result = Fixture.shaping(0)?
 	result.work.len() == 22
 }
 
-# A declared ligature cluster cannot enter the advanced boundary on a raw
-# glyph ID alone. Its GSUB fact proves the selected `ccmp` lookup and is then
-# consumed against the exact cluster, feature, and painted glyph.
+## An advanced ligature requires a matching ccmp substitution for the painted
+## glyph.
 expect {
 	font = KernelFont.inspect(built_in_font_bytes, KernelFont.Limits.make({ max_bytes: 200000, max_cmap_mappings: 10000, max_glyphs: 10000, max_tables: 32 }))?
 	base = match KernelFont.glyph_for_scalar(font, 0x0041) {
@@ -181,8 +181,7 @@ expect {
 	validated.store.glyphs.len() == 1
 }
 
-# The same otherwise-valid cluster is rejected when the retained GSUB fact
-# names a different painted output glyph.
+## A substitution naming the wrong output glyph fails validation.
 expect {
 	font = KernelFont.inspect(built_in_font_bytes, KernelFont.Limits.make({ max_bytes: 200000, max_cmap_mappings: 10000, max_glyphs: 10000, max_tables: 32 }))?
 	base = match KernelFont.glyph_for_scalar(font, 0x0041) {
@@ -200,6 +199,8 @@ expect {
 	}
 }
 
+## Advanced shaping rejects duplicate glyph indices, .notdef, a split UTF-8
+## range and zero font size.
 expect {
 	font = KernelFont.inspect(built_in_font_bytes, KernelFont.Limits.make({ max_bytes: 200000, max_cmap_mappings: 10000, max_glyphs: 10000, max_tables: 32 }))?
 	base_cluster = list_at(advanced_store.clusters, 0)
@@ -254,8 +255,7 @@ expect {
 	duplicate_rejected and notdef_rejected and source_rejected and size_rejected
 }
 
-# Batch shaping writes dense global ranges and glyph indices without a
-# temporary Text.Store per source.
+## Batch shaping uses global cluster ranges and glyph indices across sources.
 expect {
 	font = KernelFont.inspect(built_in_font_bytes, KernelFont.Limits.make({ max_bytes: 200000, max_cmap_mappings: 10000, max_glyphs: 10000, max_tables: 32 }))?
 	analysis_ab = KernelUnicode.analyze("AB", { max_graphemes: 2, max_line_boundaries: 3, max_scalars: 2, max_script_runs: 1 })?
@@ -319,8 +319,7 @@ list_at = |items, index| match items.get(index) {
 	Ok(value) => value
 }
 
-# The GSUB ligature inspection fixture has no evidence case of its own; this
-# expect makes the shaping test root reach it, so its expects run too.
+## Ligature validation supplies eight GSUB work counters.
 expect {
 	work = GsubFixture.validation_work({})?
 	work.len() == 8

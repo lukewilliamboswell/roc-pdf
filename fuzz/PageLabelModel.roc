@@ -1,9 +1,14 @@
+import Search
+import star.Target
 import star.Model
 import pdf.Document
 import pdf.KernelNavigation
 import pdf.KernelPageLabels
 
-PageLabelModel := [].{}
+PageLabelModel :: [].{
+	target : Target
+	target = search.target()
+}
 
 Flavor : [Decimal, UpperRoman, LowerRoman, UpperLetters, LowerLetters, PrefixOnly, Empty, MaxStart, TooLarge, Zero, NumberWithoutStyle, LongPrefix]
 
@@ -142,7 +147,7 @@ agrees = |ranges| {
 	}
 }
 
-# The EC3 12.4.2 example restarts at physical indices 4 and 7.
+## The EC3 §12.4.2 example restarts numbering at physical indices 4 and 7.
 expect {
 	ranges = [
 		{ prefix: "", start_number: 1, start_page: 0, style: RomanLower },
@@ -154,10 +159,8 @@ expect {
 		KernelPageLabels.format(plan, page, 4) == Ok(text)).all(|matches| matches)
 }
 
-expect {
-	report = Model.explore(machine, { depth: 3, key: |ranges| ranges, verify: EveryStep })
-	if report.verdict != Holds(Exhausted) {
-		crash "${Model.explain(report)} ${Str.inspect(report.verdict)}"
-	}
-	report.states == 1177 and report.steps == 1176 and report.depth == 2 and report.reached.len() == 6
-}
+search : Search(List(RangeChoice), RangeChoice)
+search = { name: "roc-pdf-model-page-label", machine, depth: 3 }
+
+## Validation and visible page labels follow the authored ranges.
+expect search.coverage() == { states: 1177, steps: 1176, depth: 2, goals: 6 }

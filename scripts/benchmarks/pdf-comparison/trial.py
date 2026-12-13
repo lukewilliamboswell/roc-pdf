@@ -163,7 +163,7 @@ def dependencies(workspace: Path, source: Path) -> list[dict]:
             if not (cached / "main.roc").is_file():
                 raise SystemExit(f"Missing provisioned Roc dependency: {url}\nExpected {cached}; install dependencies before preparing the trial.")
             shutil.copytree(cached, destination / identity)
-            sidecar = source / f"{identity}.deps.json"
+            sidecar = source / f"{identity}.deps"
             if sidecar.exists():
                 shutil.copy2(sidecar, destination / sidecar.name)
             archive = cached / f"{identity}.tar.zst"
@@ -195,7 +195,7 @@ def prepare(args: argparse.Namespace) -> None:
     tools = {"roc": executable(args.roc), "python": executable(args.python), "go": executable(args.go)}
     roc_version = capture([tools["roc"], "version"], cwd=ROOT, env=dict(os.environ))
     pin = (ROOT / ".roc-version").read_text().strip()
-    if not roc_version.endswith(pin):
+    if roc_version != f"Roc compiler version {pin}":
         raise SystemExit(f"Compiler must match .roc-version ({pin}); got {roc_version}")
     workload = json.loads((HERE / "workload.json").read_text())
     manifest = {
@@ -295,12 +295,12 @@ def report(workspace: Path, results: dict) -> None:
     for sample in results["samples"]:
         if sample.get("valid"):
             groups[(sample["track"], sample["language"], sample["cache_state"], sample["operation"])].append(sample)
-    lines = ["# PDF comparison trial", "", "Diagnostic trial; no numeric acceptance targets. Medians below exclude failed or unvalidated samples.", "", "Same one-page report and runtime-loaded font. Roc selects the Archive profile explicitly. ReportLab and fpdf produce ordinary PDFs.", "", f"Retained failed attempts: {len(results['failures'])}. Raw commands, diagnostics, versions, hashes and hardware are in results.json and manifest.json.", "", "| Track | Language | Cache state | Operation | n | Wall ms | CPU ms | wait4 max RSS MiB | PDF bytes | Executable bytes |", "| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |"]
+    lines = ["# PDF comparison trial", "", "Medians include only samples that passed validation.", "", "Same one-page report and runtime-loaded font. Roc selects the Archive profile explicitly. ReportLab and fpdf produce ordinary PDFs.", "", f"Retained failed attempts: {len(results['failures'])}. Raw commands, diagnostics, versions, hashes and hardware are in results.json and manifest.json.", "", "| Track | Language | Cache state | Operation | n | Wall ms | CPU ms | wait4 max RSS MiB | PDF bytes | Executable bytes |", "| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |"]
     med = lambda values: statistics.median(values)
     for key, samples in groups.items():
         fields = [*key, str(len(samples)), f"{med(s['wall_ns'] for s in samples)/1e6:.2f}", f"{med(s['user_cpu_ns']+s['system_cpu_ns'] for s in samples)/1e6:.2f}", f"{med(s['wait4_maxrss_bytes'] for s in samples)/1048576:.2f}", str(samples[-1].get("pdf_bytes", "—")), str(samples[-1].get("executable_bytes", "—"))]
         lines.append("| " + " | ".join(fields) + " |")
-    lines += ["", "RSS is the OS wait4 high-water value, not sampled aggregate process-tree memory. Build CPU/RSS scope is OS-dependent; see the trial README. Timings include write and close, without fsync. Source-run residual includes compilation, startup and teardown; it is not a compilation-only timer.", "", "## Application phases (median ms)", ""]
+    lines += ["", "RSS records the peak reported by wait4. How it accounts for child processes depends on the OS. Timings include write and close, without fsync. Source-run residual includes compilation, startup and teardown.", "", "## Application phases (median ms)", ""]
     for key, samples in groups.items():
         if "application" not in samples[0]:
             continue
@@ -308,7 +308,7 @@ def report(workspace: Path, results: dict) -> None:
         values = [f"{phase.removesuffix('_ns')}={med(s['application'][phase] for s in samples)/1e6:.3f}" for phase in phases if phase.endswith("_ns")]
         values.append(f"outside_application={med(s['outside_application_ns'] for s in samples)/1e6:.3f}")
         lines.append("- " + "/".join(key) + ": " + ", ".join(values))
-    lines += ["", "## Paired build plus first execution (ms)", "", "Build and execution CPU/wall times add; their peak RSS values do not add.", ""]
+    lines += ["", "## Paired build plus first execution (ms)", "", "Add build and execution CPU and wall times. Compare peak RSS for each process separately.", ""]
     pairs = defaultdict(dict)
     for sample in results["samples"]:
         if sample.get("valid") and sample["track"] == "compiled" and sample["sample"] == 0:

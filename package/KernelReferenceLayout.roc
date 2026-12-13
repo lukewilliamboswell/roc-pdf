@@ -368,30 +368,34 @@ test_items = [
 	{ advance: 8, after: Mandatory, source: LiteralCluster({ cluster: 1, run: 1 }) },
 ]
 
+## Wrap reference items at the available width and retain their original ranges.
 expect {
 	plan = KernelReferenceLayout.wrap(test_items, 32, { max_items: 10, max_lines: 10 })?
 	plan.lines == [{ advance: 32, items: Semantics.IndexRange.from_start_and_length({ start: 0, length: 2 }) }, { advance: 8, items: Semantics.IndexRange.from_start_and_length({ start: 2, length: 1 }) }]
 }
 
+## Measure the widest unbreakable item and the full unwrapped line.
 expect {
 	measured = KernelReferenceLayout.measure(test_items, { max_items: 10, max_lines: 10 })?
 	measured.max_content == 40 and measured.min_content == 20
 }
 
+## A reference exactly as wide as the line fits once.
 expect {
 	only = [{ advance: 20, after: Mandatory, source: ReferenceAtom(0) }]
 	plan = KernelReferenceLayout.wrap(only, 20, { max_items: 10, max_lines: 10 })?
 	plan.lines.len() == 1
 }
 
+## Reject an indivisible reference one unit wider than its line.
 expect match KernelReferenceLayout.wrap([{ advance: 20, after: Mandatory, source: ReferenceAtom(0) }], 19, { max_items: 10, max_lines: 10 }) {
 	Err(Unbreakable(_)) => True
 	_ => False
 }
 
-# Repeated short lines keep complete, ordered item coverage and bounded
-# work. This catches rescanning already committed lines or losing an atom
-# at the boundary where it moves onto the next line.
+## Repeated short lines keep complete, ordered item coverage and bounded
+## work. This catches rescanning already committed lines or losing an atom
+## at the boundary where it moves onto the next line.
 expect {
 	var $items = List.with_capacity(1000)
 	while $items.len() < 1000 {
@@ -427,8 +431,8 @@ test_literal_store = {
 test_text_range : U64, U64 -> Semantics.TextRange
 test_text_range = |start, length| { scalars: Semantics.IndexRange.from_start_and_length({ start: start, length: length }), utf8_bytes: Semantics.IndexRange.from_start_and_length({ start: start, length: length }) }
 
-# Literal source-end analysis does not force a line break before the
-# following symbolic reference; only the accepted authored segment does.
+## Literal source-end analysis does not force a line break before the
+## following symbolic reference; only the accepted authored segment does.
 expect {
 	analysis = KernelUnicode.analyze("a b", KernelUnicode.default_limits)?
 	var $builder = KernelReferenceLayout.Builder.start({ max_items: 10, max_lines: 10 })
@@ -439,6 +443,7 @@ expect {
 	plan.lines.len() == 1 and at(plan.lines, 0).advance == 9 and measured.work.atom_writes == 1 and measured.work.glyph_index_visits == 3
 }
 
+## A held literal contributes its full advance to the minimum width.
 expect {
 	analysis = KernelUnicode.analyze("a b", KernelUnicode.default_limits)?
 	var $builder = KernelReferenceLayout.Builder.start({ max_items: 10, max_lines: 10 })
@@ -448,8 +453,8 @@ expect {
 	widths.min_content == 6
 }
 
-# A failed consuming builder drops its arena and preserves the first
-# compact error through subsequent calls; no growing list survives it.
+## A failed consuming builder drops its arena and preserves the first
+## compact error through subsequent calls; no growing list survives it.
 expect {
 	var $builder = KernelReferenceLayout.Builder.start({ max_items: 1, max_lines: 1 })
 	$builder = KernelReferenceLayout.Builder.reference($builder, 0, 2)

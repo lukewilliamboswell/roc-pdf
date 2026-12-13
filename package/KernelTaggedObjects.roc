@@ -1378,7 +1378,7 @@ test_limits = {
 	max_values: 256,
 }
 
-# The tagged prefix consumes every planned object identity before the page tree.
+## The tagged prefix consumes every planned object identity before the page tree.
 expect {
 	pipeline = KernelPipelineFixture.pipeline({})?
 	plan = KernelTaggedObjects.Plan.build(pipeline.tagged, pipeline.objects, test_limits)?
@@ -1387,7 +1387,7 @@ expect {
 	counts.objects + 1 == KernelObject.ObjectId.number(first_page_tree) and KernelTaggedObjects.Plan.work(plan) == { annotation_entries: 0, attribute_dictionaries: 0, contextual_artifacts: 0, id_tree_entries: 0, k_items: 2, language_entries: 0, namespaces: 1, parent_entries: 1, parent_rows: 1, structure_elements: 2 }
 }
 
-# Contextual Artifact structure elements remain distinct planned objects.
+## Contextual Artifact structure elements remain distinct planned objects.
 expect {
 	pipeline = KernelPipelineFixture.contextual_pipeline({})?
 	plan = KernelTaggedObjects.Plan.build(pipeline.tagged, pipeline.objects, test_limits)?

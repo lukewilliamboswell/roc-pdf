@@ -402,6 +402,7 @@ list_set = |items, index, value| match items.set(index, value) {
 	Err(OutOfBounds) => crash "validated drawing label write escaped"
 }
 
+## Label lookup requires a matching owner and a recorded origin.
 expect {
 	origin = Layout.point({ x: 18, y: 36 })
 	first = { custom: 0, origin, page: 0 }

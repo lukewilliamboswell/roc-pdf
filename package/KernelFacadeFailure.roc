@@ -298,6 +298,9 @@ kernel_facade_semantics_error = |error| match error {
 	EmptyKeep(_) => leaf({ category: Invariant, feature: "empty_keep", path: "EmptyKeep", inspected: Str.inspect(error) })
 	EmptyScope(_) => leaf({ category: Invariant, feature: "empty_scope", path: "EmptyScope", inspected: Str.inspect(error) })
 	EmptyLanguage => leaf({ category: Invariant, feature: "empty_language", path: "EmptyLanguage", inspected: Str.inspect(error) })
+	EmptyBlockText(_) => leaf({ category: Invariant, feature: "empty_block_text", path: "EmptyBlockText", inspected: Str.inspect(error) })
+	EmptyBulletText(_) => leaf({ category: Invariant, feature: "empty_bullet_text", path: "EmptyBulletText", inspected: Str.inspect(error) })
+	FlowWithoutBlocks(_) => leaf({ category: Invariant, feature: "flow_without_blocks", path: "FlowWithoutBlocks", inspected: Str.inspect(error) })
 	EmptyBlockLinkText(_) => leaf({ category: Invariant, feature: "empty_block_link_text", path: "EmptyBlockLinkText", inspected: Str.inspect(error) })
 	EmptyLinkText(_) => leaf({ category: Invariant, feature: "empty_link_text", path: "EmptyLinkText", inspected: Str.inspect(error) })
 	EmptyList(_) => leaf({ category: Invariant, feature: "empty_list", path: "EmptyList", inspected: Str.inspect(error) })
@@ -1006,7 +1009,6 @@ kernel_object_dimension = |error| match error {
 kernel_deflate_error : KernelDeflate.Error -> KernelFacadeFailure.Failure
 kernel_deflate_error = |error| match error {
 	ArithmeticOverflow => leaf({ category: Invariant, feature: "arithmetic_overflow", path: "ArithmeticOverflow", inspected: Str.inspect(error) })
-	CompressorFailed => leaf({ category: Invariant, feature: "compressor_failed", path: "CompressorFailed", inspected: Str.inspect(error) })
 	InputLimitExceeded(_) => leaf({ category: Budget, feature: "input_limit_exceeded", path: "InputLimitExceeded", inspected: Str.inspect(error) })
 	OutputBoundExceeded(_) => leaf({ category: Invariant, feature: "output_bound_exceeded", path: "OutputBoundExceeded", inspected: Str.inspect(error) })
 	OutputLimitExceeded(_) => leaf({ category: Budget, feature: "output_limit_exceeded", path: "OutputLimitExceeded", inspected: Str.inspect(error) })

@@ -21,11 +21,18 @@ document = Pdf.document({
 bytes = Pdf.to_bytes(document)?
 ----
 
-The document's navigation and furniture are fields of the same record,
-each empty unless given: `outline` (entries over destination names),
-`page_labels`, `page_templates` (`Templates({ first, continuation })`),
-and the `created` and `modified` metadata timestamps
-(`Explicit("2026-09-14T00:00:00Z")`; the package never reads a clock):
+Supply text for each visible title, heading and plain paragraph, including
+those with a destination. An empty string returns `semantics.block_text_empty`
+at the block's path, such as `contents[2]`. Omit an optional block when it
+has no text. Use `Pdf.spacer` to separate blocks.
+
+[#authoring-document-options]
+== Navigation and metadata
+
+Set `outline` to link entries to named destinations, `page_labels` to number
+pages and `page_templates` to add running headers and footers. Supply
+`created` and `modified` if you need timestamps. roc-pdf never reads a clock.
+All five fields are optional.
 
 [source,roc]
 ----
@@ -49,6 +56,9 @@ Set `metadata_budgets` in `Pdf.Options` to adjust the language input limit
 or encoded XMP packet limit (`max_xmp_bytes`, 16,384). All three count UTF-8
 bytes. Escaping title characters such as `&` can increase the packet size.
 The language must still match the supported tag grammar.
+
+[#authoring-group-blocks]
+== Group related blocks
 
 Group related blocks with `Pdf.part`, `Pdf.section`, and `Pdf.division`. They
 become PDF 2.0 `Part`, `Sect`, and `Div` structure elements around their
@@ -77,9 +87,12 @@ block path, such as `contents[1].contents[0]`, as the diagnostic detail. Every
 tagged document also asks readers to display its metadata title
 (`/ViewerPreferences << /DisplayDocTitle true >>`).
 
-Write paragraphs with inline structure through `Pdf.rich_paragraph`. Each
-inline constructor fixes the PDF 2.0 role its content becomes, and the
-paragraph wraps as one text, breaking lines across inline boundaries:
+[#authoring-rich-paragraphs]
+== Format text within a paragraph
+
+Use `Pdf.rich_paragraph` for emphasis, language changes, code and links.
+The inline constructors set the PDF 2.0 roles. Lines wrap across inline
+boundaries.
 
 [source,roc]
 ----
@@ -203,11 +216,12 @@ Pdf.numbered_list({}, [
 `{}` numbers from 1 in `Decimal`; give `start` or `style` to change either.
 Number styles are `Decimal`, `LowerAlpha`, `UpperAlpha`, `LowerRoman`, and
 `UpperRoman`; labels read `1.`, `b.`, `iv.`. The plain-text `Pdf.bullets`
-remains and now also declares `ListNumbering /Disc`. The default list depth
-is 4 (`budgets.max_list_depth`). Rejections name the list, item, or block
-path, such as
-`contents[3].items[1].contents[0]`: `semantics.list_empty`,
-`semantics.list_item_empty`, `semantics.list_item_content` (an item holding
+declares `ListNumbering /Disc`. Supply at least one item in each list.
+An empty list returns `semantics.list_empty` at the list. An empty item
+returns `semantics.list_item_empty` at a path such as `contents[3].items[1]`.
+
+The default list depth is 4 (`budgets.max_list_depth`). Other rejections
+include `semantics.list_item_content` (an item holding
 anything else, or not beginning with a paragraph), `semantics.list_depth`,
 `semantics.list_numbering` (letters or Roman numerals from 0, or Roman
 numerals past 3999), and `layout.list_label_width` (a list label column,
@@ -227,8 +241,10 @@ Control the flow explicitly:
   the word boundary.
 * `Pdf.page_break` starts the next block on a new page. It must separate two
   blocks, and never asks for an empty page (`layout.page_break_position`).
-* `Pdf.spacer(12)` adds layout-only space after the
-  previous block; space at the top of a page is suppressed.
+* `Pdf.spacer(12)` adds space after the previous block. A spacer at the
+  top of a page takes no space. A document containing only spacers returns
+  `layout.spacer_position`, even if the height is zero. Negative heights
+  return `layout.spacer_negative`.
 * `Pdf.keep_together(blocks)` keeps blocks on one page. It is a required
   constraint; a group taller than a page body is `layout.keep_conflict`.
 * `Pdf.keep_with_next(Required, block)` keeps a block on the same page as
@@ -402,11 +418,13 @@ span), `table.grid_gap` (unoccupied track), `table.span_policy`,
 occupied tracks and row tiles. Set `budgets.max_table_grid_work` in
 `Pdf.Options` to change the default of 1,000,000 per table.
 
-Give pages running headers, footers, and page numbers with page templates.
-The first page and every later page each have a template; each template
-reserves a header and a footer region of fixed height inside the body frame,
-separated from the body by its gap, and the first page may also reserve a
-lead region for semantic letterhead content:
+[#authoring-page-templates]
+== Add headers, footers and page numbers
+
+Supply one template for the first page and another for subsequent pages.
+Each template reserves fixed heights for the header and footer inside
+the body frame. A gap separates each region from the body. The first
+page can also reserve a lead region for letterhead.
 
 [source,roc]
 ----
@@ -537,7 +555,12 @@ occurrences, structure elements, and source inputs. Its default is 16,384.
 `max_text_units` sets work limits for text such as UTF-8 bytes, scalars, and
 shaped glyphs. `max_paint_items` bounds layout rows, fragments, placements, and
 scene arenas. Both default to 1,000,000. `max_source_script_runs` defaults to
-2,048 Unicode script runs per body text source. Navigation counts can be
+2,048 Unicode script runs per body text source.
+For xref:roc-font.adoc#inter-latin-shaping[Inter Latin shaping],
+`max_inter_latin_scalars` limits each eligible paragraph to 16,384 scalars
+by default.
+
+Navigation counts can be
 configured separately for destinations, annotations, outlines, labels, and
 link quadrilaterals. Generated contents also use independent budgets for
 scanned blocks, requests, retained entries, and title overrides. The index
@@ -647,9 +670,7 @@ bytes = Pdf.to_bytes_with(document, { compression: Smallest })?
 
 The choice is fixed when a document is prepared, so `Pdf.to_bytes_prepared`
 and `Pdf.to_chunks_prepared` write the same bytes. Output stays deterministic
-for each choice. Before this option existed, the package always wrote what is
-now `Smallest`. To keep those exact bytes, for example to match stored
-checksums, pass `compression: Smallest`.
+for each choice. When comparing checksums, use the same compression setting.
 
 [#authoring-output-profiles]
 == Output profiles
@@ -668,7 +689,7 @@ checksums, pass `compression: Smallest`.
 | `Standard` | PDF 2.0
 |===
 
-Both accessible profiles require semantic content and a tagged document. Give the
+All three accessible profiles require semantic content and a tagged document. Give the
 document a meaningful metadata title and a specific language tag, and supply
 text alternatives for figures. Use
 xref:authoring.adoc#authoring-preparation-reports[the preparation report] to
@@ -682,7 +703,7 @@ standard_bytes = Pdf.to_bytes_with(document, { profile: Standard })?
 ----
 
 WTPDF 1.0 accessibility is a separate declaration. Add it to
-either accessible profile by setting `wtpdf: DeclareAccessibility`. The default
+any accessible profile by setting `wtpdf: DeclareAccessibility`. The default
 `NoWtpdfDeclaration` writes only the declarations for the selected profile.
 
 [source,roc]
@@ -878,6 +899,8 @@ static profile's rejection of the same document.
 == Chapter-aware page scopes
 
 `Pdf.page_scope(props, contents)` declares an explicit full-body-page scope.
+Include at least one body block. An empty scope returns `layout.page_scope`
+at the scope's path.
 The `running_label` property is `Label("Short chapter title")` or `Reset`
 (the default). Header/footer furniture reads it through `Pdf.running_label`;
 use `Pdf.reserved_width` to reserve and check a slot. A reset resolves to no
@@ -918,7 +941,9 @@ spaces. `Pdf.Options.budgets.max_bibliography_target_bytes` defaults to
 64 UTF-8 bytes per entry or citation target. An overlong target returns
 `bibliography.target_limit` at the authored entry or citation. Entries
 also count as named destinations and must fit `max_destination_name_bytes`.
-Use meaningful visible citation and entry text.
+Use meaningful visible citation and entry text. An entry with empty or
+whitespace-only text returns `bibliography.entry` at a path such as
+`contents[2].entries[0]`.
 
 [source,roc]
 ----
@@ -1077,15 +1102,19 @@ The built-in values are declared on the types (`Theme`, `Theme.BodyStyle`,
 `Theme.default` and `Pdf.Options.default` are those records with nothing
 set. Invalid supplied values produce a diagnostic before output, such as
 `text.inline_scale` at `theme.inline.code.scale`. Preparation enforces the
-selected policy and profile. Use positive text sizes, leading and bullet
-indents. Paragraph spacing and page margins must be nonnegative. A custom
+selected policy and profile. Use positive text sizes and give each flow style
+leading at least as large as its size. Use a positive bullet indent smaller
+than the body width after margins. Flow checks apply even when a style
+is unused. A blank sheet needs no room for list indents or row gaps. Paragraph spacing, page margins, cell padding, row gaps and
+table rule widths must be nonnegative. Keep the row gap smaller than the
+body height. A custom
 link underline's offset and thickness must fit in the space below the
 body text inside its leading.
 
 A style's face is `ThemeFace`, the theme's `face` (the default), or
 `Face(face)`. A heading level is `SameAsAll`, the `headings.all` style (the
 default), or `Own(style)`: `headings: { all: { size: 15 }, h1: Own({ size:
-20, face: Face(bold) }) }`. Inline colours and scales inherit unless given.
+20, leading: 24, face: Face(bold) }) }`. Inline colours and scales inherit unless given.
 Strong and emphasis request the selected family's genuine styles; code defaults
 to the built-in mono family. Exact role choices can override these selections.
 
@@ -1461,7 +1490,7 @@ PDF. It includes a tighter report budget and an exhausted-budget example.
 | furniture text under an ordered font policy | supported
 | sequential flow of plain paragraphs through two columns | xref:authoring.adoc#authoring-column-flow[two-column guide]
 | fixed pages with text, exact-size captioned figures, and rectangle artifacts | supported; xref:authoring.adoc#authoring-fixed-pages[fixed-page guide]
-| floats and footnotes | unavailable
+| floats and footnotes split across pages | unavailable
 | output profiles | xref:authoring.adoc#authoring-output-profiles[choose declarations]
 | linked notes on their first citation page | xref:authoring.adoc#authoring-footnotes[place and reuse a footnote]
 | labelled, fillable fields | xref:authoring.adoc#authoring-fillable-fields[place fields on a fixed page]

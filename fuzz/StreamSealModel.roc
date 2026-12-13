@@ -1,8 +1,13 @@
+import Search
+import star.Target
 import star.Model
 import pdf.KernelObject
 import pdf.KernelSeal
 
-StreamSealModel := [].{}
+StreamSealModel :: [].{
+	target : Target
+	target = search.target()
+}
 
 Action : [AddScalar, AddPayload, AddReference(U64), AddStream(U64), ReuseStreamValue(U64)]
 
@@ -10,7 +15,7 @@ Entry : [Scalar, Reference(U64), Stream(U64), Length(U64), AliasedStream(U64)]
 
 Ledger : { objects : List(Entry), sources : List(U64), payloads : U64 }
 
-World : { builder : KernelObject.Builder, stream_values : List(KernelObject.ValueId), ledger : Ledger, history : List(Action) }
+World : { builder : KernelObject.Builder, stream_values : List(KernelObject.ValueId), ledger : Ledger }
 
 limits : KernelObject.Limits
 limits = {
@@ -30,40 +35,45 @@ limits = {
 	max_values: 5,
 }
 
-machine : Model.Machine(World, Action)
+# The complete history is an exact, comparable state. Replay at most five
+# actions to inspect the opaque object builder at each prefix.
+machine : Model.Machine(List(Action), Action)
 machine = {
-	init: {
-		builder: KernelObject.init(limits),
-		stream_values: [],
-		ledger: { objects: [], sources: [], payloads: 0 },
-		history: [],
-	},
+	init: [],
 	enabled: actions,
-	step,
+	step: |history, action| history.append(action),
 	rules: [
-		Model.always("the sealer agrees with the authored object and stream ledger", agrees),
-		Model.sometimes("a forward reference resolves after a stream pair is appended", |world| world.history == [AddReference(3), AddPayload, AddStream(0)]),
-		Model.sometimes("a stream value cannot acquire two object owners", |world| world.history == [AddPayload, AddStream(0), ReuseStreamValue(0)]),
-		Model.sometimes("an interleaved payload survives until its final stream", |world| world.history == [AddPayload, AddPayload, AddStream(0), AddStream(1), AddStream(0)]),
+		Model.always("the sealer agrees with the authored object and stream ledger", |history| agrees(history.fold(initial, step))),
+		Model.sometimes("a forward reference resolves after a stream pair is appended", |history| history == [AddReference(3), AddPayload, AddStream(0)]),
+		Model.sometimes("a stream value cannot acquire two object owners", |history| history == [AddPayload, AddStream(0), ReuseStreamValue(0)]),
+		Model.sometimes("an interleaved payload survives until its final stream", |history| history == [AddPayload, AddPayload, AddStream(0), AddStream(1), AddStream(0)]),
 	],
 }
 
-actions : World -> List(Action)
-actions = |world| {
-	if world.history.len() == 5 {
+initial : World
+initial = {
+	builder: KernelObject.init(limits),
+	stream_values: [],
+	ledger: { objects: [], sources: [], payloads: 0 },
+}
+
+actions : List(Action) -> List(Action)
+actions = |history| {
+	if history.len() == 5 {
 		return []
 	}
+	ledger = history.fold(initial.ledger, author)
 	scalar_actions : List(Action)
 	scalar_actions = [AddScalar, AddReference(1), AddReference(3)]
-	with_payload = if (world.ledger.payloads < 2) scalar_actions.append(AddPayload) else scalar_actions
-	with_first_stream = if (world.ledger.payloads > 0) with_payload.append(AddStream(0)) else with_payload
-	stream_actions = if (world.ledger.payloads > 1) with_first_stream.append(AddStream(1)) else with_first_stream
-	if (world.ledger.sources.is_empty()) stream_actions else stream_actions.append(ReuseStreamValue(0))
+	with_payload = if (ledger.payloads < 2) scalar_actions.append(AddPayload) else scalar_actions
+	with_first_stream = if (ledger.payloads > 0) with_payload.append(AddStream(0)) else with_payload
+	stream_actions = if (ledger.payloads > 1) with_first_stream.append(AddStream(1)) else with_first_stream
+	if (ledger.sources.is_empty()) stream_actions else stream_actions.append(ReuseStreamValue(0))
 }
 
 step : World, Action -> World
 step = |world, action| {
-	{ builder, stream_values, history, ledger } = world
+	{ builder, stream_values, ledger } = world
 	next = match action {
 		AddScalar => {
 			value = require(KernelObject.add_null(builder))
@@ -87,7 +97,7 @@ step = |world, action| {
 			{ builder: require(KernelObject.add_object(builder, value)).builder, stream_values }
 		}
 	}
-	{ builder: next.builder, stream_values: next.stream_values, ledger: author(ledger, action), history: history.append(action) }
+	{ builder: next.builder, stream_values: next.stream_values, ledger: author(ledger, action) }
 }
 
 require : Try(a, e) -> a
@@ -213,12 +223,8 @@ last_reader = |sources, payload| {
 	Unused
 }
 
-expect {
-	# Ordered commands identify the whole deterministic state. Check every
-	# admitted transition, including alternative orders with equal results.
-	report = Model.explore(machine, { depth: 6, key: |world| world.history, verify: EveryStep })
-	if report.verdict != Holds(Exhausted) {
-		crash "${Model.explain(report)} ${Str.inspect(report.verdict)}"
-	}
-	report.states == 2379 and report.steps == 2378 and report.depth == 5 and report.reached.len() == 3
-}
+search : Search(List(Action), Action)
+search = { name: "roc-pdf-model-stream-seal", machine, depth: 6 }
+
+## Stream sealing agrees with the independent ledger after each command.
+expect search.coverage() == { states: 2379, steps: 2378, depth: 5, goals: 3 }

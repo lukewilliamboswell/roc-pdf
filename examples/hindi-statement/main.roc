@@ -4,17 +4,19 @@ app [main!] {
 }
 
 import Statement
+import pf.OsStr
 import pf.Path
 import pf.Stdout
 import pdf.Pdf
 
+main! : List(OsStr) => Try({}, _)
 main! = |_args| {
 	options = Statement.options({})?
 	document = Statement.document({})
-	bytes = Pdf.to_bytes_with(document, options).map_err(|error| StatementRejected(error))?
+	bytes = Pdf.to_bytes_with(document, options) ? StatementRejected
 	output : Path
 	output = "hindi-statement.pdf"
-	output.write_bytes!(bytes).map_err(|error| WriteFailed(error))?
-	Stdout.line!("Wrote hindi-statement.pdf").map_err(|error| OutputFailed(error))?
+	output.write_bytes!(bytes) ? WriteFailed
+	Stdout.line!("Wrote hindi-statement.pdf") ? OutputFailed
 	Ok({})
 }

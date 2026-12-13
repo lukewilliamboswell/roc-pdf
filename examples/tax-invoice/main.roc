@@ -27,18 +27,19 @@ import "fonts/SourceSans3-Bold.ttf" as bold_bytes : List(U8)
 ## a repeated header row, end-aligned amounts, and a totals group on a
 ## brass tint that keeps with the last body row. The document is prepared
 ## once and then emitted.
+main! : List(OsStr) => Try({}, _)
 main! = |args| {
 	{ oversized, row_split } = match Cli.parse_or_display_message(cli, args, OsStr.to_raw) {
 		Err(Help(message)) | Err(Version(message)) => return Stdout.line!(message).map_err(|error| OutputFailed(error))
 		Err(InvalidUsage(message)) => {
-			Stderr.line!(message).map_err(|error| OutputFailed(error))?
+			Stderr.line!(message) ? OutputFailed
 			return Err(Exit(2))
 		}
 		Ok(Err(NoValue)) => { oversized: False, row_split: KeepRows }
 		Ok(Ok("split")) => { oversized: True, row_split: SplitRows }
 		Ok(Ok("keep")) => { oversized: True, row_split: KeepRows }
 		Ok(Ok(_)) => {
-			Stderr.line!("Usage: roc run main.roc [split|keep]").map_err(|err| OutputFailed(err))?
+			Stderr.line!("Usage: roc run main.roc [split|keep]") ? OutputFailed
 			return Err(Exit(2))
 		}
 	}
@@ -58,24 +59,24 @@ main! = |args| {
 			Ok(result) => {
 				for outcome in result.report.facts.outcomes {
 					match outcome {
-						RepeatedHeader({ page, path, .. }) => Stdout.line!("Repeated header ${path} on page ${page.to_str()}").map_err(|err| OutputFailed(err))?
-						RowContinued({ page, path }) => Stdout.line!("Continued row ${path} on page ${page.to_str()}").map_err(|err| OutputFailed(err))?
+						RepeatedHeader({ page, path, .. }) => Stdout.line!("Repeated header ${path} on page ${page.to_str()}") ? OutputFailed
+						RowContinued({ page, path }) => Stdout.line!("Continued row ${path} on page ${page.to_str()}") ? OutputFailed
 						_ => {}
 					}
 				}
 				result.prepared
 			}
 			Err(error) => {
-				Stderr.line!(Pdf.Error.to_inspect(error)).map_err(|err| OutputFailed(err))?
+				Stderr.line!(Pdf.Error.to_inspect(error)) ? OutputFailed
 				return Err(Exit(1))
 			}
 		}
-	} else Pdf.prepare(document, options).map_err(|err| PdfFailed(err))?
-	bytes = Pdf.to_bytes_prepared(prepared).map_err(|err| EmitFailed(err))?
+	} else Pdf.prepare(document, options) ? PdfFailed
+	bytes = Pdf.to_bytes_prepared(prepared) ? EmitFailed
 	output : Path
 	output = "tax-invoice.pdf"
-	output.write_bytes!(bytes).map_err(|err| WriteFailed(err))?
-	Stdout.line!("Wrote tax-invoice.pdf").map_err(|err| OutputFailed(err))?
+	output.write_bytes!(bytes) ? WriteFailed
+	Stdout.line!("Wrote tax-invoice.pdf") ? OutputFailed
 	Ok({})
 }
 

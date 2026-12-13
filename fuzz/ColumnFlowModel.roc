@@ -1,9 +1,14 @@
+import Search
+import star.Target
 import star.Model
 import pdf.Document
 import pdf.Layout
 import pdf.Pdf
 
-ColumnFlowModel := [].{}
+ColumnFlowModel :: [].{
+	target : Target
+	target = search.target()
+}
 
 State : { tokens : U64, capacity : U64, keep : Bool, chosen : Bool }
 
@@ -104,10 +109,8 @@ article = |block, first| Pdf.document({
 	language: "en",
 })
 
-expect {
-	report = Model.explore(machine, { depth: 2, key: |state| state, verify: EveryStep })
-	if report.verdict != Holds(Exhausted) {
-		crash "${Model.explain(report)}"
-	}
-	report.states == 73 and report.steps == 72 and report.reached.len() == 4
-}
+search : Search(State, Action)
+search = { name: "roc-pdf-model-column-flow", machine, depth: 2 }
+
+## Every accepted column cut preserves source coverage and page count.
+expect search.coverage() == { states: 73, steps: 72, depth: 1, goals: 4 }

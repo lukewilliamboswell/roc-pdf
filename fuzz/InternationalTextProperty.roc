@@ -1,10 +1,5 @@
-app [target] {
-	pdf: "../package/all.roc",
-	star: platform "https://github.com/lukewilliamboswell/roc-star/releases/download/0.9.0-rc1/47WEERg4Tv2vSQ2YZhenqkxy2TEE38sJpfUkX1UgsRR8.tar.zst",
-}
-
 import star.Fuzz
-import star.Star
+import star.Target
 import pdf.Font
 import pdf.KernelBidiBoundary
 import pdf.KernelInternationalBatch
@@ -28,8 +23,9 @@ Input := { sample : U8, width : U8, repeats : U8, styled : U8 }.{
 	generator_for = |_| { sample: Fuzz.u8, width: Fuzz.u8, repeats: Fuzz.u8, styled: Fuzz.u8 }.Fuzz
 }
 
-target = Star.suite([
-	Fuzz.target({
+InternationalTextProperty :: [].{
+	target : Target
+	target = Fuzz.target({
 		name: "roc-pdf-international-text",
 		examples: [
 			Fuzz.example({ name: "hebrew-bidi-address", revision: "1", make: || Input.{ sample: 0, width: 0, repeats: 3, styled: 1 } }),
@@ -43,8 +39,8 @@ target = Star.suite([
 		],
 		test,
 		show: Str.inspect,
-	}),
-])
+	})
+}
 
 test : Input -> Fuzz.Outcome
 test = |Input.(input)| {

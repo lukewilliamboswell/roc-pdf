@@ -1,7 +1,12 @@
+import Search
+import star.Target
 import star.Model
 import pdf.Document
 
-DocumentBuilderModel := [].{}
+DocumentBuilderModel :: [].{
+	target : Target
+	target = search.target()
+}
 
 Action : [
 	AddTitle,
@@ -31,9 +36,7 @@ Kind : [
 
 Leaf : { kind : Kind, parent : U64, text : Str }
 
-Reference : { leaves : List(Leaf), authored : U64, sources : U64, next_list : U64 }
-
-World : { builder : Document.Builder, reference : Reference, history : List(Action) }
+Reference : { empty_lists : List(U64), leaves : List(Leaf), authored : U64, sources : U64, next_list : U64 }
 
 metadata = { language: "en-AU", title: "Builder model" }
 
@@ -54,24 +57,30 @@ choices = [
 	AddDestinationParagraph,
 ]
 
-machine : Model.Machine(World, Action)
+# A complete action trace can rebuild both the opaque builder and the
+# independent reference. Every prefix is checked, including the empty one.
+machine : Model.Machine(List(Action), Action)
 machine = {
-	init: { builder: Document.builder(metadata), reference: { leaves: [], authored: 0, sources: 0, next_list: 0 }, history: [] },
-	enabled: |world| if (world.history.len() < 3) choices else [],
-	step: |world, action| {
-		builder: apply_builder(world.builder, action),
-		reference: apply_reference(world.reference, action),
-		history: world.history.append(action),
-	},
+	init: [],
+	enabled: |history| if (history.len() < 3) choices else [],
+	step: |history, action| history.append(action),
 	rules: [
 		Model.always("normalized leaves preserve order, text, and identity", same_leaves),
-		Model.always("compact counts match the authored blocks and strings", |world|
-			world.builder.stats() == { blocks: world.reference.authored, text_sources: world.reference.sources }),
-		Model.sometimes("a paragraph batch precedes bullets", |world| world.history == [AddParagraphs, AddBullets]),
-		Model.sometimes("empty bullets precede a populated list", |world| world.history == [AddEmptyBullets, AddBullets]),
-		Model.sometimes("links and destinations share the string store", |world| world.history == [AddUriLink, AddInternalLink, AddDestinationHeading(1)]),
+		Model.always(
+			"compact counts match the authored blocks and strings",
+			|history| {
+				expected = reference_for(history)
+				history.fold(Document.builder(metadata), apply_builder).stats() == { blocks: expected.authored, text_sources: expected.sources }
+			},
+		),
+		Model.sometimes("a paragraph batch precedes bullets", |history| history == [AddParagraphs, AddBullets]),
+		Model.sometimes("empty bullets precede a populated list", |history| history == [AddEmptyBullets, AddBullets]),
+		Model.sometimes("links and destinations share the string store", |history| history == [AddUriLink, AddInternalLink, AddDestinationHeading(1)]),
 	],
 }
+
+reference_for : List(Action) -> Reference
+reference_for = |history| history.fold({ empty_lists: [], leaves: [], authored: 0, sources: 0, next_list: 0 }, apply_reference)
 
 apply_builder : Document.Builder, Action -> Document.Builder
 apply_builder = |builder, action| match action {
@@ -99,12 +108,13 @@ apply_reference = |reference, action| match action {
 		list = reference.next_list
 		{
 			authored: reference.authored + 1,
+			empty_lists: reference.empty_lists,
 			leaves: reference.leaves.append(leaf(Bullet({ item: 0, list }), "Bullet first")).append(leaf(Bullet({ item: 1, list }), "Bullet second")),
 			next_list: list + 1,
 			sources: reference.sources + 2,
 		}
 	}
-	AddEmptyBullets => { ..reference, authored: reference.authored + 1, next_list: reference.next_list + 1 }
+	AddEmptyBullets => { ..reference, authored: reference.authored + 1, empty_lists: reference.empty_lists.append(reference.authored) }
 	AddUriLink => append_leaf(reference, Link("https://example.com/model"), "Link", 2)
 	AddInternalLink => append_leaf(reference, InternalLink("local"), "Jump", 2)
 	AddDestinationHeading(level) => append_leaf(reference, DestinationHeading({ level, name: "section" }), "Section", 2)
@@ -122,11 +132,14 @@ append_leaf = |reference, kind, text, sources| {
 leaf : Kind, Str -> Leaf
 leaf = |kind, text| { kind, parent: 0, text }
 
-same_leaves : World -> Bool
-same_leaves = |world| {
-	normalized = Document.normalize(world.builder.finish())
+same_leaves : List(Action) -> Bool
+same_leaves = |history| {
+	normalized = Document.normalize(history.fold(Document.builder(metadata), apply_builder).finish())
+	expected = reference_for(history)
 	normalized.language == metadata.language and normalized.metadata_title == metadata.title and
-		normalized.blocks.map(observe) == world.reference.leaves
+		normalized.blocks.map(observe) == expected.leaves and
+			normalized.groups.map(|group| group.position) == expected.empty_lists and
+				normalized.lists.map(|list| list.items) == List.repeat(0, expected.empty_lists.len())
 }
 
 observe : Document.NormalizedBlock -> Leaf
@@ -145,12 +158,8 @@ observe = |block| {
 	{ kind, parent: block.parent, text: block.text }
 }
 
-expect {
-	# Ordered actions are a lossless key for the bounded, deterministic machine.
-	# Depth four proves exhaustion after the final states at depth three.
-	report = Model.explore(machine, { depth: 4, key: |world| world.history, verify: EveryStep })
-	if report.verdict != Holds(Exhausted) {
-		crash "${Model.explain(report)} ${Str.inspect(report.verdict)}"
-	}
-	report.states == 2380 and report.steps == 2379 and report.depth == 3 and report.reached.len() == 3
-}
+search : Search(List(Action), Action)
+search = { name: "roc-pdf-model-document-builder", machine, depth: 4 }
+
+## Every builder history preserves authored leaf order, identity and compact counts.
+expect search.coverage() == { states: 2380, steps: 2379, depth: 3, goals: 3 }

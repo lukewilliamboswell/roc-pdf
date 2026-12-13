@@ -1,13 +1,197 @@
 [#contributor-benchmarks-chapter]
 = PDF generation benchmarks
 
+[#benchmark-workloads]
+== Check the benchmark workloads
+
+Run `blueprint run bench-smoke` to check the benchmark apps after a package
+change. The task builds the apps with `--opt=dev`. It runs one two-unit
+case per workload in `benchmarks/workloads.roc`. Each case warms up and
+takes one sample. A ten-second timeout stops a hung Star worker.
+
+The task also runs each standalone benchmark once, with a one-second
+timeout after compilation. It checks the reported counts and compares
+each PDF's length and fingerprint with the corresponding Star result.
+A final smoke run checks the allocation profiler. A crash, missing case
+or wrong result fails the task. CI collects the report without a
+performance verdict.
+
+For a local regression check, run `blueprint run bench-check`. This builds the
+same https://github.com/lukewilliamboswell/roc-star[roc-star] suite with
+`--opt=speed --debug` and runs every declared size. Both tasks use the
+compiler in `.roc-version`. Run the optimized check on a quiet machine.
+After warm-up, Star aims for three to five samples per size. It stops
+early after half a second of measured work. Each worker has a separate
+90-second deadline and a 2,048 MB memory limit. Read the report at the
+path printed under `.roc-pdf-tmp/bench/`.
+
+[cols="1,2",options="header"]
+|===
+|Workload |One unit
+|flow, flow prepare, flow emit |One inspection paragraph and one ledger row. Compare the full pipeline with preparation and emission separately.
+|wide table |One fixed track under a spanning cell. The row keeps the same content and total width.
+|shared jpeg, jpeg share chunks, jpeg own chunks |One more placement of the same photograph. Compare buffered delivery with draining each chunk policy.
+|shared raster, distinct rasters |One captioned figure with a chart and either a reused or a distinct raster.
+|mixed script paragraph |One Latin and Han character pair in a paragraph.
+|source block |One tab-indented source line with a foreground range.
+|styled paragraph |One pair of bold and italic runs in a paragraph.
+|running header |One page with a header containing 256 reserved-width fields.
+|inherited scopes |One paragraph under twelve inherited scopes.
+|page references |One station on a new page with a flow-changing reference to the next station.
+|maintenance report |One station with a heading, a contents entry and an index link. Every fourth station includes a table and photograph, starting with the first.
+|drawing authoring |One translation around a rectangle.
+|===
+
+Star holds the input and result through each measurement. Document
+construction, font registration for the mixed-script workload and the
+checks below run outside the measurement. The drawing case measures both
+construction and command traversal.
+
+On the first warm-up of each size, the suite checks the document's
+preparation report against its inputs. For example, each station in the
+maintenance report contributes two resolved page references. Buffered and
+prepare-only results must reproduce the PDF from the reporting path. The
+chunk cases drain the encoder during measurement, then replay the policy
+and compare each chunk with the matching buffered bytes. Each drawing must
+contain one command per wrapper and one rectangle.
+
+[#benchmark-regression-checks]
+=== Review a regression
+
+The local check compares `report/bench.json` with
+`benchmarks/allocations.json`. For each size it checks the allocation
+count, including reallocations, against its ceiling and allows up to 110%
+of the recorded requested bytes. The `work` field records the page count,
+block count, output length and FNV-1a fingerprint of the PDF, separated by
+slashes. For drawing authoring it holds the exact command count.
+The xref:testing.adoc#review-fixture-changes[fixture tests] check the
+underlying document contracts and exact PDF snapshots.
+
+Star fits growth across the declared sizes using retired instructions when
+hardware counters are available and wall time otherwise. A finding above
+`max_growth` fails the command. A noisy fit can remain undecided. The
+allocation check independently compares the smallest and largest cases.
+Allocation events and requested bytes may grow by the input size ratio plus
+10%. For workloads that sort destinations or resource indexes, scale both
+sizes by the ceiling of their base-two logarithm first.
+
+If a result changes, inspect the corresponding fixture and rerun from a
+fresh build. Compare the two `report/candidate.json` files. Each records the
+host, compiler, mode and source digest alongside the measured costs.
+Check for copies of shared inputs, repeated traversals or changes to the
+output before editing the affected reference entries. Keep the measured
+improvement when it repeats. Explain the cause of any increase before
+raising a ceiling.
+
+[#interactive-benchmark-suite-report]
+=== Open an interactive suite report
+
+Build once to profile individual workloads or save the whole suite to a
+fresh SQLite database. Use debug information for source lines and omit
+fuzz instrumentation so it doesn't distort the measurements.
+
+[source,sh]
+----
+mkdir -p .roc-pdf-tmp/bench
+work=$(mktemp -d .roc-pdf-tmp/bench/local.XXXXXX)
+roc build --opt=speed --debug benchmarks/workloads.roc --output="$work/workloads"
+"$work/workloads" bench flow "wide table" --output="$work/selected"
+"$work/workloads" suite --only=bench --db="$work/pdf-suite.sqlite" --source-dir="$PWD"
+"$work/workloads" serve "$work/pdf-suite.sqlite"
+----
+
+Use `bench --list` to see the declared sizes. Omit the workload names to
+measure them all. The console shows median time, allocations and requested
+bytes for each case. Open `bench.json` for individual samples or use
+`serve` to reopen a suite database and inspect hot functions. Confirm an
+unexpected growth estimate with larger inputs on a quiet machine.
+
+[#sample-pdf-generation]
+== Sample PDF generation
+
+* `benchmarks/flow.roc` lays out rich text and a multi-page table.
+* `benchmarks/wide_table.roc` varies 1 to 65,535 fixed-width tracks beneath
+  one spanning cell while keeping row contents and total width constant.
+* `benchmarks/style.roc` compares one long styled paragraph with the same
+  runs split into shorter paragraphs. Vary `--paragraph-units` at a fixed
+  workload size.
+* `benchmarks/graphics.roc` places captioned vector and raster figures.
+  Vary `--rasters` at a fixed figure count to compare shared and distinct
+  resource inputs.
+* `benchmarks/jpeg.roc` places the same encoded photograph in multiple
+  captioned figures to exercise encoded image reuse.
+* `benchmarks/mixed_script.roc` shapes alternating Latin and Han characters in
+  one paragraph. Use `--units` to set the number of character pairs and
+  `--max-source-script-runs` to raise or lower the itemization budget.
+* `benchmarks/source.roc` paginates tab-indented source text. Use `--units` for
+  total lines, `--lines-per-block` to vary the largest block, and `--highlight`
+  to add one foreground range per line.
+* `benchmarks/scoped_wrapper.roc` wraps a fixed body in layout-only scopes.
+  Vary `--scope-depth` at a fixed paragraph count and compare the emitted PDF.
+* `benchmarks/furniture.roc` repeats a header with reserved-width text.
+  Use `--slots` for the number of reserved positions and `--units` for pages.
+* `benchmarks/stress.roc` starts each unit on a new page, with links and
+  rich text plus periodic tables, vector drawings and a shared photograph.
+  Use `--detail-every 0` for a plain-text control and `--max-pages` to pass an
+  explicit page budget to `Pdf.Options`. Use `--budget-scale` to multiply the
+  default content, text, paint, navigation, index, source, and output budgets
+  for a stress run.
+  Use `--image-comparison-bytes` to vary the exact image sharing budget in
+  workloads that place the same image many times.
+  Use `--generated-contents` to include one page reference per station.
+  Use `--flow-references` to add one flow-changing reference per station.
+  Each reference points to the next station, and the last points to the first.
+  For a 10,000-reference preparation run, use `--units 10000 --max-pages 15000`
+  with `--detail-every 0 --budget-scale 16 --flow-references --prepare-only`.
+  Budget scaling multiplies the per-pass state and accumulated layout work
+  limits while keeping the standard eight-pass cap. Use
+  `--flow-reference-state-units` to set the per-pass state limit independently.
+  Use `--index-targets-per-term N` to append an authored index with one link per
+  station and at most `N` links in each term.
+  Allow extra pages for the table of contents and index when setting `--max-pages`.
+
+`benchmarks/drawing_authoring.roc` measures construction and command traversal
+for a nested vector drawing. Vary `--depth` at a fixed `--iterations`. The
+app reports the total authored commands.
+
+The facade apps report the total number of bytes they emit.
+Run a benchmark with `--help` to see size, repetition, compression and
+preparation options. Choose `--delivery buffered`, `--delivery share`, or `--delivery own` to compare
+buffered output with draining either chunk policy. The chunk consumer counts
+bytes and drops each chunk before requesting the next one. Use
+`--output .roc-pdf-tmp/report.pdf` with one full generation to write an
+artifact for independent inspection.
+
+Build the target for speed with debug information. On Linux, sample the
+compiled process with `perf` using DWARF call stacks.
+
+[source,sh]
+----
+mkdir -p .roc-pdf-tmp/sampling
+roc build benchmarks/flow.roc --opt=speed --debug --output=.roc-pdf-tmp/sampling/pdf-flow
+perf record -e cycles:u -F 999 --call-graph dwarf,16384 \
+  -o .roc-pdf-tmp/sampling/flow.perf.data \
+  -- .roc-pdf-tmp/sampling/pdf-flow --units 128 --iterations 200
+perf report -i .roc-pdf-tmp/sampling/flow.perf.data --stdio --no-children
+----
+
+Increase the iterations for a longer capture. Keep the same workload size
+and compare against `--prepare-only` to narrow a suspected hot path to
+preparation or emission. Review inclusive call stacks alongside leaf samples
+before attributing cost to a package or compiler operation. Keep raw captures
+in ignored output.
+
+For the page stress case, run each delivery mode in a fresh process and record
+peak resident memory as well as elapsed time. Include a preparation-only run
+at the same size so you can see how much memory is already committed before
+emission.
+
 [#contributor-benchmarks-pdf-comparison-readme]
 == PDF generation comparison trial
 
 This optional trial prepares the same one-page operations report with roc-pdf,
-Python and ReportLab, and Go and fpdf. It measures the complete scripting path
-and the separate compiled build and execution paths. It is diagnostic and does
-not set release performance targets.
+Python with ReportLab and Go with fpdf. Compare source-to-PDF time for
+scripts or measure build and execution time separately for compiled apps.
 
 [#contributor-benchmarks-pdf-comparison-readme-workload-and-comparisons]
 === Workload
@@ -35,16 +219,16 @@ contracts.
 [#contributor-benchmarks-pdf-comparison-readme-run]
 === Run locally
 
-Run from the repository root on Linux or macOS. Install the exact Roc nightly
+Run from the repository root on Linux or macOS. Install the Roc release
 in `.roc-version`, Go 1.21 or later, Python 3.11 or later and Poppler's
 `pdfinfo`, `pdftotext` and `pdffonts`. The harness records tool paths and
-versions. Python requirements and Go modules are pinned by the harness.
+versions. The harness pins Python dependencies and Go modules.
 
 Provision the Roc dependencies, then create a fresh workspace.
 
 [source,sh]
 ----
-export ROC=/absolute/path/to/roc
+export ROC="$(command -v roc)"
 "$ROC" version
 "$ROC" deps examples/furniture-typography/main.roc
 python3 scripts/benchmarks/pdf-comparison/trial.py prepare \
@@ -118,126 +302,6 @@ Failed commands, inconsistent metrics and invalid or incomplete PDFs stay
 outside the success summary.
 
 The ignored workspace contains `summary.md`, raw `results.json`,
-`manifest.json`, tool logs and validated PDFs. The manifest records the
-machine, versions, locations and source and font hashes. This benchmark does
-not use the fixture allocator or replace the repository's exact dev
+`manifest.json`, tool logs and validated PDFs. The manifest records the machine, versions,
+locations and source and font hashes. Use the fixture suite for exact dev
 allocation and work checks.
-
-[#benchmark-workloads]
-== Benchmark workloads
-
-`benchmarks/workloads.roc` measures the sample documents as
-https://github.com/lukewilliamboswell/roc-star[roc-star] `Bench` workloads.
-Each sized workload authors its document outside the measurement, then
-prepares and emits it at four or five sizes. The suite also has a prepare-only
-flow workload and a maintenance report with one default size. Each case returns
-the prepared plan or emitted bytes to the measurement boundary so the result
-stays live until counting finishes. The command-line apps and the suite build
-the same documents from `benchmarks/Documents.roc`.
-
-The suite builds against the pinned roc-star release described in
-xref:contributor-reference.adoc#contributor-fuzz-suites[fuzz suite ownership].
-Build for speed with debug information and without fuzz instrumentation. Give
-each build a fresh output path:
-
-[source,sh]
-----
-mkdir -p .roc-pdf-tmp/bench
-roc build --opt=speed --debug benchmarks/workloads.roc --output=.roc-pdf-tmp/bench/workloads-01
-.roc-pdf-tmp/bench/workloads-01 bench --output=.roc-pdf-tmp/bench/all-01
-.roc-pdf-tmp/bench/workloads-01 bench flow "wide table" --output=.roc-pdf-tmp/bench/selected-01
-----
-
-`bench` prints median time, allocation events and requested bytes for each
-case. On Apple Silicon macOS it also reports retired instructions and cycles.
-It reports fitted growth for each workload and highlights the fastest-growing
-functions. The chosen output directory
-contains `bench.json` and a browsable `bench.app.html`. Name workloads to run
-a subset. For repeatability, compare instruction and allocation counts across
-runs and measure time on a quiet machine. Confirm a super-linear growth
-estimate with the command-line app at larger sizes.
-
-Run `blueprint run bench-smoke` to execute one small case of every workload
-with profiling disabled. The smoke task checks for execution failures and
-retains its report under `.roc-pdf-tmp/bench/`.
-
-[#sample-pdf-generation]
-== Sample PDF generation
-
-* `benchmarks/flow.roc` lays out rich text and a multi-page table.
-* `benchmarks/wide_table.roc` varies 1 to 65,535 fixed-width tracks beneath
-  one spanning cell while keeping row contents and total width constant.
-* `benchmarks/style.roc` compares one long styled paragraph with the same
-  runs split into shorter paragraphs. Vary `--paragraph-units` at a fixed
-  workload size.
-* `benchmarks/graphics.roc` places captioned vector and raster figures.
-  Vary `--rasters` at a fixed figure count to compare shared and distinct
-  resource inputs.
-* `benchmarks/jpeg.roc` places the same encoded photograph in multiple
-  captioned figures to exercise encoded image reuse.
-* `benchmarks/mixed_script.roc` shapes alternating Latin and Han characters in
-  one paragraph. Use `--units` to set the number of character pairs and
-  `--max-source-script-runs` to raise or lower the itemization budget.
-* `benchmarks/source.roc` paginates tab-indented source text. Use `--units` for
-  total lines, `--lines-per-block` to vary the largest block, and `--highlight`
-  to add one foreground range per line.
-* `benchmarks/scoped_wrapper.roc` wraps a fixed body in layout-only scopes.
-  Vary `--scope-depth` at a fixed paragraph count and compare the emitted PDF.
-* `benchmarks/furniture.roc` repeats a header with reserved-width text.
-  Use `--slots` for the number of reserved positions and `--units` for pages.
-* `benchmarks/stress.roc` starts each unit on a new page, with links and
-  rich text plus periodic tables, vector drawings and a shared photograph.
-  Use `--detail-every 0` for a plain-text control and `--max-pages` to pass an
-  explicit page budget to `Pdf.Options`. Use `--budget-scale` to multiply the
-  default content, text, paint, navigation, index, source, and output budgets
-  for a stress run.
-  Use `--image-comparison-bytes` to vary the exact image sharing budget in
-  workloads that place the same image many times.
-  Use `--generated-contents` to include one page reference per station.
-  Use `--flow-references` to add one flow-changing reference per station.
-  Each reference points to the next station, and the last points to the first.
-  For a 10,000-reference preparation run, use `--units 10000 --max-pages 15000`
-  with `--detail-every 0 --budget-scale 16 --flow-references --prepare-only`.
-  Budget scaling multiplies the per-pass state and accumulated layout work
-  limits while keeping the standard eight-pass cap. Use
-  `--flow-reference-state-units` to set the per-pass state limit independently.
-  Use `--index-targets-per-term N` to append an authored index with one link per
-  station and at most `N` links in each term.
-  Allow extra pages for the table of contents and index when setting `--max-pages`.
-
-`benchmarks/drawing_authoring.roc` measures construction and command traversal
-for a nested vector drawing. Vary `--depth` at a fixed `--iterations`. The
-app reports the total authored commands.
-
-The facade apps report the total number of bytes they emit.
-Use `--help` for workload size, repetition, compression and preparation
-options.
-Use `--delivery buffered`, `--delivery share`, or `--delivery own` to compare
-buffered output with draining either chunk policy. The chunk consumer counts
-bytes and drops each chunk before requesting the next one. Use
-`--output .roc-pdf-tmp/report.pdf` with one full generation to write an
-artifact for independent inspection.
-
-Build the target for speed with debug information. On Linux, sample the
-compiled process with `perf` using DWARF call stacks.
-
-[source,sh]
-----
-mkdir -p .roc-pdf-tmp/sampling
-roc build benchmarks/flow.roc --opt=speed --debug --output=.roc-pdf-tmp/sampling/pdf-flow
-perf record -e cycles:u -F 999 --call-graph dwarf,16384 \
-  -o .roc-pdf-tmp/sampling/flow.perf.data \
-  -- .roc-pdf-tmp/sampling/pdf-flow --units 128 --iterations 200
-perf report -i .roc-pdf-tmp/sampling/flow.perf.data --stdio --no-children
-----
-
-Increase the iterations for a longer capture. Keep the same workload size
-and compare against `--prepare-only` to narrow a suspected hot path to
-preparation or emission. Review inclusive call stacks alongside leaf samples
-before attributing cost to a package or compiler operation. Keep raw captures
-in ignored output.
-
-For the page stress case, run each delivery mode in a fresh process and record
-peak resident memory as well as elapsed time. Include a preparation-only run
-at the same size so you can see how much memory is already committed before
-emission.

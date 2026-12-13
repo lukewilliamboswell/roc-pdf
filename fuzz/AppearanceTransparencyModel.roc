@@ -1,3 +1,5 @@
+import Search
+import star.Target
 import star.Model
 import pdf.Color
 import pdf.Image
@@ -9,7 +11,10 @@ import pdf.KernelScene
 import pdf.Scene
 import pdf.Semantics
 
-AppearanceTransparencyModel := [].{}
+AppearanceTransparencyModel :: [].{
+	target : Target
+	target = search.target()
+}
 
 Leaf : [Opaque, ConstantAlpha, Isolated, ImageMask]
 
@@ -143,10 +148,8 @@ limits = KernelForm.Limits.make({
 	max_recipe_bytes: 1024,
 })
 
-expect {
-	report = Model.explore(machine, { depth: 5, key: |world| (world.leaf, world.owners, world.wrappers), verify: EveryStep })
-	if report.verdict != Holds(Exhausted) {
-		crash "${Model.explain(report)} ${Str.inspect(report.verdict)}"
-	}
-	report.states == 61 and report.depth == 4 and report.steps == 60 and report.reached.len() == 3
-}
+search : Search(World, Action)
+search = { name: "roc-pdf-model-appearance-transparency", machine, depth: 5 }
+
+## The first page requiring a blend space follows the annotation appearances.
+expect search.coverage() == { states: 61, steps: 60, depth: 4, goals: 3 }

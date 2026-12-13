@@ -11,7 +11,7 @@ import pdf.Semantics
 import pdf.Theme
 import "../assets/CallerFont-Regular.ttf" as caller_font_bytes : List(U8)
 
-# Prepared color values identify the exact validated color-space resource.
+## Prepared color values identify the exact validated color-space resource.
 expect {
 	color : Color.Value
 	color = {
@@ -22,8 +22,8 @@ expect {
 	color.space.index() == 1
 }
 
-# A registered caller face is selected by Theme and reaches the one-import
-# facade without exposing a resource ID or any PDF object detail.
+## A registered caller face is selected by Theme and reaches the one-import
+## facade without exposing a resource ID or any PDF object detail.
 expect {
 	registered = Font.Registry.empty.register({ bytes: caller_font_bytes, registration: { provision: BuiltIn, scripts: [Font.Script.from_iso15924("Latn")] }, limits: Font.ValidationLimits.default })?
 	theme = Theme.{ face: registered.face }
@@ -38,8 +38,8 @@ expect {
 	bytes.sublist({ start: 0, len: 9 }) == Str.to_utf8("%PDF-2.0\n") and bytes.len() > 667
 }
 
-# The facade does not substitute the packaged font if a selected caller face
-# is absent from the supplied registry. The failed Try has no PDF byte value.
+## The facade does not substitute the packaged font if a selected caller face
+## is absent from the supplied registry. The failed Try has no PDF byte value.
 expect {
 	theme = Theme.{ face: Font.FaceId.from_index(1) }
 	options = Pdf.Options.{ theme: theme, fonts: Registered(Font.Registry.empty) }
@@ -55,9 +55,9 @@ expect {
 	}
 }
 
-# Complete caller-owned bytes are validated once, assigned opaque dense
-# handles, attached to options, and selected through Theme without a font name
-# or caller-assigned resource ID.
+## Complete caller-owned bytes are validated once, assigned opaque dense
+## handles, attached to options, and selected through Theme without a font name
+## or caller-assigned resource ID.
 expect {
 	registered = Font.Registry.empty.register({ bytes: caller_font_bytes, registration: { provision: BuiltIn, scripts: [Font.Script.from_iso15924("Latn")] }, limits: Font.ValidationLimits.default })?
 	store = registered.registry.store()
@@ -81,7 +81,7 @@ list_at = |items, index| match items.get(index) {
 	Ok(value) => value
 }
 
-# ICC profile bytes are retained once and tags remain validated source ranges.
+## ICC profile bytes are retained once and tags remain validated source ranges.
 expect {
 	profile : Color.IccProfile
 	profile = {
@@ -95,7 +95,7 @@ expect {
 	profile.id.index() == 0 and profile.tags.length() == 1
 }
 
-# Raster resources use packed planes and an explicit typed color space.
+## Raster resources use packed planes and an explicit typed color space.
 expect {
 	resource : Image.Resource
 	resource = {
@@ -116,7 +116,7 @@ expect {
 	}
 }
 
-# JPEG orientation evidence is explicit before placement.
+## JPEG orientation evidence is explicit before placement.
 expect {
 	jpeg : Image.ValidatedJpeg
 	jpeg = {
@@ -131,4 +131,4 @@ expect {
 }
 
 main! : List(Str) => { bytes : List(U8), work : List(U64) }
-main! = |_| { bytes: [], work: [] }
+main! = |_args| { bytes: [], work: [] }

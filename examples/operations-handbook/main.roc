@@ -24,11 +24,12 @@ import "fonts/SourceCodePro-Regular.ttf" as mono_bytes : List(U8)
 
 ## An on-call runbook with authored contents, chapter templates and
 ## a continuing rollback instruction containing rich blocks.
+main! : List(OsStr) => Try({}, _)
 main! = |args| {
 	mode = match Cli.parse_or_display_message(cli, args, OsStr.to_raw) {
 		Err(Help(message)) | Err(Version(message)) => return Stdout.line!(message).map_err(|error| OutputFailed(error))
 		Err(InvalidUsage(message)) => {
-			Stderr.line!(message).map_err(|error| OutputFailed(error))?
+			Stderr.line!(message) ? OutputFailed
 			return Err(Exit(2))
 		}
 		Ok(Err(NoValue)) => Authored
@@ -46,7 +47,7 @@ main! = |args| {
 	fonts = register_fonts({})?
 	options : Pdf.Options
 	options = { theme: theme(fonts), fonts: Registered(fonts.registry) }
-	body = contents(options, fonts.mono, mode != Authored, mode == Bibliography).map_err(|err| PdfFailed(err))?
+	body = contents(options, fonts.mono, mode != Authored, mode == Bibliography) ? PdfFailed
 	blocks = if mode == Indexed {
 		body.append(Pdf.page_break).append(Pdf.heading(1, "Index")).append(
 			Pdf.index({
@@ -79,28 +80,28 @@ main! = |args| {
 	# The appendix starts on its own page scope. Resolve its destination
 	# once, then configure the label range at that physical page index.
 	# The reference fields and footer have reserved widths in both passes.
-	first_pass = Pdf.prepare_with_report(document, { options: options }).map_err(|err| PdfFailed(err))?
+	first_pass = Pdf.prepare_with_report(document, { options: options }) ? PdfFailed
 	appendix = appendix_page(first_pass.report).map_err(|_| MissingAppendixPage)?
 	labelled_document = document.with_page_labels([
 		{ prefix: "", start_number: 1, start_page: 0, style: DecimalArabic },
 		{ prefix: "A-", start_number: 1, start_page: appendix - 1, style: DecimalArabic },
 	])
-	final = Pdf.prepare_with_report(labelled_document, { options: options }).map_err(|err| PdfFailed(err))?
+	final = Pdf.prepare_with_report(labelled_document, { options: options }) ? PdfFailed
 	labelled_appendix = appendix_page(final.report).map_err(|_| MissingAppendixPage)?
 	if labelled_appendix != appendix {
 		return Err(AppendixMoved)
 	}
 	for outcome in final.report.facts.outcomes {
 		match outcome {
-			CalloutFragmentPlaced({ name: "Post-rollback observation", page, part, .. }) => Stdout.line!("Post-rollback observation: ${Str.inspect(part)} on page ${page.to_str()}").map_err(|err| OutputFailed(err))?
+			CalloutFragmentPlaced({ name: "Post-rollback observation", page, part, .. }) => Stdout.line!("Post-rollback observation: ${Str.inspect(part)} on page ${page.to_str()}") ? OutputFailed
 			_ => {}
 		}
 	}
-	bytes = Pdf.to_bytes_prepared(final.prepared).map_err(|err| PdfFailed(err))?
+	bytes = Pdf.to_bytes_prepared(final.prepared) ? PdfFailed
 	output : Path
 	output = "operations-handbook.pdf"
-	output.write_bytes!(bytes).map_err(|err| WriteFailed(err))?
-	Stdout.line!("Wrote operations-handbook.pdf").map_err(|err| OutputFailed(err))?
+	output.write_bytes!(bytes) ? WriteFailed
+	Stdout.line!("Wrote operations-handbook.pdf") ? OutputFailed
 	Ok({})
 }
 
@@ -132,19 +133,19 @@ topology_excerpt! = |height| {
 	result = match Pdf.prepare_with_report(document, Pdf.ReportProps.{ options: options }) {
 		Ok(value) => value
 		Err(error) => {
-			Stderr.line!(Pdf.Error.to_inspect(error)).map_err(|err| OutputFailed(err))?
+			Stderr.line!(Pdf.Error.to_inspect(error)) ? OutputFailed
 			return Err(Exit(1))
 		}
 	}
 	for block in result.report.facts.blocks {
 		if block.path.ends_with(".anchor") or block.path.ends_with(".figure") {
-			Stdout.line!("${block.path} on page ${block.first_page.to_str()}").map_err(|err| OutputFailed(err))?
+			Stdout.line!("${block.path} on page ${block.first_page.to_str()}") ? OutputFailed
 		}
 	}
-	bytes = Pdf.to_bytes_prepared(result.prepared).map_err(|err| PdfFailed(err))?
+	bytes = Pdf.to_bytes_prepared(result.prepared) ? PdfFailed
 	output : Path
 	output = "operations-handbook.pdf"
-	output.write_bytes!(bytes).map_err(|err| WriteFailed(err))?
+	output.write_bytes!(bytes) ? WriteFailed
 	Ok({})
 }
 
@@ -168,27 +169,27 @@ flow_note! = |prefix| {
 			Pdf.paragraph("Verify replica health."),
 		],
 	})
-	{ prepared, report } = Pdf.prepare_with_report(doc, { options: options }).map_err(|err| PdfFailed(err))?
+	{ prepared, report } = Pdf.prepare_with_report(doc, { options: options }) ? PdfFailed
 	for outcome in report.facts.outcomes {
 		match outcome {
-			PageReferenceResolved({ destination: "recovery", page, value, .. }) => Stdout.line!("Recovery checks: ${value} on physical page ${page.to_str()}").map_err(|err| OutputFailed(err))?
+			PageReferenceResolved({ destination: "recovery", page, value, .. }) => Stdout.line!("Recovery checks: ${value} on physical page ${page.to_str()}") ? OutputFailed
 			_ => {}
 		}
 	}
-	bytes = Pdf.to_bytes_prepared(prepared).map_err(|err| PdfFailed(err))?
+	bytes = Pdf.to_bytes_prepared(prepared) ? PdfFailed
 	output : Path
 	output = "operations-handbook.pdf"
-	output.write_bytes!(bytes).map_err(|err| WriteFailed(err))?
+	output.write_bytes!(bytes) ? WriteFailed
 	Ok({})
 }
 
 write_footnotes! = |oversized| {
 	document = Footnotes.document(oversized)
-	bytes = Pdf.to_bytes_with(document, Footnotes.options).map_err(|error| PdfFailed(error))?
+	bytes = Pdf.to_bytes_with(document, Footnotes.options) ? PdfFailed
 	output : Path
 	output = "operations-handbook.pdf"
-	output.write_bytes!(bytes).map_err(|error| WriteFailed(error))?
-	Stdout.line!("Wrote operations-handbook.pdf with an on-page footnote").map_err(|error| OutputFailed(error))?
+	output.write_bytes!(bytes) ? WriteFailed
+	Stdout.line!("Wrote operations-handbook.pdf with an on-page footnote") ? OutputFailed
 	Ok({})
 }
 

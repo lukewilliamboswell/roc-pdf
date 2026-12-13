@@ -1,3 +1,5 @@
+import Search
+import star.Target
 import star.Model
 import pdf.KernelContent
 import pdf.KernelFixture
@@ -8,7 +10,10 @@ import pdf.Scene
 import pdf.Semantics
 import StructureOracle
 
-GraphicsTransformModel := [].{}
+GraphicsTransformModel :: [].{
+	target : Target
+	target = search.target()
+}
 
 Affine : [Rotate, Scale, Shear, Reflect]
 
@@ -30,13 +35,11 @@ machine = {
 	],
 }
 
-expect {
-	report = Model.explore(machine, { depth: 4, key: |world| world, verify: EveryStep })
-	if report.verdict != Holds(Exhausted) {
-		crash "${Model.explain(report)} ${Str.inspect(report.verdict)}"
-	}
-	report.states == 15 and report.steps == 14 and report.depth == 3 and report.reached.len() == 2
-}
+search : Search(World, Affine)
+search = { name: "roc-pdf-model-graphics-transform", machine, depth: 4 }
+
+## Form placement maps its local basis through the authored transforms.
+expect search.coverage() == { states: 15, steps: 14, depth: 3, goals: 2 }
 
 Coefficients : (I64, I64, I64, I64, I64, I64)
 

@@ -112,9 +112,9 @@ sizes, colours, spacing and per-level heading overrides. The returned `sans`,
 three OFL notices; include them when distributing font assets. Distribution
 pins and validation evidence live in xref:contributor-layout.adoc#contributor-roc-font[the integration record].
 
-Changing from the old restricted default or generated rc3 preset changes glyph
-metrics, line breaks, pagination and PDF bytes. Review existing layouts after
-upgrading. Wrap an existing explicit source handle in `Face(...)`, and add
+Changing faces can change glyph metrics, line breaks, pagination and PDF bytes.
+Review existing layouts after switching fonts. Wrap an explicit source
+handle in `Face(...)` and add
 family mappings or genuine role overrides where custom themes request styles.
 Changing a dependency URL does not replace fonts an application registers itself.
 
@@ -127,8 +127,16 @@ Inter Regular kerning and default OpenType substitutions in plain
 the byte-identical static Inter Regular that the package ships. The
 shaping path covers printable ASCII and U+2192 in documents with English
 language tags. It accepts one horizontal glyph per shaped cluster, including
-ligatures, up to 16,384 scalars per paragraph. Paragraph colour affects paint
-only. Rich inline spans, other faces and repertoires, ordered font policies,
+ligatures. Paragraph colour affects paint only.
+
+Each eligible paragraph may contain up to 16,384 Unicode scalars by default.
+Set `budgets.max_inter_latin_scalars` in `Pdf.Options` to change that limit.
+The count covers the original text before substitutions. For example, `->`
+counts as two scalars and `→` as one. Over the limit, preparation reports
+`text.latin_shaping_budget` at the paragraph before it returns any bytes.
+The document-wide text budget still applies.
+
+Rich inline spans, other faces and repertoires, ordered font policies,
 fixed pages, and layout-dependent reference documents use their established
 shaping paths. A failed Inter shape reports a diagnostic at the paragraph.
 

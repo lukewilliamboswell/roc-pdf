@@ -643,6 +643,8 @@ sfnt_checksum = 0xb1b0afba
 subset_table_count : U64
 subset_table_count = 14
 
+## Store long loca offsets as big-endian words.
 expect encode_loca([0, 1, 0x01020304]) == [0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 3, 4]
 
+## Writing a two-byte value preserves the preceding byte.
 expect set_u16([0, 0, 0], 1, 0x1234) == [0, 0x12, 0x34]

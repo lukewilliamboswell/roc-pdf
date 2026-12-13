@@ -152,6 +152,7 @@ test_body = Layout.rect({ x: 12, y: 10, width: 100, height: 20 })
 test_widths : KernelColumnLayout.Widths
 test_widths = { first: 45, second: 47, gutter: 8 }
 
+## The cursor visits both columns before starting the next page.
 expect {
 	begin = KernelColumnLayout.Cursor.start(test_body, test_widths, 2)?
 	placed = begin.place_line({ baseline: 12, leading: 20 })?
@@ -169,16 +170,19 @@ expect {
 										third.frame().available.raw() == 20000
 }
 
+## Reject columns that need one unit more than the available width.
 expect match KernelColumnLayout.Cursor.start(test_body, { ..test_widths, gutter: Layout.Unit.from_raw(8001) }, 2) {
 	Err(ColumnsTooWide({ available: 100000, required: 100001 })) => True
 	_ => False
 }
 
+## Reject column geometry that overflows the coordinate range.
 expect match KernelColumnLayout.Cursor.start(test_body, { ..test_widths, gutter: Layout.Unit.from_raw(I64.highest) }, 2) {
 	Err(GeometryOverflow) => True
 	_ => False
 }
 
+## Advancing past the last column observes the page limit.
 expect {
 	begin = KernelColumnLayout.Cursor.start(test_body, test_widths, 1)?
 	second = begin.advance_frame()?

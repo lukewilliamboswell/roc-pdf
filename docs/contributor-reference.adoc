@@ -4,22 +4,21 @@
 [#contributor-readme]
 == Contributor documentation
 
-Start with the xref:contributing.adoc[contributing chapter] for setup and
-the xref:testing.adoc[testing chapter] to design checks and review changes.
-These references document the repository's fixtures, tools and stage contracts.
+Start with the xref:contributing.adoc#contributing-to-roc-pdf[contributing chapter] for setup and
+the xref:testing.adoc#testing-roc-pdf[testing chapter] to design checks and review changes.
 
-* xref:architecture.adoc[Architecture]: enduring package and compiler-stage contracts.
-* xref:contributor-reference.adoc#contributor-implementation-contracts[Implementation contracts]: binding representation and harness details.
-* xref:contributor-reference.adoc#contributor-testing[Testing] covers correctness oracles, focused tests, snapshot review, allocation ceilings, exact work counters, and optional local tools.
-* xref:contributor-reference.adoc#contributor-blueprint[Blueprint setup]: declared tools and test, fuzz, gallery, bundle and docs tasks.
-* xref:testing.adoc#run-and-review-property-fuzzing[Property fuzzing]: bounded searches, reports, witnesses and explicit baseline review.
-* xref:contributor-reference.adoc#contributor-accessibility-review[Accessibility review] covers preparation-report obligations and document review.
-* xref:contributor-reference.adoc#contributor-reference-documents[Reference documents]: invoice, report and letter fixture contracts.
-* xref:contributor-layout.adoc#contributor-roc-font[Packaged fonts]: source provenance, selection and ownership.
-* xref:contributor-reference.adoc#contributor-engineering[Engineering contracts]: subsystem invariants, resource bounds and fixture rationale.
-* xref:contributor-benchmarks.adoc#contributor-benchmarks-pdf-comparison-readme[PDF comparison]: reproducible Roc/Go/Python workloads.
-* xref:contributor-reference.adoc#contributor-releases-publishing[Publishing]: release validation and publication steps.
-* xref:contributor-reference.adoc#contributor-automation-publication[Automation and documentation]: source/artifact boundaries and manual checks.
+* xref:architecture.adoc#pure-roc-pdf-generation-architecture[Architecture] defines the package and compiler stages.
+* xref:contributor-reference.adoc#contributor-implementation-contracts[Implementation contracts] describe representation and fixture constraints.
+* xref:contributor-reference.adoc#contributor-testing[Testing] covers validators, snapshots, allocation ceilings and exact work counters.
+* xref:contributor-reference.adoc#contributor-blueprint[Blueprint setup] lists host tools and commands.
+* xref:testing.adoc#run-and-review-property-fuzzing[Property fuzzing] explains bounded searches and baseline review.
+* xref:contributor-reference.adoc#contributor-accessibility-review[Accessibility review] covers preparation reports and document review.
+* xref:contributor-reference.adoc#contributor-reference-documents[Reference documents] exercise invoices, reports and letters.
+* xref:contributor-layout.adoc#contributor-roc-font[Packaged fonts] describes provenance, selection and ownership.
+* xref:contributor-reference.adoc#contributor-engineering[Engineering evidence] links each subsystem to its invariants and resource bounds.
+* xref:contributor-benchmarks.adoc#contributor-benchmarks-pdf-comparison-readme[PDF comparison] covers reproducible Roc, Go and Python workloads.
+* xref:contributor-reference.adoc#contributor-releases-publishing[Publishing] explains how to prepare and verify a release.
+* xref:contributor-reference.adoc#contributor-automation-publication[Automation and documentation] covers source and manual checks.
 
 [#contributor-accessibility-review]
 == Accessible archival documents
@@ -37,7 +36,7 @@ check, cite the standard edition and clause near the implementation or
 focused test. Include an accepted authored case and an atomic negative that
 isolates the relevant object value or relationship. A rejected document
 returns a diagnostic before producing any bytes or chunks. Use the
-xref:testing.adoc[test harness] to verify snapshots, work, and allocations.
+xref:testing.adoc#testing-roc-pdf[test harness] to verify snapshots, work, and allocations.
 Independent tools are optional for local review.
 
 The xref:contributor-reference.adoc#contributor-reference-documents-preparation-report[preparation report] separates
@@ -125,8 +124,8 @@ to a separate element-level capability.
 == Automation and documentation publication
 
 Use this guide when changing a workflow or preparing documentation for release.
-The xref:architecture.adoc[architecture] defines the resource contracts.
-The xref:contributor-conformance.adoc[conformance chapter] links the
+The xref:architecture.adoc#pure-roc-pdf-generation-architecture[architecture] defines the resource contracts.
+The xref:contributor-conformance.adoc#contributor-conformance-chapter[conformance chapter] links the
 executable evidence for supported profiles.
 
 [#contributor-automation-publication-tools-and-identities]
@@ -138,7 +137,7 @@ compiler pin. Keep those declarations authoritative instead of copying hashes
 or current version strings into this guide. See xref:contributor-reference.adoc#contributor-blueprint[Blueprint setup].
 
 CI verifies downloaded and cached artifacts against their recorded digests.
-The native renderer needs no compiler or browser; API extraction uses the pinned
+The native renderer needs no compiler or browser. API extraction uses the pinned
 package compiler. CI runs project-owned checks. For optional local PDF
 validators and readers, see the xref:contributor-reference.adoc#contributor-testing-optional-local-pdf-review[testing guide].
 
@@ -158,7 +157,7 @@ durable cross-references.
 blueprint run docs
 ----
 
-The manual publishes under `/manual/`; compiler-generated API routes stay at
+The manual publishes under `/manual/`. Compiler-generated API routes stay at
 the site root. Each HTML chapter links to its generated Markdown, and the
 renderer indexes those files in `llms.txt`. A versioned build uses the actual
 bundle and authored notes to identify the tested dependency and compiler.
@@ -168,140 +167,118 @@ anchors and source/asset digests in HTML and Markdown. Project-owned PDF
 checks inspect the embedded gallery image bytes. PDFBox extraction is available
 for optional local review. `check_manual_browser.mjs` checks desktop/mobile navigation, images,
 overflow and dark mode. Keep raw output under ignored `.roc-pdf-tmp/` or CI
-artifacts; inspect layout when content changes. A renderer pass does not prove
+artifacts. Inspect layout when content changes. A renderer pass does not prove
 all product or accessibility claims.
 
 [#contributor-automation-publication-check-and-publish-the-same-bytes]
 === Check and publish the same bytes
 
-The reusable checks workflow receives one source SHA and runs package/resource
-checks, fuzz smoke, documentation, public bundle consumers and
-gallery/archive checks. Its aggregate requires every declared
-result to succeed. Compiler-candidate dispatch suppresses publication and
-deployment; it remains a diagnostic build rather than a release.
+GitHub Actions records one commit and resolves the latest immutable, final
+numbered release of Roc once per run. Pull requests test on Linux. Checks
+on `main` and release dispatches also run on macOS. All jobs must pass.
 
-Release version checks reject malformed metadata, component overflow and
-non-forward versions before invoking a compiler. A higher major, or a higher
-minor while both versions are pre-1.0, already satisfies the largest possible
-API-change requirement. This proof permits a compiler transition when the
-immutable old bundle no longer compiles; it does not establish source
-compatibility. Within the same breaking boundary, `roc bump` must compile and
-compare both APIs and any failure blocks release. Prereleases use the
-compatibility promise of their final base version. The version check's
-self-tests cover both proof paths and rejected transitions. All candidate,
-archive and profile fixture tests remain required in either case.
+The pinned compiler builds the package, checks the allocation and work
+baselines, and runs the gallery against that bundle. A separate job installs
+the numbered compiler and verifies its reported version. The shared
+`release-package` tool checks, builds and runs every archived example with
+the candidate bundle in place of its release URL. Cases have fixed exit,
+stdout and stderr expectations. Review them in `scripts/examples_archive.py`
+when changing a default command. Both the test and publication jobs download
+the same artifact by ID.
 
-Ordinary CI may retain the latest final version only when a freshly built
-complete package matches the uniquely selected immutable published asset by
-name, length, SHA-256 and complete downloaded bytes. The same admitted file
-then runs through the gallery and archived-example consumers. This establishes
-package identity, not a new API-compatibility or release-eligibility claim.
-CI renders the historical notes with the compiler recorded by the immutable
-release and records the current validation compiler separately in its manifest.
-For a new version, the notes and validation use the same pinned compiler.
-Changed or unverifiable packages fail. Every explicit release request and every
-new-version comparison still uses the strict forward-version/API check above;
-an already published version cannot become a new release through this path.
-Official API requests have bounded metadata, package and diagnostic output,
-an absolute deadline and one process-group cleanup with bounded reaping.
-Metadata is limited to 1 MiB and package files to 16 MiB before reading; errors
-or incomplete cleanup fail the gate. Identity still relies on GitHub's immutable
-release hosting; it does not establish compiler provenance.
+The daily nightly check uses the examples archive from the latest published
+final release and the latest Roc nightly. Follow
+https://github.com/lukewilliamboswell/roc-pdf/blob/main/.github/ROC_NIGHTLY.md[the compatibility instructions]
+to rerun a specific pair.
 
-Publication requires `main`, a new version and eligible authored notes. The
-release manifest binds the recorded commit/compiler, asset names, lengths,
-digests and notes. The publisher consumes its own run's tested artifacts,
-checks out no project source and executes no candidate-produced file. It
-uploads, downloads and verifies the complete asset inventory before publication.
-See xref:contributor-reference.adoc#contributor-releases-publishing[the release procedure].
+The version check rejects malformed metadata, component overflow and
+non-forward release requests. A higher major, or a higher minor while
+both versions are pre-1.0, permits breaking changes even if the previous
+bundle cannot compile with the new compiler. Within the same compatibility
+boundary, `roc bump` must compile and compare both APIs. Prereleases use
+the compatibility promise of their final base version.
 
-Review current GitHub repository settings separately from workflow source:
-required current checks, signed commits, pull requests, tag immutability,
-protected release/Pages environments and workflow permissions. A configuration
-file or an old settings report does not establish current enforcement.
+Ordinary CI can validate an existing release only when the newly built
+package matches the latest immutable final release by name, length, SHA-256
+and all downloaded bytes. CI preserves the release's compiler identity in
+its notes and records the current validation compiler separately. This
+comparison cannot authorize publication. `scripts/check_ci_release.py`
+limits metadata to 1 MiB and packages to 16 MiB. Missing or inconsistent
+evidence, timeouts and incomplete cleanup fail the check.
+
+Use the xref:contributor-reference.adoc#contributor-releases-publishing[release procedure]
+to verify a named candidate. Review the
+https://lukewilliamboswell.github.io/roc-automation/settings.html[GitHub repository settings]
+for required checks, signed commits, tag immutability, action permissions
+and the protected release and Pages environments.
 
 [#contributor-blueprint]
 == Contributor tooling with Blueprint
 
-`Blueprint.roc` and `Blueprint.lock` at the repository root declare the tools
-the contributor checks need and name those checks as tasks. They use
-https://github.com/lukewilliamboswell/roc-blueprint[Blueprint] with no
-package provider: no Nix and no flake. Downloads are checked against the
-digests committed in `Blueprint.lock`, and everything else is expected from the
-machine.
+https://github.com/lukewilliamboswell/roc-blueprint[Blueprint] runs the
+tasks declared in `Blueprint.roc`. The supported development systems are
+`x86_64-linux` and `aarch64-darwin`.
 
 [#contributor-blueprint-what-comes-from-where]
-=== What comes from where
+=== Tool sources
 
-[cols="1,1",options="header"]
+[cols="1,2",options="header"]
 |===
-|Tool |Source
-|Zig 0.16.0 |Fetched from Hexops with ziglang.org as fallback on `x86_64-linux` and `aarch64-darwin`. Both archives are checked against `Blueprint.lock`.
-|`roc` |Expected on `PATH`; it must be the nightly named in `.roc-version`
-|`python3`, `bash`, `tar` |Expected on `PATH`
-|ripgrep 15.2.0 (`rg`) |Fetched from its GitHub release for the `docs` task, checked against `Blueprint.lock`
-|`roc-docs` |Native manual renderer, fetched per system with reviewed release size/SHA-256 in `Blueprint.lock`
-|Temurin JDK 21.0.13+9 and Python 3.14.0 |Explicit CI setup-action inputs; local independent checks may use an installed compatible JDK/Python and record their identities
+|Tool |Installation
+|`roc` |Put the compiler named by `.roc-version` on `PATH`. CI verifies the archive size, digest and compiler identity.
+|Host utilities |Install Python 3, Bash, Git and tar. The docs tasks also use `sh` and `realpath`. Archive tests use `unzip` and bundle inspection requires zstd support.
+|Zig |Blueprint fetches the exact compiler required by the fixture hosts and places it first on `PATH`.
+|ripgrep and `roc-docs` |The docs environment supplies the private type audit and manual renderer.
+|`roc-policy` and `release-package` |Blueprint supplies the repository checker and archived example runner in separate tasks.
 |===
 
-The package compiler is deliberately not fetched by Blueprint. `.roc-version`
-stays its single pin, because the allocation baselines are exact for one build
-and compiler changes require the xref:testing.adoc#review-fixture-changes[baseline review].
-CI installs that nightly with the shared verified installer. A matching
-archive in the Actions cache skips the release download. The installer
-checks the archive size and SHA-256 and extracts it outside the checkout.
-Locally, put the pinned compiler on `PATH` or set `ROC`.
-
-The GitHub checks reuse Blueprint's verified download artifacts for the
-`dev` workload, including Zig. The docs workflow uses the separate `docs`
-workload for ripgrep and the locked renderer. Both caches are keyed by
-workflow, target, installer and lock. Each tool is verified before use.
-
-Zig is fetched because the test platform hosts need exactly 0.16.0, and a newer
-Zig on `PATH` is rejected by the harness. ripgrep is fetched because the docs
-audit for private `Kernel` types needs it and the Ubuntu runners do not ship
-it; `scripts/docs.sh` now refuses to run without it. Inside a task the fetched Zig comes
-first on `PATH`, so `ZIG` no longer needs to be set.
-
-CI uses project-owned PDF checks. To run an independent validator or reader
-locally, follow the xref:contributor-reference.adoc#contributor-testing-optional-local-pdf-review[optional review setup].
+Blueprint verifies fetched tools against `Blueprint.lock`, including cached
+downloads. CI installs Roc separately because fixture allocation evidence
+depends on the exact compiler. When updating `.roc-version`, follow the
+xref:testing.adoc#review-fixture-changes[baseline review] on both targets.
 
 [#contributor-blueprint-tasks]
 === Tasks
 
 Install the `blueprint` binary for your system from the release named in
 `Blueprint.roc` and check its SHA-256 against the release’s `blueprint.sha256`.
-Then run:
+Run these commands from the repository root.
 
 [source,sh]
 ----
 blueprint check                     # validate Blueprint.roc
 blueprint tasks                     # list the tasks
+blueprint run policy                # check source policy and spelling
 blueprint run test                  # ./scripts/test.py
 blueprint run test -- --compare-baselines --jobs 6
 blueprint run fuzz                  # fuzz smoke run (what pull requests run)
 blueprint run fuzz-campaign         # bounded fuzz campaign (scheduled in CI)
-blueprint run bench-smoke           # one small case per benchmark workload
+blueprint run bench-smoke           # check one small case per workload
+blueprint run bench-check           # check growth, allocations and work
 blueprint run gallery               # scripts/check_gallery.py
 blueprint run bundle                # scripts/bundle.sh
 blueprint run bundle-consumer       # scripts/test_bundle_consumer.py
 blueprint run docs                  # native user manual, separate API and checks
 blueprint run docs-path             # verified persistent renderer path
-blueprint workflow check            # test, fuzz smoke, bundle consumer, gallery
+blueprint workflow check            # local package checks
 blueprint shell                     # a shell with the dev tools on PATH
 ----
 
-Arguments after `--` are passed to the script unchanged. Every task wraps an
-existing script; the scripts still run directly when the tools are already on
-`PATH`.
+Pass script arguments after `--`. For a performance review, use
+`bench-check` outside pull request checks. It runs the full optimized suite
+and compares allocations, exact work and growth against
+`benchmarks/allocations.json`. The dev smoke run checks workload
+membership, startup assertions and sample completeness. See
+xref:contributor-benchmarks.adoc#benchmark-workloads[benchmark workloads]
+for the report and measurement boundaries.
 
 Gallery checks compare the generated PDFs byte for byte. After reviewing the
 architectural cause of an intentional change, regenerate PDFs and the retained
-96 dpi previews with Poppler 26.07.0:
+96 dpi previews with the Poppler build required by `scripts/check_gallery.py`.
 
 [source,sh]
 ----
-blueprint run gallery -- --update --update-reason 'Reviewed cause of the changed output'
+blueprint run gallery -- --update --update-reason 'Reviewed cause of change'
 blueprint run gallery
 ----
 
@@ -311,26 +288,32 @@ wrapping changes, and updates the exact asset provenance. Review changed
 previews and the report before committing them. An update does not change
 test-case allocation, byte, work or snapshot baselines.
 
-`blueprint workflow check` is the local package-check sequence. The reusable
-GitHub checks workflow additionally checks the native manual/API and the
-exact bundle/examples/docs archives. The fuzz
-campaign remains separate.
-
 [#contributor-blueprint-ci]
 === CI
 
-Workflow action references are full commit SHAs in `.github/workflows/`.
-The shared `setup-blueprint` action reads the Blueprint release from its platform
-URL and verifies the executable digest. Cached downloads are rehashed before use.
-Release dispatch runs the same checks at its recorded SHA before an
-artifact-consuming publication job; it never publishes from a branch build
-that tested different bytes. See xref:contributor-reference.adoc#contributor-releases-publishing[publishing].
+To reproduce the archived example check, start with an empty `dist/` and
+put the pinned compiler on `PATH`. Run the commands from the repository
+root. The temporary version keeps the candidate separate from published
+packages.
 
-The native manual is authored in top-level `docs/*.adoc` chapters. Its staging
-step binds source and release metadata and copies exact local assets. The
-shared renderer generates HTML, Markdown and PDF from the staged chapters. See the
-xref:contributor-reference.adoc#contributor-automation-publication[documentation publication guide] for source boundaries and
-independent HTML/Markdown/PDF checks.
+[source,sh]
+----
+blueprint run bundle
+blueprint run examples-archive -- --bundle-path dist/*.tar.zst \
+  --tag 0.0.1-dryrun --output-dir dist
+RP_COMPILER="$(command -v roc)" RP_CASE_TIMEOUT_MS=120000 \
+  RP_DIRECTORY="$PWD/.roc-pdf-tmp/archive-logs" \
+  blueprint run release-test -- test-archive
+----
+
+For a compiler compatibility check, set `RP_COMPILER` to the absolute path
+of the numbered compiler under review.
+
+The shared `setup-blueprint` action reads the platform URL and verifies the
+Blueprint binary. The local `check` workflow covers the fast package checks.
+CI also checks the native manual, public API and exact publication files.
+See xref:contributor-reference.adoc#contributor-automation-publication[automation and publication]
+for the separate compiler checks.
 
 [#contributor-blueprint-maintenance]
 === Maintenance
@@ -344,12 +327,16 @@ its GitHub release), and commit both files.
 `setup-blueprint` revision that records the release or supply its reviewed
 executable SHA-256 values to the action. Regenerate the lock if the lock
 format changed.
-* `.blueprint/` is generated state and is ignored.
+* Review the input list in `scripts/sbom.py` when changing a task, fetched
+program, Roc dependency or bundled asset. The release checks compare it
+with the Blueprint specification and lock, resolved Roc dependencies,
+asset provenance and actual archive members.
+* Keep generated `.blueprint/` state out of Git.
 
 [#contributor-implementation-contracts]
-== Versioned Implementation Contracts
+== Implementation contracts
 
-xref:architecture.adoc[The architecture] owns enduring package, stage, ownership,
+xref:architecture.adoc#pure-roc-pdf-generation-architecture[The architecture] owns enduring package, stage, ownership,
 conformance, determinism, and performance decisions. This record preserves the
 binding representation and repository-harness details used to implement those
 decisions. The xref:authoring.adoc#authoring-authoring-with-roc-pdf[authoring guide]
@@ -357,69 +344,62 @@ describes supported capabilities, and the
 xref:testing.adoc#validate-a-capability-change[testing chapter] defines the evidence
 for changes.
 
-These contracts were extracted from the architecture without changing their
-requirements. Revisions require an explicit design decision, affected
-allocation, work and byte evidence, and updates to the architecture when
-their boundaries change. Compiler- or feature-caused baseline
-changes follow the existing review protocol; this record is not permission to
-regenerate evidence mechanically.
+When revising a contract, document the design decision and provide the
+affected allocation, work and byte evidence. Update the architecture if
+the change affects a stage or public boundary.
 
 [#contributor-implementation-contracts-emission-representation]
 === Emission representation
 
-`SealedPdfPlan` is an exact compact replayable plan, not a fully materialized
-recursive PDF tree or a collection of precompressed byte blobs. Every object
-and indirect stream-length object is assigned before emission. Object IDs
-follow emission order so offsets append to a dense list rather than update a
-map. Ordinary stream lengths use indirect objects emitted immediately after
+`SealedPdfPlan` is a compact, replayable plan. Sealing assigns every object
+and indirect stream-length object before emission. Object IDs
+follow emission order so the encoder appends offsets to a dense list. Ordinary stream lengths use indirect objects emitted immediately after
 their streams. A generated stream payload is already held whole in the
-sealed plan's payload store; the encoder compresses it whole at its stream's
+sealed plan's payload store. The encoder compresses it whole at its stream's
 transition into one owned buffer, emits it as one generated segment, releases
 the source payload at its last use, and records the compressed length for the
 following length object.
 
-DEFLATE goes through one private seam, `KernelDeflate`, whose single call into
-the pinned pure-Roc `roc-deflate` package (a libdeflate port) compresses at
-the level the plan carries. `KernelDeflate.Level` admits exactly three
-package-versioned levels: 1 (`Pdf.Compression.Fastest`), 6 (`Balanced`, the
-default), and 10 (`Smallest`). Preparation seals the author's choice into
-`KernelStructure.Plan`; internal builders seal the default, and emission reads
-the level only from the plan. The seam owns the zlib framing (a header
+`KernelDeflate` calls the pinned pure Roc port of libdeflate once per
+stream. `KernelDeflate.Level` maps `Pdf.Compression.Fastest` to 1,
+`Balanced` (the default) to 6 and `Smallest` to 10. Preparation seals the author's choice into
+`KernelStructure.Plan`. Internal builders seal the default, and emission reads
+the level only from the plan. `KernelDeflate` owns the zlib framing (a header
 carrying the level's FLEVEL, `78 01`, `78 9C`, or `78 DA`, and the Adler-32
 trailer), accepts preflighted input and checked limits, proves a
 conservative output bound before a plan escapes (the dependency's stored-block
 bound plus six framing bytes), checks the emitted length against it, and
 reports deterministic work (streams, input bytes, and emitted bytes). The
 independent Python checker uses zlib only as a test-time decompression oracle
-over the emitted PDF bytes. Changing the dependency version, a preset's level, or the default preset is
-a byte-contract change reviewed like any other; it cannot weaken these
-contracts or change emitted bytes silently. The output bound and the plan
-identity do not depend on the level.
+over the emitted PDF bytes. Review changes to the dependency,
+preset levels and default preset as changes to the byte contract. The
+output bound and plan identity are independent of the level.
 
 Stream objects are written top-level in plan order. Every other object is
-serialized into the open object stream's buffer: its value followed by a
-newline, with its object number and offset recorded for the stream header.
+serialized into the open object stream's buffer with a trailing newline.
+The encoder records its number and offset for the stream header.
 The object streams partition the compressible objects in plan order into
 batches of at most 400 members (`KernelFileLayout.max_objects_per_stream`).
 When a batch fills, or the last compressible object is placed, the batch is
-written as one FlateDecode object stream: `/Filter /FlateDecode /First /Length /N /Type /ObjStm`, numbered after the planned objects in order, with a direct
-length. The open batch is the only buffer that grows with object count between
-segments, and it is bounded by 400 serialized objects.
+written as one FlateDecode object stream with a direct length
+(`/Filter /FlateDecode /First /Length /N /Type /ObjStm`). Number these
+streams consecutively after the planned objects. Only the open batch grows
+with object count between segments, up to 400 serialized objects.
 
 The cross-reference stream is numbered after the object streams and covers the
 complete contiguous range from object zero. Each row is `[type, field, index]`
 with `/W [1 w 2]`, where `w` is the fewest bytes that hold the stream's own
-offset (the largest offset in the file). Type 1 rows are top-level objects;
-type 2 rows name an object stream and a member index. The rows are PNG Up
+offset (the largest offset in the file). Type 1 rows are top-level objects.
+Type 2 rows name an object stream and a member index. The rows are PNG Up
 predicted (`/DecodeParms << /Columns w+3 /Predictor 12 >>`) and FlateDecode
 compressed, and every dictionary entry, including `/Length`, is direct. The
-encoder retains one `U64` per planned object: a file offset, or a marked
-object stream ordinal and member index. Sealing proves exact counts where
+encoder stores the file offset or marked object stream ordinal and member
+index in one `U64` per planned object. Sealing proves exact counts where
 possible and safe upper bounds for lexical output, compression, offsets, and configured
 output budgets so the infallible encoder cannot discover overflow or limit
 failures.
 
-The encoder is an explicit state machine, not a stored iterator closure. It
+The encoder is an explicit state machine. It
 consumes one state and returns its successor plus a coarse output segment. A
 segment is either a generated, independently owned bounded-capacity buffer or
 an exact range of validated resource bytes that are already in their final PDF
@@ -429,29 +409,21 @@ font subsets, and DEFLATE output are never presented as slices of mutable
 accumulators or oversized internal arenas. Retaining an old encoder state is
 valid but forfeits the unique-state fast path.
 
-The package never coalesces shareable resources into one whole-document byte
-arena, and package-created shareable resources use separate reference-counted
-allocations. A caller-supplied resource may itself already be a seamless slice
-of a larger caller allocation; sharing it can retain that actual backing
-allocation, not merely the visible resource range. The encoder releases its
-own resource reference immediately after its final emitted range; any remaining
-lifetime is then caused by caller-retained chunks. Chunked output has an
-explicit retention policy: the default shares unchanged resources for the
-ordinary consume-and-release streaming path, while an owned-chunk mode copies
-such ranges into bounded buffers when predictable retained memory is more
-important than avoiding the copy. Both policies emit identical bytes.
+The package allocates shareable resources separately. Sharing a seamless
+slice of caller data can retain its entire backing allocation. The encoder
+releases each resource after its final emitted range. The caller may still
+hold chunks that refer to those bytes. By default, chunked output shares
+unchanged resources. Choose owned chunks to copy those ranges into bounded
+buffers and control how much memory a retained chunk can keep alive.
+Both policies emit identical bytes.
 
-Buffered output drives the same lower-level emission transition into one unique
-byte accumulator, reserving only an exact known size. When the final size is
-not exact, the accumulator follows one deterministic bounded-growth policy; a
-loose validated worst-case bound is never used as a requested allocation size.
-It does not first build a `List(List(U8))` and concatenate it. Resource ranges
-are copied directly into this final contiguous result, because `to_bytes`
-cannot both return one allocation and preserve zero-copy resource sharing. The
-public chunk wrapper either returns a permitted seamless resource slice or
-supplies a fresh bounded buffer to the transition. A high-level chunk
-entrypoint may expose the validated encoder, while one-shot byte sources that
-cannot be replayed or fully validated are not accepted as resources.
+Buffered output uses the same emission transition with one uniquely owned
+byte accumulator. It reserves an exact size when known and otherwise follows
+a deterministic bounded growth policy. A conservative upper bound is never
+an allocation request. `to_bytes` copies resource ranges directly into the
+contiguous result. Chunked output returns a permitted seamless resource
+slice or supplies a fresh bounded buffer to the transition. Resources must
+be replayable and fully validated.
 
 [#contributor-implementation-contracts-exact-source-font-style-facts]
 === Exact source font style facts
@@ -461,16 +433,16 @@ Font inspection retains signed `post.italicAngle` bits (`I32`), the unchanged
 a bounded Serif/NonSerif/Unclassified value from positive OS/2 family-class or
 Latin-text PANOSE declarations. Unknown or conflicting classifications stay
 unclassified and never consult a name. A
-short or unsupported post header rejects as `InvalidPost`; inconsistent
+short or unsupported post header rejects as `InvalidPost`. Inconsistent
 head/OS2 Bold/Italic links reject as `InvalidStyle`. These facts are produced
 once from validated source bytes, never inferred from a name or a semantic role.
 The subset's format-3 post header preserves the exact angle and fixed-pitch
-value; its name removal and other sanitization rules remain unchanged.
+value during sanitization.
 
 The facade resolves descriptor FixedPitch/Serif/Italic flags and angle before font
-resource identity. The private `KernelPdfFont.Descriptor.italic_angle` now means
+resource identity. The private `KernelPdfFont.Descriptor.italic_angle` stores
 signed raw 16.16 bits carried in `I64`, validated to the complete `I32` range.
-Integer degree values emit as PDF integers; fractional values become the private
+Integer degree values emit as PDF integers. Fractional values become the private
 `KernelObject.Fixed16(I32)` primitive. Its plan-identity discriminator is 11 and
 its lexical bound is 23 bytes. The lexer splits integer/remainder magnitudes,
 multiplies only the remainder by `5^16`, and emits at most sixteen decimal
@@ -478,13 +450,11 @@ places without floating point or rounding. All intermediate magnitudes fit
 `U64`, including both signed endpoints. The ordinary `KernelLex.Decimal`
 coefficient remains `I64` with scale at most nine.
 
-Font-leaf recipe schema 2 stores the angle as signed raw 16.16 at the same
-eight-byte field width. Schema 1 described integer degree values and cannot
-silently acquire a different interpretation just because historical callers
-used zero. The version change deliberately changes canonical font resource
-identities and affected PDF plan identities, including unchanged upright fonts;
-the tag itself adds no recipe bytes, allocations or traversal work. The
-subset-tag policy remains based on the source digest and glyph closure.
+Font-leaf recipe schema 2 stores the raw signed 16.16 angle in eight bytes.
+Schema 1 interpreted that field as integer degrees. The schema tag must
+distinguish these interpretations in resource and plan identities even
+when the angle is zero. The subset tag depends on the source digest and
+glyph closure.
 
 [#contributor-implementation-contracts-repository-fixture-protocol]
 === Repository fixture protocol
@@ -495,29 +465,26 @@ including Linux, so a macOS checkout cannot silently replace a fixture module
 with a differently cased app root. App and module names must be distinct beyond
 capitalization.
 
-Evidence cases belong to case families: local packages in capability-named
-directories under `tests/`, each exposing a `Cases` module with a closed typed
-case union and its dispatch, beside a deterministically ordered, versioned JSONL
-case file. Internal evidence families depend on the local `all.roc` root,
-public API families on `main.roc`; a directory holds one family and a program
-never holds both roots. Test-only fixture modules live in the family
-directories rather than in `package/`. Generated group applications under
-`tests/groups/` decode exactly one JSON argument, an envelope tagging the case
-with its family, into the union of their families' case types; unknown tags,
-malformed fields, non-canonical JSON and unsupported schema versions are
-explicit failures. The allocation reset follows the decode, so the measured
-window is the family's `run`. The harness builds each group once and runs
-every case in its own process. Group membership must not change any case's
-evidence: a family's allocations, allocated bytes, work and bytes are identical
-in its group, alone (`--isolate`) and beside another group (`--group-mode perturb`), from an empty cache. Only the retention probe, which needs its own
-platform, remains a standalone application.
+Each case family is a local package under `tests/`. Its `Cases` module
+defines a closed union and dispatch function alongside a versioned JSONL
+file in deterministic case order. Keep fixture modules in their family
+directory. Internal families depend on `all.roc` and public families on
+`main.roc`. Each application uses just one root.
+
+Generated applications under `tests/groups/` decode one JSON argument.
+The envelope identifies the family and its typed case. Unknown tags,
+malformed fields, noncanonical JSON and unsupported schema versions fail
+explicitly. The group resets allocation counters after decoding and
+measures the family's `run` function. The harness builds each group once
+and runs each case in its own process. Preserve the
+xref:contributor-reference.adoc#contributor-fixture-grouping-equivalence-evidence[comparable results]
+across groupings. The retention probe has a dedicated platform.
 
 The blank-document fixture deliberately exercises compile-time generation,
 with no runtime input and zero measured runtime allocations. Its document is
 an explicit module value so that the contract does not depend on the dev
 backend inlining and folding a closed function call. Runtime generation and
-its resource costs remain covered by the other document fixtures; this
-constant case does not establish a zero-allocation runtime generation claim.
+its resource costs remain covered by the other document fixtures.
 
 Negative cases may return a separate successful PDF solely as a structural
 carrier for their rejection evidence. Such an input-independent carrier is an
@@ -532,11 +499,11 @@ checks. Preflight checker self-tests are likewise an ordered manifest list.
 Python registries bind those IDs to project-owned callables and scripts without
 allowing manifest data to import or execute arbitrary code.
 
-Collect exact allocation baselines and allocated-bytes ceilings from a cold
+Collect allocation counts and requested byte references from a cold
 Roc cache, in the full harness order used by CI. The test manifest records
 optimization and specialization separately so compiler defaults do not
 change the measured lowering policy. Fixture builds reuse the normal cache
-and keep exact allocation counts, work counters, and PDF bytes. The
+and enforce allocation ceilings, exact work counters and PDF bytes. The
 `pdfa4`, `pdfua2`, and `wtpdf_accessibility` fixture checks select the
 expected declarations. The project-owned checkers inspect those identifiers
 and check that Standard snapshots omit archival and accessibility declarations.
@@ -544,8 +511,8 @@ and check that Standard snapshots omit archival and accessibility declarations.
 [#contributor-engineering]
 == Engineering evidence
 
-Use the xref:architecture.adoc[architecture] for the compiler-stage
-contracts and the xref:testing.adoc[testing chapter] for choosing
+Use the xref:architecture.adoc#pure-roc-pdf-generation-architecture[architecture] for the compiler-stage
+contracts and the xref:testing.adoc#testing-roc-pdf[testing chapter] for choosing
 and running checks. These records explain the bounds, ownership and
 fixture design behind individual subsystems.
 
@@ -613,63 +580,49 @@ that the fixture is intended to generate at runtime.
 [#contributor-fuzz-suites]
 == Fuzz suite ownership and allocation profile
 
-Font inspection, repair and subset
-round trips share `font_suite`; JPEG inspection, facade output and structure,
-navigation, registry and theme checks share `document_suite`. `profile_output`
-runs separately and measures the named profile selection and rejection cases.
-Each selected executable builds once per invocation.
+`scripts/fuzz.py` owns the membership and build flags for each roc-star suite.
+`font_suite` covers font inspection, repair and subset round trips.
+`public_suite` exercises generated navigation, Inter Latin and profile output
+through `package/main.roc`. The remaining internal properties share
+`document_suite` and import `package/all.roc`.
 
-The supervisor selects each member by its declared name, after the harness
-checks the executable's complete inventory. Examples, corpus directories,
-input bounds, baselines, deadlines and reports remain per property. Dispatch
-and input preparation stay outside the measured `$property` region. Neither
-combining members nor selecting a subset changes a property's input encoding
-or measurement boundary.
+The supervisor builds each selected suite once and checks its full inventory.
+It keeps inputs, corpora, limits, deadlines, allocation baselines and reports
+per property. Dispatch and input preparation happen outside `$property`.
+The executable stamp covers all suite members and their local sources and
+assets, compiler, target, platform digest, flags and executable digest.
+`--no-build` rejects any changed identity.
 
-Builds use `--fuzz --specialize=yes --no-cache`, the compiler in
-https://github.com/lukewilliamboswell/roc-pdf/blob/main/.roc-version[`.roc-version`], and the
-https://github.com/lukewilliamboswell/roc-star[roc-star] platform bound by
-https://github.com/lukewilliamboswell/roc-pdf/blob/main/scripts/fuzz.py[`scripts/fuzz.py`].
-The fuzz, profile and benchmark apps import roc-star by immutable release URL.
-Roc checks the content hash in the URL when it unpacks the download. The
-platform SHA-256 recorded by the supervisor identifies the published archive.
-The executable stamp binds the
-complete local source/asset closure, compiler, target, platform SHA-256, flags
-and executable digest. `--no-build` rejects a changed identity. The suite's
-source closure includes every member, even when only one member is selected.
-The baseline retains each reviewed example's name, revision, original input
-digest and complete allocation observation for the measured property. The
-harness uses those measurements as ceilings and verifies the property, trace
-rules and live counts at region boundaries. See xref:testing.adoc#run-and-review-property-fuzzing[how to run
-and review property fuzzing]. The suite membership and build operands in
-`scripts/fuzz.py` are the executable inventory.
+`verification_suite` runs 33 full-state models with `--opt=dev`.
+`proof_suite` runs ten proofs and two witness searches with `--opt=speed`.
+Both use
+`--specialize=yes --no-cache`. See the
+xref:testing.adoc#run-and-review-property-fuzzing[property testing procedure]
+for running the suites and reviewing failures.
+
+`python3 scripts/profile.py --smoke` replays a report and a compression
+kernel. It checks the named measurement regions and their output without
+changing saved profiles. Omit `--smoke` to inspect all ten workloads and
+compare them with your last run.
 
 [#contributor-scenario-protocol]
-== contract-definition scenario protocol
+== Scenario metrics protocol
 
 [#contributor-scenario-protocol-pinned-configuration]
 === Pinned configuration
 
-* Scenario schema: 2
-* Roc-to-host metrics protocol: 1
-* Roc toolchain selector and compiler identity: read solely from `.roc-version`;
-the harness requires `roc version` to report that exact release
-* Default functional Roc optimization: `dev`
-* Allocation-baseline Roc optimization: `dev`
-* Zig version: 0.16.0
-* Zig host optimization: `ReleaseFast`
-* Supported baseline targets: `arm64mac` and `x64musl`
+`tests/spec.json` declares the scenario schema, metrics protocol and
+target-specific expectations. The driver checks the compiler identity against
+`.roc-version` and compiles specialized dev code with `--specialize=yes`.
+Blueprint pins Zig for the `ReleaseFast` hosts. The scenario and retention
+hosts use checked-in Zig glue generated by Roc. Follow
+https://github.com/lukewilliamboswell/roc-pdf/blob/main/tests/platform/NOTICE[the platform notice]
+to refresh that glue when changing the compiler.
 
-`./scripts/test.py` is the fast functional path: it validates bytes,
-independent structural oracles, retention facts, and exact deterministic work
-counters with `--opt=dev`. `./scripts/test.py --allocation-baselines` uses the
-same pinned dev backend and additionally requires exact allocation counts.
-`--compare-baselines` also remains on the dev backend and reports rather than
-accepts allocation deltas.
-
-The harness rejects a toolchain, protocol, target, counter shape, or
-`.roc-version` mismatch before accepting scenario results. The allocation path
-additionally rejects an optimization-mode mismatch.
+`./scripts/test.py` checks output, structural validators, retention and exact
+deterministic work. Both `--allocation-baselines` and `--compare-baselines`
+also enforce the allocation count ceiling and cap requested bytes at 110%
+of the target's reference. The comparison mode reports deltas for review.
 
 [#contributor-scenario-protocol-measurement-abi-and-ownership]
 === Measurement ABI and ownership
@@ -682,35 +635,29 @@ the PDF bytes unchanged, reports the counter values and allocation events in
 one versioned line, and then decrements both lists. The metrics ABI contains no
 strings, maps, closures, or per-counter records.
 
-The host constructs command-line arguments before resetting the allocation
-counter. It resets immediately before calling the Roc fixture entrypoint, so
-the declared `before_fixture_main` boundary includes all Roc fixture work and
-excludes Python, argument construction, host formatting, snapshot comparison,
-and contract validation.
+Protocol 2 counts calls to `roc_alloc` and `roc_realloc` and sums requested
+bytes, including the full new size on every reallocation. The host prepares
+the arguments first. After the group decodes the envelope, it resets both
+counters at `before_fixture_main`. This measures the selected case's Roc work
+and excludes argument construction, decoding, host output and Python checks.
 
 [#contributor-scenario-protocol-deterministic-work-self-test]
 === Deterministic-work self-test
 
-The protocol fixture emits the same 431-byte PDF at two declared input scales.
-Both explicit allocation runs retain the exact one-allocation result under the
-dev backend. The default path checks the same deterministic work without
-treating its allocation count as a baseline. A direct `while` loop reports the
-independently checked work:
+Both placeholder cases emit the same 431-byte PDF. Their native allocation
+references are one event and 24 requested bytes. A loop changes the work
+independently of output or allocation.
 
-[cols="1,1,1,1",options="header"]
+[cols="2,1,1",options="header"]
 |===
-|Scenario |Passes |Byte visits |Roc allocations
-|`placeholder PDF x1` |1 |431 |1
-|`placeholder PDF x4` |4 |1,724 |1
+|Scenario |Passes |Byte visits
+|`placeholder PDF x1` |1 |431
+|`placeholder PDF x4` |4 |1,724
 |===
 
-This makes a work-only regression observable even when bytes and allocations
-are unchanged. The harness self-test injects one extra allocation and one extra
-work unit independently and proves that both reports are rejected.
-
-The CI matrix enforces these exact values on native `arm64mac` and 64-bit
-`x64musl` runners. contract-definition cross-host evidence is accepted only when both jobs
-succeed for the same commit.
+The harness tests that an extra allocation and an extra work unit each fail
+the appropriate check. Compare `arm64mac` and `x64musl` results for the
+same commit when changing the protocol.
 
 [#contributor-scenario-protocol-complexity-and-retention]
 === Complexity and retention
@@ -740,8 +687,8 @@ how applications are grouped or scheduled.
 == Compiler and allocation evidence
 
 The checked `.roc-version` and `Blueprint.lock` identify the current toolchain.
-The fixture inventory owns each target's exact allocation and deterministic work
-references. The dev backend uses explicit specialization. Fixture builds use the
+The fixture inventory records allocation ceilings and exact work for each
+target. The dev backend uses explicit specialization. Fixture builds use the
 script's declared compiler-cache policy, which is itself part of the evidence.
 
 When a compiler or dependency changes, compare native Linux and macOS
@@ -788,7 +735,7 @@ are authored strings. The author owns their accuracy.
 The invoice and report register upstream OFL Source Sans 3 faces. The report
 also registers Source Code Pro for code. The letter registers Literata. Font
 registration, subset coverage, genuine styles and logical character recovery
-follow the xref:roc-font.adoc[font authoring contracts]. Decorative page
+follow the xref:roc-font.adoc#roc-font-choose-built-in-and-caller-fonts[font authoring contracts]. Decorative page
 furniture paints as artifacts. Figure alternative text, title, headings,
 paragraphs, table structure and links remain semantic.
 
@@ -884,8 +831,8 @@ author keeps, table footer carry, orphan limits and widow limits in that
 order. Where identical scores fit, it chooses the later cut. See the
 xref:contributor-layout.adoc#contributor-layout-policies[layout policy evidence]
 for the executable constraints. Authoring examples and newer profile paths
-live in xref:authoring.adoc[Authoring] and
-xref:manual-composition.adoc[Manual composition].
+live in xref:authoring.adoc#authoring-authoring-with-roc-pdf[Authoring] and
+xref:manual-composition.adoc#manual-composition-composing-a-technical-manual[Manual composition].
 
 [#contributor-reference-documents-preparation-report]
 === Preparation report
@@ -918,63 +865,48 @@ automated checks inspect. Record reader and assistive-technology versions.
 [#contributor-releases-publishing]
 == Publishing a release
 
-A release dispatch records one full commit SHA from `main`, runs the complete
-applicable checks at that SHA, then publishes the tested artifacts once.
-`.roc-version` is the package compiler pin.
-
-Keep working release notes in https://github.com/lukewilliamboswell/roc-pdf/blob/main/docs/releases/unreleased.adoc[`docs/releases/unreleased.adoc`].
-While that draft exists, ordinary CI verifies the package and bundled gallery
-and builds an Unreleased manual. Version comparison and publication artifacts
-are checked when a release version is selected.
+Keep user-visible changes and migration guidance in
+https://github.com/lukewilliamboswell/roc-pdf/blob/main/docs/releases/unreleased.adoc[`docs/releases/unreleased.adoc`].
+While this draft exists, ordinary CI builds the development manual, tests
+the real package and gallery, and archives the examples with a temporary
+version for the numbered compiler check. Only a named version can publish.
 
 [#contributor-releases-publishing-prepare-and-validate]
 === Prepare and validate
 
-[arabic]
-. Use `docs/releases/template.adoc` to author `docs/releases/<version>.adoc`. Add
-the pinned nightly and literal
-`{package-url}` and `{bundle-sha256}` placeholders. Describe user-visible
-behavior and migration; keep the authored placeholders in Git.
-. Without a working draft, the PR checks choose the highest authored notes version and build the
-package, examples archive, API/manual archive and PDF. They test the actual
-bundle/archive consumers, render notes with the resulting URL/digest, and
-run `roc bump --old <latest-final-bundle> --expect <version>` under the
-pinned compiler. Both old/new APIs must compile; failures are investigated,
-never skipped or replaced by a guessed compatibility verdict.
-When the previous release cannot compile under a newly required compiler,
-treat that requirement change as a source-compatibility boundary: document
-the compiler migration and author a breaking version. The existing breaking-version rule
-then applies; a patch release cannot claim an unproved API comparison.
-. Merge only after applicable checks pass. Dispatch the release workflow on
-`main` with that authored version and `nightly_validation: true` for an
-end-to-end dry run. This repeats the full Linux/macOS tests and
-documentation/archive checks on the recorded SHA and builds the complete
-publication payload for the explicit version. A compiler-only rehearsal
-can also run on a branch with the tag omitted, using the ordinary CI
-version selection.
-. Review the same-run `roc-pdf-release-<sha>` artifact: its manifest records
-the compiler, commit, exact names, lengths and SHA-256 values of all four
-deliverables. Rendered notes are also hash-bound. No source file is rewritten.
+. Move the draft into `docs/releases/<version>.adoc` using
+`docs/releases/template.adoc`. Include the compiler in `.roc-version` and
+keep the literal `{package-url}` and `{bundle-sha256}` placeholders.
+. Review the xref:contributor-reference.adoc#contributor-automation-publication-check-and-publish-the-same-bytes[version check]
+and the rendered notes. When a compiler upgrade prevents API comparison,
+document the migration and choose a breaking version.
+. After the checks pass, dispatch `release-candidate.yml` on `main` with
+`release_tag` set to the authored version and `nightly_validation` enabled.
+This read-only rehearsal runs the full native matrix and verifies the
+complete publication inventory. For a compiler-only check on a branch,
+enable the same option and omit the tag.
+. Inspect the same-run `roc-pdf-release-<sha>` artifact.
+`release-manifest.json` binds the commit, compiler, rendered notes and
+four files by digest. These are the source bundle, examples ZIP, API and
+manual ZIP, and manual PDF. Check the manual version and package URL.
+. Review the source bundle's SPDX 3, SPDX 2.3 and CycloneDX sidecars.
+The separate SBOM manifest binds them to the exact source archive.
+`blueprint run sbom -- <bundle> <composition.json>` checks the direct
+inputs for the shared generator. Its inventory distinguishes contained
+files, dependencies fetched by Roc and the build compiler. The ZIP files
+and PDF are outside this source inventory.
 
 [#contributor-releases-publishing-publish-once]
 === Publish once
 
-Dispatch `release-candidate.yml` from `main` with the same authored version and
-`nightly_validation: false`. Existing tags/releases reject before publication.
-The protected `release` environment admits `main` alone. A separate job downloads
-its own run's artifacts, verifies their manifest/notes/identity and invokes the
-full-SHA shared publisher. It checks out no project source and rebuilds nothing.
-The publisher creates a draft at the tested SHA, uploads each explicit asset,
-downloads and verifies its bytes, and only then publishes. Candidates remain
-prereleases; final versions become latest. Immutable hosting and tag rules
-prevent modifying a published version.
-
-Assets are the content-addressed package, `roc-pdf-examples-<version>.zip`,
-`roc-pdf-docs-<version>.zip`, `roc-pdf-<version>.pdf` and
-`release-manifest.json`. The docs archive preserves both the original API site
-routes and `/manual/`. Default-branch Pages output says `unreleased`; release
-archives carry their exact version. The manual links to historical release
-records.
+Dispatch `release-candidate.yml` on `main` with the authored `release_tag`
+and `nightly_validation` disabled. Existing versions and tags block publication.
+The protected release job downloads its own run's tested artifact, checks the
+manifest, notes and transferred SBOM bindings, then attests the explicit
+assets. It executes only pinned publishing tools. The shared publisher
+stages a draft at the tested commit, downloads and verifies every uploaded
+file, then publishes it. Candidates remain prereleases. Final versions
+become latest. `sbom-evidence.json` stays in the CI artifact.
 
 If publication fails, inspect the named draft and the uploaded/downloaded
 files. A draft is never automatically adopted. Delete an unpublished failed
@@ -985,13 +917,15 @@ moving branch. Publish changed bytes as a new version.
 [#contributor-testing]
 == Fixture driver reference
 
-Run the checks and interpret their results through xref:testing.adoc[Testing roc-pdf].
+Run the checks and interpret their results through xref:testing.adoc#testing-roc-pdf[Testing roc-pdf].
 The fixture inventory in
 https://github.com/lukewilliamboswell/roc-pdf/blob/main/tests/spec.json[`tests/spec.json`]
 declares the validation roots, groups, cases, snapshots and named checks.
 The driver checks the public package and tests the internal package's
 expectations. Each application root is checked by its evidence build or a
-validation command. The detailed log records the roots and local import closures.
+validation command. The driver fails if a module with an `expect` loses its
+last test root, even if the module has a documented skip. The detailed log
+records the roots and local import closures.
 
 Use `--quick --group NAME` or `--quick --case NAME` to skip preflights and
 validation while iterating. `ROC` selects the pinned compiler executable.
@@ -1001,18 +935,17 @@ under `.roc-pdf-tmp/logs/`.
 [#contributor-testing-allocation-baselines]
 === Allocation baselines
 
-Integration tests use the dev backend with `--specialize=yes`. Each accepted
-case pins the PDF and deterministic work and sets an allocation ceiling. The fixture host
-resets its counters at `before_fixture_main`, after decoding the envelope.
-Protocol 2 reports allocation events (`roc_alloc` and `roc_realloc`) and total
-requested bytes, including the new size of every reallocation. Requested
-bytes may reach 110% of the recorded reference. Lower observations pass and can
-tighten the ceiling after a repeatability check. Counts and requested bytes
-cover different costs, including cases with quadratic copying.
+Each case pins PDF bytes and deterministic work. Compare both allocation
+metrics in the
+xref:contributor-reference.adoc#contributor-scenario-protocol[scenario protocol].
+For example, the number of reallocations can stay linear while the total
+requested bytes grows quadratically. Lower observations pass. Repeat the
+measurement before tightening a ceiling.
 
 [source,sh]
 ----
-./scripts/test.py --compare-baselines --baseline-report .roc-pdf-tmp/baselines.json \
+./scripts/test.py --compare-baselines \
+  --baseline-report .roc-pdf-tmp/baselines.json \
   --improvement-report .roc-pdf-tmp/allocation-improvements.json
 ./scripts/test.py --update-snapshots
 ----

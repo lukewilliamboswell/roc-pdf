@@ -26,6 +26,7 @@ Diagram :: [].{
 	}
 }
 
+## Reject the embedded face before layout when no font bytes are allowed.
 expect {
 	limits = Font.ValidationLimits.make({ max_bytes: 0, max_cmap_mappings: 1200000, max_glyphs: 65535, max_tables: 128 })
 	match Diagram.options(limits) {

@@ -1,9 +1,14 @@
+import Search
+import star.Target
 import star.Model
 import pdf.KernelPageLayout
 import pdf.Layout
 import pdf.Semantics
 
-PageBreakModel := [].{}
+PageBreakModel :: [].{
+	target : Target
+	target = search.target()
+}
 
 Kind : [Plain, Flexible, Guarded, Atomic, HeadingKeep, AuthorKeep, FooterCarry, Bind, Force]
 
@@ -250,7 +255,8 @@ at = |blocks, index| match blocks.get(index) {
 	Err(OutOfBounds) => crash "model block index is outside the authored blocks"
 }
 
-expect {
-	report = Model.explore(machine, { depth: 5, key: |world| (world.height, world.kinds), verify: EveryStep })
-	report.verdict == Holds(Exhausted) and report.states == 3281 and report.steps == 3280 and report.depth == 4 and report.reached.len() == 8
-}
+search : Search(World, Action)
+search = { name: "roc-pdf-model-page-break", machine, depth: 5 }
+
+## The first page ends at a legal cut selected by the independent enumeration.
+expect search.coverage() == { states: 3281, steps: 3280, depth: 4, goals: 8 }

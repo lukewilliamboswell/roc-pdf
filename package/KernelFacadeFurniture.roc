@@ -822,23 +822,23 @@ origin_violation = |segments, half, command| {
 		anchors = match segment {
 			Close => []
 			CubicTo({ end, .. }) => [end]
-			LineTo(point) | MoveTo(point) => [point]
+			LineTo(endpoint) | MoveTo(endpoint) => [endpoint]
 			Rectangle(rect) => [rect.origin, { x: Layout.Unit.from_raw(rect.origin.x.raw() + rect.size.width.raw()), y: Layout.Unit.from_raw(rect.origin.y.raw() + rect.size.height.raw()) }]
 		}
 		controls = match segment {
 			CubicTo({ control_1, control_2, .. }) => [control_1, control_2]
 			_ => []
 		}
-		for point in anchors {
-			$low_x = I64.min($low_x, point.x.raw())
-			$low_y = I64.min($low_y, point.y.raw())
-			if $geometry == NoPoint and (point.x < 0 or point.y < 0) {
-				$geometry = At(point.x.raw(), point.y.raw())
+		for anchor in anchors {
+			$low_x = I64.min($low_x, anchor.x.raw())
+			$low_y = I64.min($low_y, anchor.y.raw())
+			if $geometry == NoPoint and (anchor.x < 0 or anchor.y < 0) {
+				$geometry = At(anchor.x.raw(), anchor.y.raw())
 			}
 		}
-		for point in controls {
-			if $control == NoPoint and (point.x < 0 or point.y < 0) {
-				$control = At(point.x.raw(), point.y.raw())
+		for handle in controls {
+			if $control == NoPoint and (handle.x < 0 or handle.y < 0) {
+				$control = At(handle.x.raw(), handle.y.raw())
 			}
 		}
 	}

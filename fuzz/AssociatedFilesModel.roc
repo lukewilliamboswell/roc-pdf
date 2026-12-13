@@ -1,7 +1,12 @@
+import Search
+import star.Target
 import star.Model
 import pdf.KernelAssociatedFiles
 
-AssociatedFilesModel := [].{}
+AssociatedFilesModel :: [].{
+	target : Target
+	target = search.target()
+}
 
 World : { authored : List(U8), closed : Bool }
 
@@ -137,10 +142,8 @@ duplicate_index = |authored, index| match authored.get(index) {
 	Err(OutOfBounds) => False
 }
 
-expect {
-	report = Model.explore(machine, { depth: 6, key: |world| world, verify: EveryStep })
-	if report.verdict != Holds(Exhausted) {
-		crash Model.explain(report)
-	}
-	report.states == 682 and report.steps == 681 and report.depth == 5 and report.reached.len() == 6
-}
+search : Search(World, Action)
+search = { name: "roc-pdf-model-associated-files", machine, depth: 6 }
+
+## Finalization preserves encoded file order, retained payloads and the spent budget.
+expect search.coverage() == { states: 682, steps: 681, depth: 5, goals: 6 }

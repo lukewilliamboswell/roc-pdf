@@ -62,9 +62,9 @@ position_with_theme = |pages, theme| {
 	KernelFacadeFixed.position(fixed, shape, lines, theme.paragraph_spacing, { max_pieces: 256 }).map_err(|error| Position(error))
 }
 
-# One rich block uses multiple style/occurrence runs and explicit break
-# segments. Its pieces stay on its frame, precede the first-authored block in
-# paint order, and lower into the regular text store.
+## One rich block uses multiple style/occurrence runs and explicit break
+## segments. Its pieces stay on its frame, precede the first-authored block in
+## paint order, and lower into the regular text store.
 expect {
 	result = position([page(40, 160)])?
 	pieces = result.positioned.pieces
@@ -76,8 +76,8 @@ expect {
 		and rendered_runs.len() > pieces.len()
 }
 
-# A width failure is located before positioning. A height failure is
-# located against the complete nominal line boxes in the selected frame.
+## A width failure is located before positioning. A height failure is
+## located against the complete nominal line boxes in the selected frame.
 expect {
 	width = match position([page(40, 2)]) {
 		Err(Lines(FixedUnbreakable({ block: 0, available }))) => available.raw() == 2000
@@ -90,8 +90,8 @@ expect {
 	width and height
 }
 
-# A font size above leading violates the nominal line-box metric. The
-# heading's authored placement is retained in the diagnostic.
+## A font size above leading violates the nominal line-box metric. The
+## heading's authored placement is retained in the diagnostic.
 expect {
 	theme = Theme.{ headings: { all: { size: 20, leading: 18 } } }
 	sheet = Pdf.fixed_page({ height: 500, width: 350 })
@@ -103,9 +103,9 @@ expect {
 	}
 }
 
-# Reusing the same authored sheet still creates independent placements on each
-# page. Verify exact placement, line, physical-run and piece work for the
-# small and large paths.
+## Reusing the same authored sheet still creates independent placements on each
+## page. Verify exact placement, line, physical-run and piece work for the
+## small and large paths.
 expect {
 	sheet = page(40, 160)
 	small = (position(List.repeat(sheet, 2))?).work
@@ -114,7 +114,7 @@ expect {
 		and large == { placements: 40, line_visits: 100, run_visits: 240, piece_writes: 100 }
 }
 
-main! = |_| { bytes: [], work: [] }
+main! = |_args| { bytes: [], work: [] }
 
 semantic_limits : KernelFacadeSemantics.Limits
 semantic_limits = KernelFacadeSemantics.Limits.make({

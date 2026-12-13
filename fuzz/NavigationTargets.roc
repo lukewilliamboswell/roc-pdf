@@ -1,3 +1,4 @@
+import OutputOracle
 import pdf.Document
 import pdf.KernelNavigation
 import pdf.Pdf
@@ -39,9 +40,8 @@ NavigationTargets :: [].{
 	}
 
 	## Seal one generated document twice and check the contracts that survive
-	## stage masking. Typed rejection is an ordinary outcome here; only an
-	## unrepeatable result, a rejection that still reaches the chunked encoder,
-	## or an accepted document with no bytes is a failure.
+	## stage masking. Typed authoring rejections must agree across both paths.
+	## An internal error or an accepted document with no bytes fails.
 	deterministic_navigation : Input -> Bool
 	deterministic_navigation = |input| {
 		document = generated_document(input)
@@ -55,8 +55,8 @@ NavigationTargets :: [].{
 			## The buffered entrypoint rejected the authoring, so the chunked
 			## entrypoint must refuse to hand out an encoder rather than emit a
 			## prefix of a file that navigation validation already refused.
-			Err(_) => match Pdf.to_chunks(document) {
-				Err(_) => True
+			Err(error) => match Pdf.to_chunks(document) {
+				Err(chunked) => OutputOracle.same_rejection(error, chunked)
 				Ok(_) => False
 			}
 			Ok(bytes) => bytes.len() > 0
@@ -292,17 +292,10 @@ ladder = |deepest| {
 	$entries.append({ depth: 0, destination: "alpha", open: False, title: "Root again" })
 }
 
-## `Pdf.Error` carries diagnostic batches that have no equality, so two
-## rejections are compared by the fact that both are rejections and, where the
-## rejection is the navigation rejection this target is about, by the exact
-## typed error and location.
 results_agree : Try(List(U8), Pdf.Error), Try(List(U8), Pdf.Error) -> Bool
 results_agree = |first, second| match (first, second) {
 	(Ok(left), Ok(right)) => left == right
-	(Err(InvalidNavigation(left)), Err(InvalidNavigation(right))) => left == right
-	(Err(InvalidNavigation(_)), Err(_)) => False
-	(Err(_), Err(InvalidNavigation(_))) => False
-	(Err(_), Err(_)) => True
+	(Err(left), Err(right)) => OutputOracle.same_rejection(left, right)
 	_ => False
 }
 
@@ -539,18 +532,10 @@ list_at = |items, index| match items.get(index) {
 	Ok(value) => value
 }
 
-# The unfaulted base authoring seals to a file. Every entry in the fault table
-# is this document with one navigation fact changed, so this expectation is the
-# floor the whole table stands on.
+## The navigation control document seals successfully.
 expect NavigationTargets.single_fault(0)
 
-# Stage masking, stated as a test rather than only as a comment: this document
-# carries a malformed URI, an unknown outline destination, an empty outline
-# title, and a page-label range that does not start at page zero, and the
-# annotation stage rejects it first because it runs before the outline and
-# label stages. A property that asserted "the injected outline fault is
-# reported" would be wrong here, which is why only the single-fault table
-# names variants.
+## A missing URI scheme takes precedence over malformed outlines and page labels.
 expect {
 	masked = authored({
 		..base_authoring,
@@ -565,11 +550,8 @@ expect {
 	}
 }
 
-# The outline depth limit is exclusive, so a rung at the limit is the first
-# rejected depth. Pinning the rejected side here keeps the off-by-one honest
-# without sealing a whole file under `roc test`.
+## The outline depth limit itself is the first rejected depth.
 expect NavigationTargets.single_fault(15)
 
-# A depth that skips a level is rejected wherever it appears, while a descent
-# of any size is legal; both facts are checked by one authoring.
+## An outline may return several levels but cannot skip a parent.
 expect NavigationTargets.single_fault(14)

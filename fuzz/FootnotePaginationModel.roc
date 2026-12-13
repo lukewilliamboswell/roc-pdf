@@ -1,3 +1,5 @@
+import Search
+import star.Target
 import star.Model
 import star.Solve
 import pdf.KernelPageLayout
@@ -5,7 +7,13 @@ import pdf.KernelSpan
 import pdf.Layout
 import pdf.Semantics
 
-FootnotePaginationModel := [].{}
+FootnotePaginationModel :: [].{
+	footnote_fit_target : Target
+	footnote_fit_target = Solve.prove_target(footnote_fit)
+
+	target : Target
+	target = search.target()
+}
 
 World : { rows : List(U8), height : U64 }
 
@@ -166,20 +174,24 @@ block = |index, leading, break_before| {
 	trailing: 0,
 }
 
-expect {
-	report = Model.explore(machine, { depth: 5, key: |world| world, verify: EveryStep })
-	if report.verdict != Holds(Exhausted) {
-		crash Model.explain(report)
-	}
-	report.states == 624 and report.steps == 623 and report.depth == 4 and report.reached.len() == 5
-}
+search : Search(World, Action)
+search = { name: "roc-pdf-model-footnote-pagination", machine, depth: 5 }
 
-expect Solve.prove_within(
-	{ body: Solve.u64_in(0, 14400000), note: Solve.u64_in(0, 14400000), height: Solve.u64_in(0, 14400000) }.Solve,
-	|{ body, note, height }| {
+## Each legal page cut charges a note once at its earliest citation.
+expect search.coverage() == { states: 624, steps: 623, depth: 4, goals: 5 }
+
+footnote_fit : Solve.ProofTarget({ body : Solve.Uint, note : Solve.Uint, height : Solve.Uint })
+footnote_fit = {
+	name: "roc-pdf-solve-footnote-fit",
+	variable_names: ["body", "note", "height"],
+	vars: { body: Solve.u64_in(0, 14400000), note: Solve.u64_in(0, 14400000), height: Solve.u64_in(0, 14400000) }.Solve,
+	claim: |{ body, note, height }| {
 		end = KernelSpan.Arithmetic.wrapped_end(body, note)
 		fits = KernelSpan.Arithmetic.fits(body, end, height, |left, right| left.lte(right), |a, b| Solve.all([a, b]))
 		fits.implies(Solve.all([body.lte(height), note.lte(height - body)]))
 	},
-	5000,
-) == Ok(Proved)
+	budget: 5000,
+}
+
+## A fitting note stays within the space left after the page body.
+expect Solve.prove_within(footnote_fit.vars, footnote_fit.claim, footnote_fit.budget) == Ok(Proved)

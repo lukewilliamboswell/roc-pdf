@@ -1,7 +1,7 @@
 //! Test-only Roc host that verifies unchanged-resource backing allocations.
 const std = @import("std");
 const builtin = @import("builtin");
-const abi = @import("roc_platform_abi.zig");
+const abi = @import("roc_retention_abi.zig");
 
 pub const std_options: std.Options = .{
     .allow_stack_tracing = false,
@@ -14,22 +14,11 @@ const HostEnv = struct {
     roc_env: abi.RocEnv,
 };
 
-const RetentionResult = extern struct {
-    backing: ByteList,
-    bytes: ByteList,
-    owned: ByteList,
-    shared: ByteList,
-    source: ByteList,
-    work: abi.RocListWith(u64, false),
-};
-
 const RetentionFacts = struct {
     backing_refs: isize,
     owned_capacity: usize,
     source_offset: usize,
 };
-
-extern fn roc_main(args: abi.RocList(abi.RocStr)) callconv(.c) RetentionResult;
 
 var roc_host: ?*abi.RocHost = null;
 var allocation_events: usize = 0;
@@ -99,11 +88,11 @@ fn platformMain(argc: usize, argv: [*][*:0]u8) c_int {
 
     const args = buildStrArgsList(argc, argv, &host);
     allocation_events = 0;
-    const result = roc_main(args);
+    const result = abi.roc_main(args);
 
     const facts = inspectRetention(result) catch |err| {
         reportRetentionFailure(io, err) catch {};
-        decrefResult(result, &host);
+        result.decref(&host);
         _ = host_env.gpa.deinit();
         return switch (err) {
             error.BackingRefcount => 10,
@@ -118,7 +107,7 @@ fn platformMain(argc: usize, argv: [*][*:0]u8) c_int {
     std.Io.File.stdout().writeStreamingAll(io, result.bytes.items()) catch return 1;
     reportRetention(io, facts) catch return 1;
     reportMetrics(io, result.work.items()) catch return 1;
-    decrefResult(result, &host);
+    result.decref(&host);
 
     if (host_env.gpa.deinit() == .leak) {
         std.Io.File.stderr().writeStreamingAll(io, "ROC_HOST_LEAK\n") catch {};
@@ -137,7 +126,7 @@ const RetentionError = error{
     SliceShape,
 };
 
-fn inspectRetention(result: RetentionResult) RetentionError!RetentionFacts {
+fn inspectRetention(result: abi.Main_for_host) RetentionError!RetentionFacts {
     if (result.backing.len() != 8192 or result.backing.isSeamlessSlice()) {
         return error.BackingShape;
     }
@@ -230,15 +219,6 @@ fn reportMetrics(io: std.Io, work: []const u64) !void {
         try stderr.writeStreamingAll(io, formatted);
     }
     try stderr.writeStreamingAll(io, "\n");
-}
-
-fn decrefResult(result: RetentionResult, host: *abi.RocHost) void {
-    result.backing.decref(host);
-    result.bytes.decref(host);
-    result.owned.decref(host);
-    result.shared.decref(host);
-    result.source.decref(host);
-    result.work.decref(host);
 }
 
 fn buildStrArgsList(

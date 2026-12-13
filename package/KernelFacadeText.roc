@@ -1163,8 +1163,8 @@ test_style = { color: Srgb(Rgb({ blue: 0, green: 0, red: 0 })), leading: Layout.
 test_limits : KernelFacadeText.Limits
 test_limits = KernelFacadeText.Limits.make({ max_clusters: 2, max_glyph_indices: 2, max_glyphs: 2, max_pages: 1, max_placements: 2, max_runs: 2 })
 
-# The second line paints only the second run. A malformed first run still
-# rejects the whole positioned request, even though it is outside that line.
+## The second line paints only the second run. A malformed first run still
+## rejects the whole positioned request, even though it is outside that line.
 expect {
 	first_line = list_at(test_lines, 0)
 	second_line = list_at(test_lines, 1)
@@ -1232,8 +1232,8 @@ test_prepared = |shape| {
 	styles: [test_style],
 }
 
-# A label and indented body sharing one visual row become dense, independently
-# owned final runs without duplicating their cluster or glyph payload.
+## A label and indented body sharing one visual row become dense, independently
+## owned final runs without duplicating their cluster or glyph payload.
 expect {
 	plan = KernelFacadeText.Plan.build_prepared(test_prepared(test_text), test_limits)?
 	text = KernelFacadeText.Plan.text(plan)
@@ -1243,8 +1243,8 @@ expect {
 	text.runs.len() == 2 and text.clusters.len() == 2 and text.glyph_indices == [0, 1] and text.glyphs.len() == 2 and first_run.source.scalars.start() == 0 and second_run.source.scalars.start() == 1 and list_at(placements, 1).run.index() == 1 and list_at(placements, 1).origin.x.raw() == 15
 }
 
-# The constrained facade never drops advanced substitution evidence while
-# splitting a run.
+## The constrained facade never drops advanced substitution evidence while
+## splitting a run.
 expect {
 	run = list_at(test_text.runs, 0)
 	bad = { ..test_text, runs: [{ ..run, substitutions: Semantics.IndexRange.from_start_and_length({ start: 0, length: 1 }) }] }
@@ -1254,7 +1254,7 @@ expect {
 	}
 }
 
-# A cluster cannot smuggle a glyph from outside its source run.
+## A cluster cannot smuggle a glyph from outside its source run.
 expect {
 	bad = { ..test_text, glyph_indices: [9, 1] }
 	match KernelFacadeText.Plan.build_prepared(test_prepared(bad), test_limits) {
@@ -1263,9 +1263,9 @@ expect {
 	}
 }
 
-# The multi-face materializer accepts a widened logical range only when its
-# physical runs actually exist; a range past the shaped store is rejected
-# before it can emit a partial visual run.
+## The multi-face materializer accepts a widened logical range only when its
+## physical runs actually exist; a range past the shaped store is rejected
+## before it can emit a partial visual run.
 expect {
 	prepared = test_prepared(test_text)
 	row = list_at(prepared.rows, 0)
@@ -1279,9 +1279,9 @@ expect {
 	}
 }
 
-# An explicit blank source row consumes its placement and vertical geometry,
-# while the next content row retains its baseline and exact glyph payload.
-# No space glyph or unowned semantic occurrence is invented for the blank.
+## An explicit blank source row consumes its placement and vertical geometry,
+## while the next content row retains its baseline and exact glyph payload.
+## No space glyph or unowned semantic occurrence is invented for the blank.
 expect {
 	base = test_prepared(test_text)
 	content = list_at(base.rows, 0)
@@ -1302,8 +1302,8 @@ expect {
 	text.runs.len() == 2 and text.clusters.len() == 2 and text.glyphs.len() == 2 and list_at(placements, 0).origin.y.raw() == 20 and list_at(placements, 1).origin.y.raw() == 20
 }
 
-# A fully blank source fragment is a real placed page with no glyph payload.
-# Its layout fact is sufficient; a dummy text occurrence would violate this.
+## A fully blank source fragment is a real placed page with no glyph payload.
+## Its layout fact is sufficient; a dummy text occurrence would violate this.
 expect {
 	prepared : KernelFacadeText.Prepared
 	prepared = {
@@ -1564,8 +1564,8 @@ apply_occurrence_separators = |plan, separators, occurrences, limits| {
 	Ok({ plan: { ..plan, text: { ..plan.text, runs: $runs } }, work: { run_visits: $runs.len(), override_writes: $overrides } })
 }
 
-# Committed geometry paints exact final Unicode through the same materializer
-# as ordinary flow, with no second line break or synthetic source range.
+## Committed geometry paints exact final Unicode through the same materializer
+## as ordinary flow, with no second line break or synthetic source range.
 expect {
 	prepared = test_prepared(test_text)
 	base = KernelFacadeText.Plan.build_prepared(prepared, test_limits)?
@@ -1577,8 +1577,8 @@ expect {
 	KernelFacadeText.Plan.text(positioned) == KernelFacadeText.Plan.text(base) and KernelFacadeText.Plan.placements(positioned) == KernelFacadeText.Plan.placements(base)
 }
 
-# Semantic replacements are partitioned by final occurrence-relative byte
-# ranges. Only the final physical run includes the authored separator.
+## Semantic replacements are partitioned by final occurrence-relative byte
+## ranges. Only the final physical run includes the authored separator.
 expect {
 	base = KernelFacadeText.Plan.build_prepared(test_prepared(test_text), test_limits)?
 	fact = { occurrence: Semantics.OccurrenceId.from_index(0), property: Semantics.TextPropertyId.from_index(0), source_utf8_bytes: 2 }

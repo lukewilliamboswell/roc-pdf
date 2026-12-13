@@ -24,8 +24,7 @@ make_document = |title| Pdf.document({
 	title,
 })
 
-# The facade owns the logical bullet source and carries an explicit
-# GeneratedText presentation fact into the private text pipeline.
+## The Archive profile emits PDF 2.0 for a list with generated bullets.
 expect {
 	bytes = Pdf.to_bytes_with(make_document("text-layout generated labels"), { profile: Archive })?
 	bytes.sublist({ start: 0, len: 9 }) == Str.to_utf8("%PDF-2.0\n") and bytes.len() > 667
@@ -39,7 +38,7 @@ labels = |context| {
 		crash "text-layout generated-label argument is invalid"
 	}
 	document = make_document(title)
-	bytes = Pdf.to_bytes_with(document, { profile: Archive }) ?? []
+	bytes = Pdf.to_bytes_with(document, { profile: Archive }) ?? crash "generated label facade failed to emit a PDF"
 
 	{ bytes, work: [bytes.len()] }
 }

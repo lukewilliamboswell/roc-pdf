@@ -4,20 +4,23 @@ app [main!] {
 	weaver: "https://github.com/lukewilliamboswell/weaver/releases/download/0.11.0/7CdYzjBAJmprmnK45oTpmH6BXt76ZASN2Ck5uZQEoWsK.tar.zst",
 }
 
+import pf.OsStr
 import Documents
 import Harness
 import weaver.Cli
 
+main! : List(OsStr) => Try({}, _)
 main! = |args| {
 	builder = Cli.map(Harness.common_args(4096), |common| { common, workload: {} })
-	Harness.run_configured!(
+	Harness.run_with!(
 		args,
 		{
 			name: "pdf-wide-table-bench",
 			description: "Hold a row and its total width fixed while varying the number of tracks under one spanning cell. Units are the number of fixed filler tracks.",
+			builder,
+			defaults: Documents.wide_table_options,
+			max_units: Documents.filler_width,
+			build: |sample, _workload| Documents.wide_table(sample),
 		},
-		builder,
-		{ defaults: Documents.wide_table_options, max_units: Documents.filler_width },
-		|units, iteration, _| Documents.wide_table(units, iteration),
 	)
 }

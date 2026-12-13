@@ -1,3 +1,5 @@
+import Search
+import star.Target
 import star.Model
 import pdf.Color
 import pdf.Image
@@ -11,7 +13,10 @@ import pdf.Semantics
 import pdf.Text
 import StructureOracle
 
-ContentScopeModel := [].{}
+ContentScopeModel :: [].{
+	target : Target
+	target = search.target()
+}
 
 Scope : [Graphics, Marked, TextObject]
 
@@ -84,18 +89,31 @@ stack_action = |operator| match operator {
 	UseText => ReadText
 }
 
-# Page-array and single-stream discriminators. Independent per-kind balances
-# accept the crossing, and an unconditional stream reset rejects legal q/Q.
+## Graphics state can span streams in a page content array.
 expect check([[BeginGraphics, BeginMarked, EndMarked], [BeginMarked, EndMarked, EndGraphics]]) == Ok({})
+
+## A marked-content sequence must close within its stream.
 expect check([[BeginGraphics, BeginMarked], [EndMarked, EndGraphics]]) == Err(MarkedAcrossStreams(0))
+
+## Closing marked content inside a nested graphics scope identifies the crossing.
 expect check([[BeginMarked, BeginGraphics, EndMarked, EndGraphics]]) == Err(Crossed({ actual: Marked, expected: Graphics, operator: 2, stream: 0 }))
+
+## The final graphics scope must close.
 expect check([[BeginGraphics]]) == Err(UnclosedGraphics)
+
+## The second begin-text operator identifies a nested text object.
 expect check([[BeginText, BeginText, EndText, EndText]]) == Err(NestedText({ operator: 1, stream: 0 }))
+
+## Graphics state may nest within a text object.
 expect check([[BeginText, BeginGraphics, EndGraphics, EndText]]) == Ok({})
+
+## Text state may be set before the text object begins.
 expect check([[SetTextState, BeginText, UseText, EndText]]) == Ok({})
+
+## Showing text requires an open text object.
 expect check([[UseText]]) == Err(TextOperatorOutside({ operator: 0, stream: 0 }))
 
-# Scope-like bytes in an operand do not become operators.
+## Scope-like bytes inside operands never act as operators.
 expect StructureOracle.content_scope_operators(Str.to_utf8("/Span << /Literal (Q BT ET EMC) /Name /q >> BDC\nEMC\n")) == Ok([BeginMarked, EndMarked])
 
 World : { actual : Bool, artifact_first : Bool, depth : U64 }
@@ -130,13 +148,11 @@ machine = {
 	],
 }
 
-expect {
-	report = Model.explore(machine, { depth: 6, key: |world| world, verify: EveryStep })
-	if report.verdict != Holds(Exhausted) {
-		crash "${Model.explain(report)} ${Str.inspect(report.verdict)}"
-	}
-	report.states == 16 and report.steps == 28 and report.depth == 5 and report.reached.len() == 2
-}
+search : Search(World, Action)
+search = { name: "roc-pdf-model-content-scope", machine, depth: 6 }
+
+## Transforms and paint order preserve nesting in the emitted page content.
+expect search.coverage() == { states: 16, steps: 28, depth: 5, goals: 2 }
 
 agrees : World -> Bool
 agrees = |world| match emitted(world) {

@@ -232,6 +232,7 @@ dependency_marker = 1
 zero_u64 : U64
 zero_u64 = 0
 
+## Track direct glyph usage separately from transitive components.
 expect {
 	result = mark_closure(
 		5,
@@ -248,21 +249,25 @@ expect {
 				result.markers == [1, 1, 1, 2, 2]
 }
 
+## Reject explicit use of the missing glyph.
 expect match mark_closure(2, [], [{ glyph: 0 }], 2) {
 	Err(GlyphZeroUsed({ usage_index: 0 })) => True
 	_ => False
 }
 
+## Report the usage index of a glyph beyond the font's glyph count.
 expect match mark_closure(2, [], [{ glyph: 2 }], 2) {
 	Err(GlyphOutOfRange({ glyph: 2, glyph_count: 2, usage_index: 0 })) => True
 	_ => False
 }
 
+## Charge composite dependencies against the glyph budget.
 expect match mark_closure(3, [{ child: 1, component_offset: 20, parent: 2 }], [{ glyph: 2 }], 2) {
 	Err(RetainedGlyphLimitExceeded({ attempted: 3, limit: 2 })) => True
 	_ => False
 }
 
+## Generate a deterministic six-letter uppercase subset prefix.
 expect {
 	entries : List(KernelFontPlan.Entry)
 	entries = [

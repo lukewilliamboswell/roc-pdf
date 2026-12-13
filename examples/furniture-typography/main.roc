@@ -6,18 +6,20 @@ app [main!] {
 import pdf.Color
 import pdf.Pdf
 import pdf.Theme
+import pf.OsStr
 import pf.Path
 import pf.Stdout
 
 ## Body text at 11/15 pt and quiet running furniture at 8/10 pt.
+main! : List(OsStr) => Try({}, _)
 main! = |_args| {
 	options : Pdf.Options
 	options = { theme: theme }
-	bytes = Pdf.to_bytes_with(document, options).map_err(|err| PdfFailed(err))?
+	bytes = Pdf.to_bytes_with(document, options) ? PdfFailed
 	output : Path
 	output = "furniture-typography.pdf"
-	output.write_bytes!(bytes).map_err(|err| WriteFailed(err))?
-	Stdout.line!("Wrote furniture-typography.pdf").map_err(|err| OutputFailed(err))?
+	output.write_bytes!(bytes) ? WriteFailed
+	Stdout.line!("Wrote furniture-typography.pdf") ? OutputFailed
 	Ok({})
 }
 

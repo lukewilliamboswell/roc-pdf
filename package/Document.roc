@@ -1949,7 +1949,12 @@ Document :: { associated_files : List(KernelAssociatedFiles.File), authoring : D
 	paragraph = |text| DocumentBlock.Paragraph(text)
 
 	bullets : List(Str) -> DocumentBlock
-	bullets = |items| DocumentBlock.Bullets(items)
+	bullets = |items| if items.is_empty() {
+		# With no bullet leaves, retain the authored list as an empty group.
+		DocumentBlock.ListBlock({ marker: Bullet, items: [] })
+	} else {
+		DocumentBlock.Bullets(items)
+	}
 
 	## A `Part` grouping element around the given blocks, in logical order.
 	part : List(DocumentBlock) -> DocumentBlock
@@ -2163,7 +2168,7 @@ Document :: { associated_files : List(KernelAssociatedFiles.File), authoring : D
 	caption : Str -> Caption
 	caption = |text| Caption(text)
 
-	## Retain future authoring intent for a feature-specific preparation error.
+	## Mark an unsupported block so preparation rejects the whole document.
 	unavailable : AuthoringFeature, Str -> DocumentBlock
 	unavailable = |feature, summary| DocumentBlock.Unavailable({ feature, summary })
 
@@ -2836,13 +2841,30 @@ unavailable_leaf = |block| match block {
 normalize_compact : DocumentBuilder, SimpleState -> NormalizedAuthoring
 normalize_compact = |compact, initial| {
 	var $blocks = initial.blocks
+	var $groups = initial.groups
+	var $lists = initial.lists
 	var $block_index = 0
 	var $list_index = initial.list_index
 	while $block_index < compact.block_tags.len() {
 		tag = list_at(compact.block_tags, $block_index)
 		text = list_at(compact.block_texts, $block_index)
 		aux = list_at(compact.block_aux, $block_index)
-		if tag == bullets_tag {
+		if tag == bullets_tag and aux == 0 {
+			# Match Document.bullets([]) without assigning the next real list
+			# an extra ordinal. The group owns the diagnostic position.
+			leaf = $blocks.len()
+			after = $groups.len() + 1
+			$groups = $groups.append({
+				block_end: leaf,
+				depth: 1,
+				first_block: leaf,
+				group_end: after,
+				kind: ItemList($lists.len().to_u32_wrap()),
+				parent: 0,
+				position: $block_index,
+			})
+			$lists = $lists.append({ items: 0, marker: Bullet })
+		} else if tag == bullets_tag {
 			var $item = 0
 			while $item < aux {
 				text_index = text + $item
@@ -2880,12 +2902,12 @@ normalize_compact = |compact, initial| {
 		callouts: initial.callouts,
 		decorations: initial.decorations,
 		figures: initial.figures,
-		groups: initial.groups,
+		groups: $groups,
 		inlines: initial.inlines,
 		page_references: initial.page_references,
 		language: compact.language,
 		line_breaks: initial.line_breaks,
-		lists: initial.lists,
+		lists: $lists,
 		metadata_title: compact.metadata_title,
 		outline: [],
 		page_breaks: initial.page_breaks,
@@ -4143,7 +4165,7 @@ list_set = |items, index, value| match items.set(index, value) {
 	Ok(updated) => updated
 }
 
-# The compact builder stores block descriptors and text payloads in separate flat buffers.
+## The compact builder stores block descriptors and text payloads in separate flat buffers.
 expect {
 	builder = Document.builder({ language: "en-AU", title: "Report" })
 		.add_title("Report")
@@ -4155,7 +4177,7 @@ expect {
 	builder.stats() == { blocks: 5, text_sources: 6 }
 }
 
-# Simple and compact authoring normalize to identical scalar/list identities.
+## Simple and compact authoring normalize to identical scalar/list identities.
 expect {
 	simple = Document.from_blocks({
 		contents: [Document.title("Report"), Document.heading(2, "Details"), Document.bullets(["One", "Two"]), Document.paragraph("Done")],
@@ -4206,17 +4228,17 @@ expect {
 								fifth_kind and fifth.text == "Done"
 }
 
-# Finishing a builder preserves required metadata without rebuilding a block list.
+## Finishing a builder preserves required metadata without rebuilding a block list.
 expect {
 	document = Document.builder({ language: "en-AU", title: "Report" }).finish()
 
 	document.metadata_title() == "Report" and document.language() == "en-AU"
 }
 
-# Prepared documents cannot retain authoring blocks or layout handlers.
+## Prepared documents cannot retain authoring blocks or layout handlers.
 expect Document.lifetimes.custom_handlers == ReleaseAfter(LayoutStabilization)
 
-# Metadata timestamps are explicit author inputs and default to omission.
+## Metadata timestamps are explicit author inputs and default to omission.
 expect {
 	document = Document.from_blocks({ contents: [], language: "en-AU", title: "Report" })
 	stamped = document.with_created("2026-01-02T03:04:05Z").with_modified("2026-01-02T03:04:06Z")
@@ -4224,8 +4246,8 @@ expect {
 	document.created() == Omitted and document.modified() == Omitted and stamped.created() == Explicit("2026-01-02T03:04:05Z") and stamped.modified() == Explicit("2026-01-02T03:04:06Z")
 }
 
-# Outline entries and page-label ranges are explicit author inputs and
-# default to absence.
+## Outline entries and page-label ranges are explicit author inputs and
+## default to absence.
 expect {
 	document = Document.from_blocks({ contents: [], language: "en-AU", title: "Report" })
 	entries = [{ depth: 0, destination: "intro", open: True, title: "Introduction" }]
@@ -4238,8 +4260,8 @@ expect {
 				navigated.page_labels() == ranges
 }
 
-# Nested translated groups flatten: every point moves by the accumulated
-# offsets of its groups, and the extent covers the moved commands.
+## Nested translated groups flatten: every point moves by the accumulated
+## offsets of its groups, and the extent covers the moved commands.
 expect {
 	black = Color.srgb8({ blue: 0, green: 0, red: 0 })
 	inner = Scene.Drawing.empty.rectangle({ bounds: Layout.rect({ x: 0, y: 0, width: 10, height: 5 }), color: black })
@@ -4250,8 +4272,8 @@ expect {
 	}
 }
 
-# Configured source limits survive the intervening rich paragraph and apply
-# both per block and to the document-wide foreground arena.
+## Configured source limits survive the intervening rich paragraph and apply
+## both per block and to the document-wide foreground arena.
 expect {
 	black = Color.srgb8({ red: 0, green: 0, blue: 0 })
 	source = Document.source_block({ text: "a", foregrounds: [{ start: 0, end: 1, color: black }] })
@@ -4265,8 +4287,8 @@ expect {
 	}
 }
 
-# Nine nested groups, a path moved left of the origin, a drawing without
-# a painting command, and an empty drawing are rejected with a reason.
+## Nine nested groups, a path moved left of the origin, a drawing without
+## a painting command, and an empty drawing are rejected with a reason.
 expect {
 	black = Color.srgb8({ blue: 0, green: 0, red: 0 })
 	mark = Scene.Drawing.empty.rectangle({ bounds: Layout.rect({ x: 0, y: 0, width: 4, height: 4 }), color: black })
@@ -4283,8 +4305,8 @@ expect {
 	rejected($deep) and rejected(Scene.Drawing.empty.group({ offset: Layout.point({ x: -5, y: 0 }), drawing: mark })) and rejected(Scene.Drawing.empty.group({ offset: Layout.point({ x: 1, y: 1 }), drawing: Scene.Drawing.empty })) and rejected(Scene.Drawing.empty)
 }
 
-# Two source placements share one aggregate retained-byte budget. Expansion
-# must fit before its buffer is retained, and later sources are not parsed.
+## Two source placements share one aggregate retained-byte budget. Expansion
+## must fit before its buffer is retained, and later sources are not parsed.
 expect {
 	initial = { ..empty_state, source_budgets: SourceBudgets.{ max_input_bytes: 32, max_lines: 8, max_output_bytes: 8 } }
 	first = append_source(initial, { face: Face(Font.FaceId.from_index(0)), text: "12345" }, 0, 0)
@@ -4299,7 +4321,7 @@ expect {
 	bounded and third.source_bytes == 5 and third.source_lines.len() == 1 and tab.text.is_empty() and tab.lines.length() == 0 and after.lines.length() == 0
 }
 
-# Logical line limits also apply across source blocks, including blank rows.
+## Logical line limits also apply across source blocks, including blank rows.
 expect {
 	initial = { ..empty_state, source_budgets: SourceBudgets.{ max_input_bytes: 32, max_lines: 3, max_output_bytes: 32 } }
 	first = append_source(initial, { face: Face(Font.FaceId.from_index(0)), text: "a\n" }, 0, 0)
@@ -4310,8 +4332,8 @@ expect {
 	}
 }
 
-# The range limit is document-wide and sticky: no partial source is retained
-# after it is reached, including for following sources with no foregrounds.
+## The range limit is document-wide and sticky: no partial source is retained
+## after it is reached, including for following sources with no foregrounds.
 expect {
 	black = Color.srgb8({ red: 0, green: 0, blue: 0 })
 	state = { ..empty_state, source_foregrounds: List.repeat({ start: 0, end: 1, color: black }, 100000) }
@@ -4323,6 +4345,7 @@ expect {
 	}
 }
 
+## Generated contents charge scans, requests and entries across the document.
 expect {
 	toc = Document.generated_contents({})
 	heading = Document.destination_heading({ name: "first", level: 1, text: "First" })
@@ -4343,6 +4366,7 @@ expect {
 	scans and requests and entries and Document.normalize(resolved).contents_entries.len() == 2
 }
 
+## Separate indexes share the document's location limit.
 expect {
 	index = Document.index({ entries: [{ term: "First", destinations: ["first"] }] })
 	doc = Document.from_blocks({ contents: [index, index], language: "en-AU", title: "Index" })
@@ -4354,6 +4378,7 @@ expect {
 	rejected and Document.normalize(resolved).reference_paragraphs.len() == 2
 }
 
+## Index entry counts and individual term byte lengths have independent limits.
 expect {
 	index = Document.index({ entries: [{ term: "First", destinations: ["first"] }, { term: "Second", destinations: ["second"] }] })
 	doc = Document.from_blocks({ contents: [index], language: "en-AU", title: "Index" })
@@ -4369,6 +4394,7 @@ expect {
 	entries and bytes and Document.normalize(resolved).reference_paragraphs.len() == 2
 }
 
+## Duplicate index targets retain their authored entry and target positions.
 expect {
 	trailing = List.repeat("other", 17)
 	duplicate_first = validate_large_index_targets(["z", "a", "z", "a", ""].concat(trailing), 2)

@@ -4,15 +4,17 @@ app [main!] {
 }
 
 import pdf.Pdf
+import pf.OsStr
 import pf.Path
 import pf.Stdout
 import Remittance
 
-main! = |_| {
-	bytes = Pdf.to_bytes(Remittance.document(2)).map_err(|error| PdfFailed(error))?
+main! : List(OsStr) => Try({}, _)
+main! = |_args| {
+	bytes = Pdf.to_bytes(Remittance.document(2)) ? PdfFailed
 	output : Path
 	output = "remittance-advice.pdf"
-	output.write_bytes!(bytes).map_err(|error| WriteFailed(error))?
-	Stdout.line!("Wrote remittance-advice.pdf").map_err(|error| OutputFailed(error))?
+	output.write_bytes!(bytes) ? WriteFailed
+	Stdout.line!("Wrote remittance-advice.pdf") ? OutputFailed
 	Ok({})
 }

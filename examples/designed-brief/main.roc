@@ -3,16 +3,18 @@ app [main!] {
 	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
 }
 
+import pf.OsStr
 import pf.Path
 import pf.Stdout
 import pdf.Pdf
 import Brief
 
-main! = |_| {
-	bytes = Pdf.to_bytes_with(Brief.document(1), { theme: Brief.theme, wtpdf: DeclareAccessibility }).map_err(|error| PdfFailed(error))?
+main! : List(OsStr) => Try({}, _)
+main! = |_args| {
+	bytes = Pdf.to_bytes_with(Brief.document(1), { theme: Brief.theme, wtpdf: DeclareAccessibility }) ? PdfFailed
 	output : Path
 	output = "designed-brief.pdf"
-	output.write_bytes!(bytes).map_err(|error| WriteFailed(error))?
-	Stdout.line!("Wrote designed-brief.pdf").map_err(|error| OutputFailed(error))?
+	output.write_bytes!(bytes) ? WriteFailed
+	Stdout.line!("Wrote designed-brief.pdf") ? OutputFailed
 	Ok({})
 }

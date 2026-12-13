@@ -6,16 +6,18 @@ app [main!] {
 import Diagram
 import pdf.Font
 import pdf.Pdf
+import pf.OsStr
 import pf.Path
 import pf.Stdout
 
 ## PDF generation consumes prepared Roc data and exact font bytes only.
+main! : List(OsStr) => Try({}, _)
 main! = |_args| {
-	options = Diagram.options(Font.ValidationLimits.default).map_err(|err| FontRejected(err))?
-	bytes = Pdf.to_bytes_with(Diagram.document(1), options).map_err(|err| PdfFailed(err))?
+	options = Diagram.options(Font.ValidationLimits.default) ? FontRejected
+	bytes = Pdf.to_bytes_with(Diagram.document(1), options) ? PdfFailed
 	output : Path
 	output = "vector-diagrams.pdf"
-	output.write_bytes!(bytes).map_err(|err| WriteFailed(err))?
-	Stdout.line!("Wrote vector-diagrams.pdf").map_err(|err| OutputFailed(err))?
+	output.write_bytes!(bytes) ? WriteFailed
+	Stdout.line!("Wrote vector-diagrams.pdf") ? OutputFailed
 	Ok({})
 }

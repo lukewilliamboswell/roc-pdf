@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Build and run the property fuzz targets in `fuzz/`, as a smoke run or a campaign.
 
-The targets are evidence-only applications on the published `roc-star` platform. They are software-quality tests for correctness, determinism, bounded
-error handling, and invariant preservation; they do not make a security claim.
+A full smoke run checks the roc-star SQLite reports for all models, solver
+queries and properties. Each property also runs with the tracked corpus,
+explicit input bounds and native allocation ceilings.
 
-`scripts/test.py` already applies `roc fmt --check`, `roc check`, and `roc test`
-to every `fuzz/*.roc` source, which runs the `expect`s a target retains but
-never executes the property against generated input. This lane does that.
+Use `--verification-only` for deterministic searches and proofs, or
+`--targets NAME` to exercise one property under its supervisor.
 
 Property suites build with `--fuzz` for libFuzzer coverage
 instrumentation. Each property runs separately against its seed corpus.
@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import contextlib
 import copy
 import hashlib
 import json
@@ -32,6 +33,7 @@ import platform
 import re
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
 import time
@@ -49,9 +51,9 @@ WORK = ROOT / ".roc-pdf-tmp" / "fuzz"
 SEEDS = ROOT / ".roc-pdf-tmp" / "fuzz-corpus"
 ARTIFACTS = ROOT / ".roc-pdf-tmp" / "fuzz-artifacts"
 BASELINES = ROOT / "fuzz" / "baselines"
-PLATFORM_RELEASE = "0.9.0-rc1"
-PLATFORM_SOURCE = "https://github.com/lukewilliamboswell/roc-star/releases/download/0.9.0-rc1/47WEERg4Tv2vSQ2YZhenqkxy2TEE38sJpfUkX1UgsRR8.tar.zst"
-PLATFORM_SHA256 = "b14963b02642ba07638876f10a590c19f0a758dac93528ecb72a9773dbba63a6"
+PLATFORM_RELEASE = "0.10.0"
+PLATFORM_SOURCE = "https://github.com/lukewilliamboswell/roc-star/releases/download/0.10.0/HvZo5etN2kJru2755g1baLos2sRtLGWk4YAsX8k6Lokp.tar.zst"
+PLATFORM_SHA256 = "bf21eefded900c498ec7f57747d5677945eb7962887f0917b776ed1a697fbb28"
 FORMAT_QUALITY = "roc-star-quality/2"
 FORMAT_BASELINE = "roc-star-baseline/1"
 METRIC_VERSION = "roc-star-allocations/1"
@@ -106,20 +108,20 @@ TARGETS = (
     Target("jpeg_inspector_mutation", 65536, "document_suite", corpus="tests/assets/jpeg-fuzz-corpus"),
     Target("facade_output_equivalence", 4096, "document_suite"),
     Target("associated_files", 256, "document_suite"),
-    Target("fixed_figure", 32, "fixed_figure"),
-    Target("first_citation_footnotes", 48, "footnote_suite"),
+    Target("fixed_figure", 32, "document_suite"),
+    Target("first_citation_footnotes", 48, "document_suite"),
     Target("fillable_text_fields", 48, "document_suite"),
     Target("fillable_checkboxes", 48, "document_suite"),
     Target("table_spans", 128, "document_suite"),
-    Target("anchored_figure", 32, "anchored_figure"),
+    Target("anchored_figure", 32, "document_suite"),
     Target("facade_structure", 4096, "document_suite"),
     Target("navigation_property", 4096, "document_suite"),
     Target("registry_property", 4096, "document_suite"),
     Target("theme_options", 4096, "document_suite"),
-    Target("profile_output", 32, "profile_output"),
-    Target("inter_latin", 32, "inter_latin"),
-    Target("international_text", 32, "international_text"),
-    Target("generated_navigation", 32, "generated_navigation"),
+    Target("profile_output", 32, "public_suite"),
+    Target("inter_latin", 32, "public_suite"),
+    Target("international_text", 32, "document_suite"),
+    Target("generated_navigation", 32, "public_suite"),
 )
 
 
@@ -141,8 +143,42 @@ def compiler_version() -> str:
     return version
 
 
-def validate_suite_inventory(suite: str, names: list[str]) -> None:
-    expected = sorted(target.declared_name for target in TARGETS if target.suite == suite)
+MODEL_SUITE = "verification_suite"
+PROOF_SUITE = "proof_suite"
+VERIFICATION_MODES = {MODEL_SUITE: "dev", PROOF_SUITE: "speed"}
+
+# Keep this inventory independent of the Roc app. Removing an import and
+# its target must fail even if the remaining suite runs to completion.
+MODELS = """
+    anchored-figure appearance-transparency associated-files bibliography column-flow
+    content-scope continuation-pagination document-builder empty-authoring fixed-page-order footnote-pagination
+    form-ambient-transparency generated-contents graphics-transform grouping-containment
+    heading-family index-terms inter-latin international-coverage international-line link-region
+    outline page-break page-label reference-wrap resource-graph stabilization stream-seal
+    table-header table-span-pagination table-spanning-headers tagged-stream-owners widget-forms
+""".split()
+PROOFS = """
+    advance-limit checkbox-fit compressed-slot dense-span direct-offset footnote-fit
+    latin-span page-child-spans page-group-count text-widget-fit
+""".split()
+WITNESSES = ("advance-overflow", "wrapped-span")
+
+
+def suite_members(suite: str) -> dict[str, str]:
+    if suite == MODEL_SUITE:
+        return {f"roc-pdf-model-{name}": "model" for name in MODELS}
+    if suite == PROOF_SUITE:
+        return {
+            **{f"roc-pdf-solve-{name}": "prove" for name in PROOFS},
+            **{f"roc-pdf-solve-{name}": "find" for name in WITNESSES},
+        }
+    return {target.declared_name: "fuzz" for target in TARGETS if target.suite == suite}
+
+
+def validate_suite_inventory(suite: str, names: list[str], *, listing: bool = False) -> None:
+    # --list-targets prints a tab and the target kind for non-fuzz members.
+    suffix = {MODEL_SUITE: "\tmodel explore", PROOF_SUITE: "\tsolve"}.get(suite, "") if listing else ""
+    expected = sorted(name + suffix for name in suite_members(suite))
     if sorted(names) != expected:
         raise LaneFailure(f"{suite}: executable inventory differs: expected {expected}, got {names}")
 
@@ -244,10 +280,10 @@ def host_target(container: str | None) -> str:
     raise SystemExit("roc-star evidence supports Apple Silicon macOS and Linux x86-64")
 
 
-def source_digest(target: Target) -> str:
+def source_digest(suite: str) -> str:
     """Include the package and the target's actual local source/asset closure."""
     paths = set((ROOT / "package").rglob("*.roc"))
-    pending = [ROOT / "fuzz" / f"{target.suite}.roc", *paths]
+    pending = [ROOT / "fuzz" / f"{suite}.roc", *paths]
     paths = {ROOT / ".roc-version"}
     while pending:
         path = pending.pop().resolve()
@@ -270,30 +306,32 @@ def source_digest(target: Target) -> str:
     return digest.hexdigest()
 
 
-def build_target(target: Target, host: str, compiler: str, no_build: bool, *, log_dir: Path) -> Path:
-    source = ROOT / "fuzz" / f"{target.suite}.roc"
+def build_suite(suite: str, host: str, compiler: str, no_build: bool, *, log_dir: Path) -> Path:
+    source = ROOT / "fuzz" / f"{suite}.roc"
     validate_platform_header(source.read_text())
     directory = WORK / host
     directory.mkdir(parents=True, exist_ok=True)
-    binary = directory / target.suite
-    stamp = directory / f"{target.suite}.build.json"
-    identity = {"source_sha256": source_digest(target), "compiler": compiler, "target": host,
-                "platform_sha256": PLATFORM_SHA256, "profile": PROFILE,
-                "build_flags": list(BUILD_FLAGS)}
+    binary = directory / suite
+    stamp = directory / f"{suite}.build.json"
+    profile = VERIFICATION_MODES.get(suite, PROFILE)
+    flags = BUILD_FLAGS if profile == PROFILE else (f"--opt={profile}", "--specialize=yes", "--no-cache")
+    identity = {"source_sha256": source_digest(suite), "compiler": compiler, "target": host,
+                "platform_sha256": PLATFORM_SHA256, "profile": profile,
+                "build_flags": list(flags)}
     if no_build:
         if not binary.is_file() or not stamp.is_file():
-            raise LaneFailure(f"{target.name}: --no-build needs a prior recorded build")
+            raise LaneFailure(f"{suite}: --no-build needs a prior recorded build")
         validate_build_identity(json.loads(stamp.read_text()), identity, hashlib.sha256(binary.read_bytes()).hexdigest())
     else:
-        print(f"BUILD {target.suite} ({host})", flush=True)
-        command = [shutil.which(ROC) or ROC, "build", *BUILD_FLAGS, str(source.relative_to(ROOT)),
+        print(f"BUILD {suite} ({host})", flush=True)
+        command = [shutil.which(ROC) or ROC, "build", *flags, str(source.relative_to(ROOT)),
                    f"--target={host}", f"--output={binary}"]
-        receipt_path = log_dir / f"{target.suite}.build.json"
+        receipt_path = log_dir / f"{suite}.build.json"
         receipt = {"argv": command, "working_directory": str(ROOT), "outcome": "started"}
         receipt_path.write_text(json.dumps(receipt, indent=2) + "\n")
-        run(command, log_path=log_dir / f"{target.suite}.build.log")
-        if source_digest(target) != identity["source_sha256"]:
-            raise LaneFailure(f"{target.name}: source changed during compilation; rebuild before checking or accepting")
+        run(command, log_path=log_dir / f"{suite}.build.log")
+        if source_digest(suite) != identity["source_sha256"]:
+            raise LaneFailure(f"{suite}: source changed during compilation; rebuild before checking or accepting")
         recorded = {**identity, "binary_sha256": hashlib.sha256(binary.read_bytes()).hexdigest()}
         stamp.write_text(json.dumps(recorded, indent=2) + "\n")
         receipt.update(outcome="passed", stamp=recorded)
@@ -473,9 +511,115 @@ def fuzz_target(target: Target, binary: Path, budget: Budget, timeout: int, memo
     return time.monotonic() - started
 
 
+def validate_assurance(row: sqlite3.Row | dict, expected: str) -> None:
+    """A suite can complete with skipped checks, assumptions or an incomplete search."""
+    if row["status"] != "verified" or row["trust_level"] != "full":
+        raise LaneFailure(f"{row['name']}: {row['status']} ({row['trust_level']}), {row['evidence_summary']}")
+    if expected == "model":
+        valid = (row["kind"] == "model_explore" and row["model_extent"] == "Exhausted"
+                 and row["verify_mode"] == "EveryStep" and row["dedup_mode"] == "Exact"
+                 and row["goals_reached"] == row["goals_total"] and (row["goals_total"] or 0) > 0
+                 and (row["total_states"] or 0) > 1 and row["bounded_reason"] is None)
+    elif expected == "fuzz":
+        valid = (row["kind"] == "fuzz" and (row["fuzz_accepted"] or 0) > 0
+                 and (row["fuzz_examples_total"] or 0) > 0
+                 and row["fuzz_goals_reached"] == row["fuzz_goals_total"]
+                 and row["fuzz_trace_rules_passed"] == row["fuzz_trace_rules_total"])
+    else:
+        valid = (row["kind"] == "solve" and row["claim_count"] == 1
+                 and row["query_kind"] == expected and row["vacuous"] == 0
+                 and row["vacuity_ignored_claims"] == 0)
+        if expected == "prove":
+            valid = valid and row["verdict"] == "Proved" and row["certified_claims"] == 1
+        else:
+            valid = valid and row["verdict"] == "Found" and row["expect_mode"] == "Satisfiable"
+    if not valid:
+        raise LaneFailure(f"{row['name']}: incomplete {expected} evidence ({row['evidence_summary']})")
+
+
+def validate_suite_report(db: sqlite3.Connection, suite: str, binary_sha256: str, report_root: Path) -> None:
+    meta = db.execute("SELECT schema_version, status, binary_sha256 FROM run_meta").fetchall()
+    if meta != [("roc-star-db/2", "completed", binary_sha256)]:
+        raise LaneFailure(f"{suite}: incomplete report or wrong executable: {meta}")
+    cursor = db.cursor()
+    cursor.row_factory = sqlite3.Row
+    results = cursor.execute("""
+        SELECT summary.*, claim.query_kind, claim.verdict, claim.expect_mode, claim.vacuous
+        FROM v_assurance_summary AS summary
+        LEFT JOIN solve_claims AS claim USING (target_id)
+    """).fetchall()
+    validate_suite_inventory(suite, [row["name"] for row in results])
+    members = suite_members(suite)
+    for row in results:
+        validate_assurance(row, members[row["name"]])
+    for target in TARGETS:
+        if target.suite != suite:
+            continue
+        # The separate supervisor enforces the native ceilings. Check that
+        # SQLite recorded the same named inputs and their original bytes.
+        report = json.loads((report_root / target.name / "report.json").read_text())
+        expected = sorted((case["name"], case["revision"], case["input_sha256"]) for case in report["examples"])
+        observed = db.execute("""
+            SELECT e.name, e.revision, w.sha256, w.raw_bytes
+            FROM fuzz_examples e JOIN targets t USING (target_id)
+            JOIN witnesses w USING (witness_id)
+            WHERE t.name = ? AND e.outcome = 'passed' AND e.capture_complete AND e.trace_rules_passed
+            ORDER BY e.name
+        """, (target.declared_name,)).fetchall()
+        if any(hashlib.sha256(data).hexdigest() != digest for _, _, digest, data in observed):
+            raise LaneFailure(f"{target.name}: suite witness bytes differ from their recorded digest")
+        if [row[:3] for row in observed] != expected or len(observed) != db.execute("""
+            SELECT count(*) FROM fuzz_examples JOIN targets USING (target_id) WHERE targets.name = ?
+        """, (target.declared_name,)).fetchone()[0]:
+            raise LaneFailure(f"{target.name}: suite witnesses differ from supervised examples")
+
+
+def run_suite_report(suite: str, binary: Path, report_root: Path, container: str | None) -> None:
+    path = report_root / f"{suite}.sqlite"
+    # Solver certification runs independently of the fuzz invocation deadline.
+    timeout = 240 if suite == PROOF_SUITE else SMOKE_DEADLINE_SECONDS
+    arguments = ["suite", f"--db={path}", f"--timeout={timeout}"]
+    if suite == PROOF_SUITE:
+        arguments.append("--certify")
+    elif suite != MODEL_SUITE:
+        # By default Star also profiles every property under the same name.
+        # Profiling has a separate command and no role in this verdict.
+        arguments.extend(["--only=fuzz", f"--time={SMOKE_SECONDS}"])
+    run(invocation(binary, arguments, container), deadline=timeout * len(suite_members(suite)) + 30)
+    with contextlib.closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)) as db:
+        validate_suite_report(db, suite, hashlib.sha256(binary.read_bytes()).hexdigest(), report_root)
+    print(f"PASS {suite}: {len(suite_members(suite))} verified targets in {path.name}", flush=True)
+
+
+def check_assurance_policy() -> None:
+    common = {"name": "test", "status": "verified", "trust_level": "full", "evidence_summary": ""}
+    claim = {"kind": "solve", "claim_count": 1, "vacuous": 0, "vacuity_ignored_claims": 0}
+    evidence = {
+        "model": {"kind": "model_explore", "model_extent": "Exhausted", "verify_mode": "EveryStep",
+                  "dedup_mode": "Exact", "goals_reached": 2, "goals_total": 2,
+                  "total_states": 3, "bounded_reason": None},
+        "fuzz": {"kind": "fuzz", "fuzz_accepted": 1, "fuzz_examples_total": 1,
+                 "fuzz_goals_reached": 1, "fuzz_goals_total": 1,
+                 "fuzz_trace_rules_passed": 1, "fuzz_trace_rules_total": 1},
+        "prove": {**claim, "query_kind": "prove", "verdict": "Proved", "certified_claims": 1},
+        "find": {**claim, "query_kind": "find", "verdict": "Found", "expect_mode": "Satisfiable"},
+    }
+    for kind, fields in evidence.items():
+        row = {**common, **fields}
+        validate_assurance(row, kind)
+        for key in ("status", "trust_level", *fields):
+            try:
+                validate_assurance({**row, key: None if row[key] is not None else "bounded"}, kind)
+            except LaneFailure:
+                pass
+            else:
+                raise SystemExit(f"{kind} suite accepted missing or invalid {key}")
+
+
 def self_test() -> None:
-    for suite in {target.suite for target in TARGETS}:
-        names = [target.declared_name for target in TARGETS if target.suite == suite]
+    check_assurance_policy()
+    for suite in {*VERIFICATION_MODES, *(target.suite for target in TARGETS)}:
+        names = list(suite_members(suite))
         validate_suite_inventory(suite, names)
         for broken in (names[:-1], names + names[:1], names + ["unknown-property"]):
             try:
@@ -484,6 +628,16 @@ def self_test() -> None:
                 pass
             else:
                 raise SystemExit("suite inventory accepted a missing, duplicate or unknown property")
+    for suite, suffix in [(MODEL_SUITE, "model explore"), (PROOF_SUITE, "solve")]:
+        inventory = [f"{name}\t{suffix}" for name in suite_members(suite)]
+        validate_suite_inventory(suite, inventory, listing=True)
+        inventory[0] += " unexpected"
+        try:
+            validate_suite_inventory(suite, inventory, listing=True)
+        except LaneFailure:
+            pass
+        else:
+            raise SystemExit("suite accepted the wrong target kind")
     target = TARGETS[0]
     passed = {"format": FORMAT_QUALITY, "metric_version": METRIC_VERSION,
               "target": "roc-pdf-font-inspector-mutation", "host_target": "arm64mac", "profile": PROFILE,
@@ -614,11 +768,7 @@ def self_test() -> None:
 
 
 def default_build_jobs() -> int:
-    """Parallel `roc build --fuzz` processes the machine's memory allows.
-
-    An LLVM fuzz build of a facade target peaks at about 5.6 GB resident on
-    nightly-2026-10-23, so each build is budgeted 6 GB with 2 GB held back.
-    """
+    """Budget 6 GiB per concurrent build and leave 2 GiB for the host."""
     cpus = max(1, os.cpu_count() or 1)
     try:
         memory = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
@@ -651,6 +801,7 @@ def main() -> None:
     parser.add_argument("--no-build", action="store_true", help="reuse only an executable whose source/compiler stamp still matches")
     parser.add_argument("--linux-x64-container", metavar="IMAGE", help="cross-build x64musl and execute in the named Linux container")
     operation = parser.add_mutually_exclusive_group()
+    operation.add_argument("--verification-only", action="store_true", help="run only the deterministic model and solver suite")
     operation.add_argument("--check-only", action="store_true", help="check declared examples/baselines without exploration")
     operation.add_argument("--accept-baselines", action="store_true", help="explicit maintainer acceptance of reviewed named-example observations")
     parser.add_argument(
@@ -684,7 +835,11 @@ def main() -> None:
     print(f"Supervisor evidence: {report_root.relative_to(ROOT)}", flush=True)
 
     known = {target.name: target for target in TARGETS}
-    if args.targets:
+    if args.verification_only:
+        if args.targets or args.mode != "smoke":
+            parser.error("--verification-only cannot select fuzz targets or a campaign")
+        selected = []
+    elif args.targets:
         unknown = sorted(set(args.targets) - set(known))
         if unknown:
             raise SystemExit(f"unknown targets: {', '.join(unknown)}")
@@ -711,38 +866,46 @@ def main() -> None:
     jobs = default_build_jobs() if args.jobs is None else args.jobs
     if jobs < 1:
         raise SystemExit("--jobs must be positive")
-    suites = {target.suite: target for target in selected}
-    print(f"Building {len(suites)} suites for {len(selected)} targets with {jobs} parallel builds", flush=True)
+    suites = list(dict.fromkeys(target.suite for target in selected))
+    check_suites = command == "run" and args.mode == "smoke" and not args.targets
+    if check_suites:
+        suites.extend(VERIFICATION_MODES)
+    total = len(selected) + (len(MODELS) + len(PROOFS) + len(WITNESSES) if check_suites else 0)
+    print(f"Checking {total} targets across {len(suites)} suites", flush=True)
     (report_root / "invocation.json").write_text(json.dumps({
         "format": "roc-pdf-fuzz-lane/1", "source_revision": revision, "compiler": compiler,
         "platform_release": PLATFORM_RELEASE, "platform_sha256": PLATFORM_SHA256, "profile": PROFILE,
         "host_target": host, "command": command, "mode": args.mode,
         "runs": budget.runs, "seconds": budget.seconds, "seed": budget.seed,
         "hard_deadline_seconds": budget.deadline, "timeout_seconds": args.timeout,
+        "suite_reports": suites if check_suites else [],
         "memory_limit_mb": args.memory_limit, "targets": [target.name for target in selected],
     }, indent=2) + "\n")
     failures: list[str] = []
     binaries: dict[str, Path] = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as executor:
-        futures = {executor.submit(build_target, target, host, compiler, args.no_build, log_dir=report_root): target for target in suites.values()}
+        futures = {executor.submit(build_suite, suite, host, compiler, args.no_build, log_dir=report_root): suite
+                   for suite in suites}
         for future in concurrent.futures.as_completed(futures):
-            target = futures[future]
+            suite = futures[future]
             try:
-                binaries[target.suite] = future.result()
-            except LaneFailure as error:
-                print(f"FAIL {target.suite}: build {error}", flush=True)
-                failures.extend(member.name for member in selected if member.suite == target.suite)
-    # Runs are sequential so that each target's workload and memory limit are
-    # its own.
+                binary = future.result()
+                inventory = subprocess.check_output(
+                    invocation(binary, ["--list-targets"], args.linux_x64_container),
+                    text=True, timeout=30,
+                ).splitlines()
+                validate_suite_inventory(suite, inventory, listing=True)
+                binaries[suite] = binary
+            except (LaneFailure, subprocess.SubprocessError, OSError) as error:
+                print(f"FAIL {suite}: build or inventory {error}", flush=True)
+                failures.extend(member.name for member in selected if member.suite == suite)
+                if suite in VERIFICATION_MODES:
+                    failures.append(suite)
+    # Keep native measurements sequential, with a separate corpus for each target.
     for target in selected:
         if target.suite not in binaries:
             continue
         try:
-            inventory = subprocess.check_output(
-                invocation(binaries[target.suite], ["--list-targets"], args.linux_x64_container),
-                text=True, timeout=10,
-            ).splitlines()
-            validate_suite_inventory(target.suite, inventory)
             elapsed = fuzz_target(target, binaries[target.suite], budget, args.timeout, args.memory_limit,
                                   host=host, container=args.linux_x64_container, command=command,
                                   report_root=report_root, compiler=compiler, revision=revision)
@@ -751,13 +914,25 @@ def main() -> None:
             failures.append(target.name)
         else:
             print(f"PASS {target.name} ({command}, {args.mode}, workload {elapsed:.1f}s)", flush=True)
-    (report_root / "lane-summary.json").write_text(json.dumps({"failed_targets": failures,
-        "passed_targets": [target.name for target in selected if target.name not in failures]}, indent=2) + "\n")
+    verified = {}
+    if check_suites:
+        for suite, binary in binaries.items():
+            try:
+                run_suite_report(suite, binary, report_root, args.linux_x64_container)
+                verified[suite] = list(suite_members(suite))
+            except (LaneFailure, sqlite3.Error, subprocess.SubprocessError, OSError, ValueError, KeyError) as error:
+                print(f"FAIL {suite}: {error}", flush=True)
+                failures.append(suite)
+    (report_root / "lane-summary.json").write_text(json.dumps({
+        "failed_targets": failures,
+        "passed_targets": [target.name for target in selected if target.name not in failures],
+        "verified_suites": verified,
+    }, indent=2) + "\n")
     if failures:
         raise SystemExit(
             f"fuzz {args.mode} failed for {', '.join(failures)}; inputs are under {ARTIFACTS.relative_to(ROOT)}/"
         )
-    print(f"PASS fuzz {args.mode} ({len(selected)} targets)", flush=True)
+    print(f"PASS fuzz {args.mode} ({total} targets)", flush=True)
 
 
 if __name__ == "__main__":

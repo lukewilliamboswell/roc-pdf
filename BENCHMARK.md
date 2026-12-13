@@ -1,5 +1,9 @@
-# PDF generation benchmark
+# PDF generation benchmarks
 
-The [manual's benchmark chapter](https://lukewilliamboswell.github.io/roc-pdf/manual/contributor-benchmarks.html#contributor-benchmarks-pdf-comparison-readme) covers setup, reproducible commands, validation and how to interpret the measurements.
-The [AsciiDoc source](docs/contributor-benchmarks.adoc#contributor-benchmarks-pdf-comparison-readme)
-is available in this checkout.
+Run `blueprint run bench-smoke` to check every workload at a small size.
+Use `blueprint run bench-check` to compare optimized builds against the
+reviewed allocation and growth limits.
+
+The [benchmark chapter](https://lukewilliamboswell.github.io/roc-pdf/manual/contributor-benchmarks.html#benchmark-workloads)
+covers workload sizes, profiling and the optional Roc, Python and Go comparison.
+Read the [source](docs/contributor-benchmarks.adoc#benchmark-workloads) for this checkout.

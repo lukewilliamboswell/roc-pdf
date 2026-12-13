@@ -643,22 +643,22 @@ list_at = |items, index| match items.get(index) {
 	Ok(value) => value
 }
 
-# Font resource IDs preserve their dense index.
+## Font resource IDs preserve their dense index.
 expect Font.ResourceId.from_index(2).index() == 2
 
-# Font face IDs preserve their dense index.
+## Font face IDs preserve their dense index.
 expect Font.FaceId.from_index(3).index() == 3
 
-# Static font instance IDs preserve their dense index.
+## Static font instance IDs preserve their dense index.
 expect Font.InstanceId.from_index(5).index() == 5
 
-# Font policy IDs preserve their dense index.
+## Font policy IDs preserve their dense index.
 expect Font.PolicyId.from_index(6).index() == 6
 
-# Script tags retain their exact source spelling for later validation.
+## Script tags retain their exact source spelling for later validation.
 expect Font.Script.from_iso15924("Latn").to_str() == "Latn"
 
-# A quoted script literal is checked like a registered script code.
+## A quoted script literal is checked like a registered script code.
 expect {
 	scripts : List(Font.Script)
 	scripts = ["Latn", "Hani"]

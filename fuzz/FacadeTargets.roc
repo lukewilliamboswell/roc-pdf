@@ -1,3 +1,4 @@
+import OutputOracle
 import pdf.Document
 import pdf.Pdf
 
@@ -32,8 +33,8 @@ FacadeTargets :: [].{
 		match (Pdf.to_bytes_with(document, shared), Pdf.to_bytes_with(document, shared)) {
 
 			## Transactional failure is an ordinary outcome, but it must repeat.
-			(Err(_), Err(_)) => match Pdf.to_chunks_with(document, shared) {
-				Err(_) => True
+			(Err(first), Err(second)) => match Pdf.to_chunks_with(document, shared) {
+				Err(chunked) => OutputOracle.same_rejection(first, second) and OutputOracle.same_rejection(first, chunked)
 				Ok(_) => False
 			}
 			(Ok(first), Ok(second)) => {
@@ -83,19 +84,15 @@ drain : Pdf.Encode -> List(U8)
 drain = |encoder| {
 	var $encoder = encoder
 	var $bytes = []
-	var $done = False
-	while $done == False {
+	while True {
 		match Pdf.next_chunk($encoder) {
-			Done => {
-				$done = True
-			}
+			Done => return $bytes
 			Emit(chunk, next) => {
 				$bytes = append_all($bytes, chunk)
 				$encoder = next
 			}
 		}
 	}
-	$bytes
 }
 
 block_for : FacadeTargets.Block -> Document.Block

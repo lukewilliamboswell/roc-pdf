@@ -1,3 +1,5 @@
+import Search
+import star.Target
 import star.Model
 import pdf.Document
 import pdf.KernelFacadeSemantics
@@ -6,7 +8,13 @@ import pdf.KernelSemantics
 import pdf.KernelTextSemantics
 import pdf.Semantics
 
-TableHeaderModel := [].{}
+TableHeaderModel :: [].{
+	target : Target
+	target = search.target()
+
+	span_machine_target : Target
+	span_machine_target = span_machine_search.target()
+}
 
 Row : [WideBothLeft, WideBothRight, WideColumnRight, RowAfter, RowBefore, MixedScope, FullData, NarrowData]
 
@@ -212,13 +220,11 @@ limits = KernelFacadeSemantics.Limits.make({
 	text_semantics: KernelTextSemantics.Limits.make({ max_text_properties: 4, max_text_property_bytes: 8, max_text_source_bytes: 64, max_text_source_scalars: 64, max_text_sources: 12 }),
 })
 
-expect {
-	report = Model.explore(machine, { depth: 5, key: |world| (world.sections, world.rows), verify: EveryStep })
-	if report.verdict != Holds(Exhausted) {
-		crash "${Model.explain(report)} ${Str.inspect(report.verdict)}"
-	}
-	report.states == 1155 and report.steps == 1154 and report.depth == 4 and report.reached.len() == 7
-}
+search : Search(World, Action)
+search = { name: "roc-pdf-model-table-header", machine, depth: 5 }
+
+## Every header list and typed edge agrees with the authored grid.
+expect search.coverage() == { states: 1155, steps: 1154, depth: 4, goals: 7 }
 
 ## The ordinary model above rescans scope edges. The spanning model uses a
 ## bounded bitmap, then compares coverage and exact ordered scopes at the
@@ -412,10 +418,8 @@ span_headers = |cells, target| {
 	List.concat(columns, rows).map(|cell| cell.ordinal)
 }
 
-expect {
-	report = Model.explore(span_machine, { depth: 5, key: |world| (world.partition, world.rows), verify: EveryStep })
-	if report.verdict != Holds(Exhausted) {
-		crash "${Model.explain(report)} ${Str.inspect(report.verdict)}"
-	}
-	report.states == 1201 and report.steps == 1200 and report.depth == 4 and report.reached.len() == 7
-}
+span_machine_search : Search(SpanWorld, SpanAction)
+span_machine_search = { name: "roc-pdf-model-table-spanning-headers", machine: span_machine, depth: 5 }
+
+## Spanning header scopes agree with an independently filled grid.
+expect span_machine_search.coverage() == { states: 1201, steps: 1200, depth: 4, goals: 7 }

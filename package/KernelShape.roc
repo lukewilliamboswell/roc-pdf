@@ -189,7 +189,7 @@ KernelShape :: [].{
 	shape_selected_inter_batch : List(KernelFont.Inspection), List(SimpleSource), SelectedBatchOptions, List(SelectedBatchRequest), Limits, InterLatinPlan -> Try(Batch, Error)
 	shape_selected_inter_batch = |fonts, sources, options, requests, limits, latin| shape_selected_batch_horizontal(fonts, sources, options, requests, limits, InterLatin(latin))
 
-	InterLatinPlan : { face : U64, paragraphs : List(Bool), plan : KernelLatinShape.Plan }
+	InterLatinPlan : { face : U64, max_scalars : U64, paragraphs : List(Bool), plan : KernelLatinShape.Plan }
 
 	## Explicit partial-source shaping for preformatted logical lines. Requests
 	## retain canonical source coordinates and may exclude LF separators and
@@ -601,10 +601,10 @@ build_inter_source = |latin, font, source, request, index| {
 	if request.clusters.start() != 0 or request.clusters.length() != source.analysis.graphemes.len() {
 		return Err(SelectedRequestInvalid({ reason: ClusterRange, request: index }))
 	}
-	match KernelLatinShape.input(source.unicode, source.analysis) ? |reason| InterLatin({ request: index, reason }) {
+	match KernelLatinShape.input(source.unicode, { analysis: source.analysis, max_run_scalars: latin.max_scalars }) ? |reason| InterLatin({ request: index, reason }) {
 		OutsidePolicy => Ok({ value: Ordinary, work: 0 })
 		Eligible(scalars) => {
-			ready = KernelLatinShape.shape(latin.plan, font, scalars, source.analysis) ? |reason| InterLatin({ request: index, reason })
+			ready = KernelLatinShape.shape(latin.plan, { inspection: font, scalars, analysis: source.analysis }) ? |reason| InterLatin({ request: index, reason })
 			Ok({ value: Shaped(ready.glyphs), work: ready.scalar_visits })
 		}
 	}
@@ -1275,11 +1275,22 @@ ranged_scalar = |bytes, start, end| {
 	if ($scalar < minimum or $scalar > 1114111 or ($scalar >= 55296 and $scalar <= 57343)) Err(AnalysisMismatch(GraphemeFacts)) else Ok($scalar)
 }
 
+## Decode a two-byte Greek scalar at its source offset.
 expect ranged_scalar("aα木😀".to_utf8(), 1, 3) == Ok(945)
+
+## Decode a three-byte CJK scalar at its source offset.
 expect ranged_scalar("aα木😀".to_utf8(), 3, 6) == Ok(26408)
+
+## Decode a four-byte supplementary scalar at its source offset.
 expect ranged_scalar("aα木😀".to_utf8(), 6, 10) == Ok(128512)
+
+## Reject a range that starts at a UTF-8 continuation byte.
 expect ranged_scalar("α".to_utf8(), 1, 2) == Err(AnalysisMismatch(GraphemeFacts))
+
+## Reject a range that ends inside a scalar.
 expect ranged_scalar("α".to_utf8(), 0, 1) == Err(AnalysisMismatch(GraphemeFacts))
+
+## Reject an overlong UTF-8 encoding of NUL.
 expect ranged_scalar([192, 128], 0, 2) == Err(AnalysisMismatch(GraphemeFacts))
 
 ## Structural continuity of the itemization runs over one source, without a
@@ -1388,8 +1399,10 @@ selected_script_scale = |count| {
 	Ok($visits)
 }
 
+## Script selection visits each entry once at both scales.
 expect selected_script_scale(16) == Ok(16) and selected_script_scale(8192) == Ok(8192)
 
+## Check script selection against the authored range order.
 expect {
 	latin = { range: { byte_start: 0, byte_end: 3, scalar_start: 0, scalar_end: 3 }, script: "Latn" }
 	common = { range: { byte_start: 3, byte_end: 4, scalar_start: 3, scalar_end: 4 }, script: "Zyyy" }
@@ -1883,8 +1896,8 @@ inter_entry = |shaped, size, units_per_em, index| {
 			glyphs: Semantics.IndexRange.from_start_and_length({ start: index, length: 1 }),
 			kind: shaped.kind,
 			source: {
-				scalars: Semantics.IndexRange.from_start_and_length({ start: shaped.range.scalar_start, length: KernelLatinShape.span_length(shaped.range.scalar_start, shaped.range.scalar_end) }),
-				utf8_bytes: Semantics.IndexRange.from_start_and_length({ start: shaped.range.byte_start, length: KernelLatinShape.span_length(shaped.range.byte_start, shaped.range.byte_end) }),
+				scalars: Semantics.IndexRange.from_start_and_length({ start: shaped.range.scalar_start, length: KernelLatinShape.span_length({ start: shaped.range.scalar_start, end: shaped.range.scalar_end }) }),
+				utf8_bytes: Semantics.IndexRange.from_start_and_length({ start: shaped.range.byte_start, length: KernelLatinShape.span_length({ start: shaped.range.byte_start, end: shaped.range.byte_end }) }),
 			},
 		},
 	})
@@ -1966,13 +1979,16 @@ zero_marker = 0
 referenced_marker : U8
 referenced_marker = 1
 
+## Scale a glyph advance to millipoints with rounding.
 expect scale_advance(1413, 11000, 2048)? == 7589
 
+## Reject advances that overflow during scaling.
 expect match scale_advance(2, I64.highest, 1) {
 	Err(ArithmeticOverflow) => True
 	_ => False
 }
 
+## Reuse a source split across repeated shaping requests.
 expect {
 	# Three requests build the first source's split. A repeated split reuses
 	# its template, while a later split can diverge midway through a request.

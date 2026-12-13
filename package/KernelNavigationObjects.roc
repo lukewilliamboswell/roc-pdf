@@ -1051,9 +1051,9 @@ list_set = |items, index, value| match items.set(index, value) {
 	}
 }
 
-# Planned identities follow the documented order: annotations in total
-# order, name-tree nodes, the outline root and its items, label nodes, and
-# the shifted xref.
+## Planned identities follow the documented order: annotations in total
+## order, name-tree nodes, the outline root and its items, label nodes, and
+## the shifted xref.
 expect {
 	store = {
 		annotations: List.repeat(

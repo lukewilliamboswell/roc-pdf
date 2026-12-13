@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
 """Build `fuzz/allocation_profile.roc` and tabulate per-stage Roc allocations.
 
-This is an iteration aid, not acceptance evidence: it gives a quick, targeted
-allocation count for each stage of a few representative documents so a change
-can be checked in seconds instead of through the end-to-end suite. Exact
-baselines remain the job of `scripts/test.py`.
+Use these counts to diagnose changes to a stage or kernel. Run
+`scripts/test.py` to check the fixture baselines.
 
 Each workload is replayed as its own input (the selector byte), so one
 workload's allocations never include another's. The run is saved as JSON and
@@ -22,16 +20,16 @@ the cache out when a count looks surprising.
 from __future__ import annotations
 
 import argparse
-import json
 import hashlib
+import json
 import os
 import re
 import subprocess
 import sys
 from datetime import datetime, timezone
+from pathlib import Path
 
 import fuzz as fuzz_lane
-from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ROC = os.environ.get("ROC", "roc")
@@ -58,15 +56,19 @@ def build(binary: Path, opt: str, cache: bool, host: str) -> None:
     command = [ROC, "build", f"--opt={opt}", "--specialize=yes", f"--target={host}", str(SOURCE.relative_to(ROOT)), f"--output={binary}"]
     if not cache:
         command.append("--no-cache")
-    result = subprocess.run(command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    if result.returncode not in (0, 2) or not binary.is_file():
-        sys.stdout.write(result.stdout)
-        raise SystemExit(f"build failed ({result.returncode})")
+    try:
+        fuzz_lane.run(command)
+    except fuzz_lane.LaneFailure as error:
+        raise SystemExit(f"Profiler build {error}") from error
+    if not binary.is_file():
+        raise SystemExit("Profiler build produced no executable")
 
 
-def measure(binary: Path, report_root: Path, container: str | None) -> dict[str, dict[str, int]]:
+def measure(binary: Path, report_root: Path, container: str | None, *, smoke: bool) -> dict[str, dict[str, int]]:
     results: dict[str, dict[str, int]] = {}
     for index, name in enumerate(WORKLOADS):
+        if smoke and name not in ("report", "deflate_icc"):
+            continue
         selector = report_root / f"select-{index}"
         selector.write_bytes(bytes([index]))
         report_dir = report_root / name
@@ -75,11 +77,25 @@ def measure(binary: Path, report_root: Path, container: str | None) -> dict[str,
         if result.returncode != 0:
             sys.stdout.write(result.stdout + result.stderr)
             raise SystemExit(f"{name}: supervised measurement failed ({result.returncode})")
-        observations = json.loads(result.stdout)
         report = json.loads((report_dir / "report.json").read_text())
-        if report.get("outcome") != "passed" or report.get("metric_version") != fuzz_lane.METRIC_VERSION:
+        expected = {"format": fuzz_lane.FORMAT_QUALITY, "metric_version": fuzz_lane.METRIC_VERSION,
+                    "target": "roc-pdf-allocation-profile", "host_target": fuzz_lane.host_target(container),
+                    "command": "measure", "outcome": "passed"}
+        examples = report.get("examples", [])
+        if (any(report.get(key) != value for key, value in expected.items()) or len(examples) != 1
+                or report.get("configuration", {}).get("leak_detection") is not True):
             raise SystemExit(f"{name}: incomplete or failed supervisor report")
-        named = {region["name"]: region["stats"]["allocs"] + region["stats"]["reallocs"] for region in observations if region["name"] != "$property"}
+        example = examples[0]
+        observations = example["observations"]
+        if (example["input_sha256"] != hashlib.sha256(selector.read_bytes()).hexdigest()
+                or example["outcome"] != "passed" or not example["metric_valid"] or not example["capture_complete"]
+                or not example["trace_rules_passed"] or not all(region["complete"] for region in observations)
+                or observations != json.loads(result.stdout)):
+            raise SystemExit(f"{name}: missing or inconsistent replay observations")
+        named = {region["name"]: region["stats"]["allocs"] + region["stats"]["reallocs"]
+                 for region in observations if region["name"] != "$property"}
+        if len(named) + 1 != len(observations) or observations[0]["name"] != "$property":
+            raise SystemExit(f"{name}: missing root or duplicate allocation region")
         if index < 4:
             expected = {"fonts", "author", "prepare", "emit"}
             if set(named) != expected:
@@ -94,8 +110,11 @@ def measure(binary: Path, report_root: Path, container: str | None) -> dict[str,
         metadata = (report_dir / "run.log").read_text()
         stages.update({stage: int(value) for workload, stage, value in LINE.findall(metadata)
                        if workload == name and stage in {"pdf_bytes", "pdf_fnv", "output"}})
-        if index < 4 and not {"pdf_bytes", "pdf_fnv"} <= stages.keys():
-            raise SystemExit(f"{name}: missing PDF output metadata")
+        if index < 4:
+            if stages.get("pdf_bytes", 0) == 0 or "pdf_fnv" not in stages:
+                raise SystemExit(f"{name}: missing PDF output metadata")
+        elif "output" not in stages:
+            raise SystemExit(f"{name}: missing kernel output metadata")
         results[name] = stages
     return results
 
@@ -132,7 +151,10 @@ def main() -> None:
     parser.add_argument("--no-build", action="store_true", help="measure the existing binary")
     parser.add_argument("--compare", type=Path, help="compare against this saved run instead of the last one")
     parser.add_argument("--save", metavar="NAME", help="also save this run as .roc-pdf-tmp/profile/NAME.json")
+    parser.add_argument("--smoke", action="store_true", help="check one document and one kernel without updating profile history")
     args = parser.parse_args()
+    if args.smoke and (args.compare or args.save):
+        parser.error("--smoke does not compare or save profile history")
 
     WORK.mkdir(parents=True, exist_ok=True)
     try:
@@ -142,26 +164,35 @@ def main() -> None:
     host = fuzz_lane.host_target(args.linux_x64_container)
     binary = WORK / f"allocation_profile-{host}-{args.opt}-roc-star-{fuzz_lane.PLATFORM_RELEASE}"
     stamp = binary.with_name(binary.name + ".build.json")
-    profile_target = fuzz_lane.Target("allocation_profile", 1, "allocation_profile")
     compiler = fuzz_lane.compiler_version()
-    build_identity = {"source_sha256": fuzz_lane.source_digest(profile_target), "compiler": compiler,
+    build_identity = {"source_sha256": fuzz_lane.source_digest("allocation_profile"), "compiler": compiler,
                       "target": host, "platform_sha256": fuzz_lane.PLATFORM_SHA256, "profile": args.opt,
                       "specialization": "yes"}
     if not args.no_build:
+        build_identity["cache"] = not args.no_cache
         build(binary, args.opt, not args.no_cache, host)
-        if fuzz_lane.source_digest(profile_target) != build_identity["source_sha256"]:
+        if fuzz_lane.source_digest("allocation_profile") != build_identity["source_sha256"]:
             raise SystemExit("Profiler source changed during compilation; rebuild before measuring")
         stamp.write_text(json.dumps({**build_identity, "binary_sha256": hashlib.sha256(binary.read_bytes()).hexdigest()}, indent=2) + "\n")
     if not binary.is_file() or not stamp.is_file():
         raise SystemExit("--no-build requires a prior recorded profiler build")
     recorded_build = json.loads(stamp.read_text())
+    if args.no_build:
+        if type(recorded_build.get("cache")) is not bool:
+            raise SystemExit("Profiler build is missing its cache policy. Rebuild before measuring.")
+        build_identity["cache"] = False if args.no_cache else recorded_build["cache"]
     try:
         fuzz_lane.validate_build_identity(recorded_build, build_identity, hashlib.sha256(binary.read_bytes()).hexdigest())
     except fuzz_lane.LaneFailure as error:
         raise SystemExit(f"Profiler {error}") from error
     report_root = WORK / f"measure-{host}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')}-{os.getpid()}"
     report_root.mkdir()
-    current = measure(binary, report_root, args.linux_x64_container)
+    current = measure(binary, report_root, args.linux_x64_container, smoke=args.smoke)
+    if args.smoke:
+        if set(current) != {"report", "deflate_icc"}:
+            raise SystemExit("Profile smoke requires both the report and ICC compression")
+        print(f"Verified document and kernel observations in {report_root}")
+        return
     identity = {"format": "roc-pdf-profile/1", "metric_version": fuzz_lane.METRIC_VERSION,
                 "platform_release": fuzz_lane.PLATFORM_RELEASE, "platform_sha256": fuzz_lane.PLATFORM_SHA256,
                 "allocation_count": "roc_alloc+roc_realloc",

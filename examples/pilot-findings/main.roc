@@ -13,19 +13,20 @@ import weaver.Param
 import Pilot
 import pdf.Pdf
 
+main! : List(OsStr) => Try({}, _)
 main! = |args| {
 	document = match Cli.parse_or_display_message(cli, args, OsStr.to_raw) {
 		Err(Help(message)) | Err(Version(message)) => return Stdout.line!(message).map_err(|error| OutputFailed(error))
 		Err(InvalidUsage(message)) => {
-			Stderr.line!(message).map_err(|error| OutputFailed(error))?
+			Stderr.line!(message) ? OutputFailed
 			return Err(Exit(2))
 		}
 		Ok(Err(NoValue)) => Pilot.document(1)
 		Ok(Ok("keep-together")) => Pilot.kept({})
 		Ok(Ok(_)) => return Err(Usage)
 	}
-	prepared = Pdf.prepare(document, Pilot.options).map_err(|error| PdfFailed(error))?
-	bytes = Pdf.to_bytes_prepared(prepared).map_err(|error| PdfFailed(error))?
+	prepared = Pdf.prepare(document, Pilot.options) ? PdfFailed
+	bytes = Pdf.to_bytes_prepared(prepared) ? PdfFailed
 	target : Path
 	target = "pilot-findings.pdf"
 	target.write_bytes!(bytes).map_err(|error| WriteFailed(error))

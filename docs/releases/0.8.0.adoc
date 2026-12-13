@@ -1,0 +1,37 @@
+[#release-0-8-0]
+= roc-pdf 0.8.0
+
+This release moves to Roc 0.1.0, reduces the memory needed to compress
+short streams and reports more authoring errors at their source.
+
+== Use this release
+
+Install Roc `0.1.0` and update the package entry in your application header.
+
+[source,roc]
+----
+pdf: "{package-url}",
+----
+
+Bundle SHA-256 is `{bundle-sha256}`.
+
+Download the examples archive and run `roc run main.roc` in
+`examples/audit-log/`. The resulting `audit-log.pdf` contains 72 audit
+lines and declares PDF/A-4 and PDF/UA-2.
+
+== Changes
+
+* Give flow documents at least one content block. Preparing a page break
+  alone now returns a diagnostic even with an international font policy.
+  Empty titles, paragraphs, headings, list entries and bibliography entries
+  identify the offending content. Omit empty lists.
+* Set each flow style's leading to at least its text size. Keep the bullet
+  indent smaller than the body width and the table row gap smaller than
+  the body height. Invalid theme measurements now identify the field to
+  change. An oversized multiline source block reports `source.oversize`.
+* To shape longer English paragraphs, set
+  `budgets.max_inter_latin_scalars` in `Pdf.Options`. The default remains
+  16,384 Unicode scalars per eligible paragraph.
+* OpenType shaping uses roc-font 0.3.0 with the same ten packaged faces.
+  Stream compression uses roc-deflate 0.6.0-rc4. The three compression
+  presets keep their existing levels.

@@ -107,13 +107,40 @@ https://pdf-issues.pdfa.org/32000-2-2020/clause07.html#H7.9.6[ISO 32000-2 §7.9.
   a plausible failure escapes the model, look for an existing independent
   check that catches it. Add a case when a gap remains.
 
-Run the deterministic document models and proofs directly with the pinned
-compiler. When suite imports change, run the optimized fuzz smoke build too.
+[#review-star-suites]
+=== Check model searches and solver proofs
+
+Run the model expectations to check the exact state, transition, depth and
+goal counts. The solver expectations also replay the two witnesses through
+scene planning and international glyph positioning.
 
 [source,sh]
 ----
-roc test fuzz/document_suite.roc --no-cache
-blueprint run fuzz
+roc test fuzz/verification_suite.roc --opt=dev --no-cache
+roc test fuzz/proof_suite.roc --opt=dev --no-cache
+blueprint run fuzz -- --verification-only --jobs 1
+----
+
+The last command writes two SQLite reports under the run directory printed
+by the harness. `verification_suite.sqlite` records every model search.
+Each search uses the full state as its key and checks every transition.
+For an opaque document or object builder the state is its ordered command
+history. Replaying each prefix lets the oracle compare the builder with
+an independent ledger. A pass requires exhaustion and every declared goal.
+
+`proof_suite.sqlite` records the integer claims and satisfying assignments.
+The suite uses `--opt=speed` for certificate checking. Each proof must pass
+DRUP checking, which checks the solver's refutation. The production tests
+still need to exercise the bounds and assumptions in the claim.
+
+Inspect `v_assurance_summary` for the target status, trust level and evidence.
+To review a witness or the shortest trace for a model goal, open the report
+with the executable that produced it. For example, on Linux x86-64 set
+`run` to the printed run directory and use the following command.
+
+[source,sh]
+----
+.roc-pdf-tmp/fuzz/x64musl/verification_suite serve "$run/verification_suite.sqlite"
 ----
 
 [#review-fixture-changes]
@@ -135,8 +162,8 @@ xref:contributor-reference.adoc#contributor-testing-allocation-baselines[baselin
 [#run-and-review-property-fuzzing]
 == Run and review property fuzzing
 
-The property targets exercise correctness, deterministic output, bounded
-errors and resource ownership. Run the smoke lane with the pinned compiler:
+Run the complete smoke check or select one property to replay its named
+examples and run a short search.
 
 [source,sh]
 ----
@@ -144,16 +171,24 @@ blueprint run fuzz -- --jobs 1
 blueprint run fuzz -- --targets generated_navigation --jobs 1
 ----
 
-Smoke replays the named inputs for each selected property and requests up to
-64 fixed-seed exploration attempts within its exploration budget. The
-supervisor separately enforces each invocation's deadline and the worker's
-memory limit. The harness requires accepted exploration inputs and complete
-named-example observations. Use the target inventory in
-https://github.com/lukewilliamboswell/roc-pdf/blob/main/scripts/fuzz.py[`scripts/fuzz.py`]
-to choose targets. The font and document suites share builds among several
-properties. Each target has its own corpus, input size and baseline.
+The supervisor checks each selected property with its own corpus, input
+size and allocation baseline. Smoke requests up to 64 fixed-seed attempts
+within a one-second exploration budget. The supervisor enforces a separate
+deadline and worker memory limit. The harness requires accepted exploration
+inputs and complete observations for the named examples.
 
-For a longer local search, choose a target and execution cap explicitly:
+A full smoke run also executes the
+xref:testing.adoc#review-star-suites[models and proofs] and gives each property
+a one-second search in its Star suite. The harness checks the executable
+digest, complete target inventory and verdicts in every SQLite report. It
+compares the example names, revisions and original input digests against
+the separate supervisor reports. Each target needs a verified result with
+full trust. A missing certificate, incomplete search or unmet goal fails
+the run.
+
+Choose targets from
+https://github.com/lukewilliamboswell/roc-pdf/blob/main/scripts/fuzz.py[`scripts/fuzz.py`].
+For a longer local search, select a target and execution cap.
 
 [source,sh]
 ----
@@ -165,7 +200,8 @@ search time on each selected property. The 20-target inventory takes 30
 minutes of search with `blueprint run fuzz-campaign -- --seconds-per-target 90`.
 Builds and named-example checks take additional time.
 
-Read the run directory printed under `.roc-pdf-tmp/fuzz-artifacts/`. Review
+Open the run directory printed under `.roc-pdf-tmp/fuzz-artifacts/`.
+Use `lane-summary.json` to find failed targets and verified suites. Review
 the build stamp, native host and compiler, target's `report.json`, observation
 completeness and any saved original input. Use the supervisor's `show`,
 `replay`, `measure` and `retain` commands to inspect and reproduce inputs.
@@ -192,11 +228,11 @@ PDF fixture ledger records separate allocation, byte and work evidence.
 ----
 blueprint run fuzz -- --check-only --jobs 1
 blueprint run fuzz-accept -- --no-build --jobs 1
-blueprint run fuzz -- --no-build --jobs 1
+blueprint run fuzz -- --jobs 1
 ----
 
 `--no-build` requires the current source closure, compiler, host, uncached
-fuzz flags and binary digest to match the build stamp. Linux CI runs the
+build flags and binary digest to match the build stamp. Linux CI runs the
 same named observations as the local Linux lane. Full CI also validates the
 native Apple Silicon macOS entries. `scripts/profile.py` can measure named
 allocation regions when diagnosing a specific case. Compare profiles only
