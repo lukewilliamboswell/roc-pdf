@@ -1275,11 +1275,22 @@ ranged_scalar = |bytes, start, end| {
 	if ($scalar < minimum or $scalar > 1114111 or ($scalar >= 55296 and $scalar <= 57343)) Err(AnalysisMismatch(GraphemeFacts)) else Ok($scalar)
 }
 
+## Decode a two-byte Greek scalar at its source offset.
 expect ranged_scalar("aα木😀".to_utf8(), 1, 3) == Ok(945)
+
+## Decode a three-byte CJK scalar at its source offset.
 expect ranged_scalar("aα木😀".to_utf8(), 3, 6) == Ok(26408)
+
+## Decode a four-byte supplementary scalar at its source offset.
 expect ranged_scalar("aα木😀".to_utf8(), 6, 10) == Ok(128512)
+
+## Reject a range that starts at a UTF-8 continuation byte.
 expect ranged_scalar("α".to_utf8(), 1, 2) == Err(AnalysisMismatch(GraphemeFacts))
+
+## Reject a range that ends inside a scalar.
 expect ranged_scalar("α".to_utf8(), 0, 1) == Err(AnalysisMismatch(GraphemeFacts))
+
+## Reject an overlong UTF-8 encoding of NUL.
 expect ranged_scalar([192, 128], 0, 2) == Err(AnalysisMismatch(GraphemeFacts))
 
 ## Structural continuity of the itemization runs over one source, without a
@@ -1388,8 +1399,10 @@ selected_script_scale = |count| {
 	Ok($visits)
 }
 
+## Script selection visits each entry once at both scales.
 expect selected_script_scale(16) == Ok(16) and selected_script_scale(8192) == Ok(8192)
 
+## Check script selection against the authored range order.
 expect {
 	latin = { range: { byte_start: 0, byte_end: 3, scalar_start: 0, scalar_end: 3 }, script: "Latn" }
 	common = { range: { byte_start: 3, byte_end: 4, scalar_start: 3, scalar_end: 4 }, script: "Zyyy" }
@@ -1966,13 +1979,16 @@ zero_marker = 0
 referenced_marker : U8
 referenced_marker = 1
 
+## Scale a glyph advance to millipoints with rounding.
 expect scale_advance(1413, 11000, 2048)? == 7589
 
+## Reject advances that overflow during scaling.
 expect match scale_advance(2, I64.highest, 1) {
 	Err(ArithmeticOverflow) => True
 	_ => False
 }
 
+## Reuse a source split across repeated shaping requests.
 expect {
 	# Three requests build the first source's split. A repeated split reuses
 	# its template, while a later split can diverge midway through a request.

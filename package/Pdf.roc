@@ -3452,7 +3452,7 @@ group_path_segment = |groups, record| match record.kind {
 	_ => child_segment(groups, record.parent, record.position)
 }
 
-# Deep group paths preserve authored ordinals beyond the shallow lane.
+## Deep group paths preserve authored ordinals beyond the shallow lane.
 expect {
 	var $block = Pdf.paragraph("Deep scope")
 	var $count = 0
@@ -3465,9 +3465,9 @@ expect {
 	group_path(normalized.groups, 39) == "contents[0]${Str.repeat(".contents[0]", 39)}"
 }
 
-# Breaks before and after the selected child share its paragraph but only
-# the preceding siblings change each ordinal. The earlier paragraph has its
-# own breaks and the fixed path retains its supplied root.
+## Breaks before and after the selected child share its paragraph but only
+## the preceding siblings change each ordinal. The earlier paragraph has its
+## own breaks and the fixed path retains its supplied root.
 expect {
 	var $child = Pdf.text("Target")
 	var $depth = 0
@@ -4034,6 +4034,7 @@ page_side_valid = |unit| {
 signed_points_text : I64 -> Str
 signed_points_text = |raw| if (raw < 0) "-${points_text(U64.minus_wrap(0, raw.to_u64_wrap()))}" else points_text(raw.to_u64_wrap())
 
+## Format the minimum signed point value without overflow.
 expect signed_points_text(I64.lowest) == "-9223372036854775.808 pt"
 
 metadata_limits : Pdf.MetadataBudgets -> KernelMetadata.Limits
@@ -4247,6 +4248,7 @@ object_limits = |budgets| {
 	}
 }
 
+## Check content, object and navigation limits before producing chunks.
 expect {
 	doc = Pdf.document({
 		contents: [
@@ -4272,6 +4274,7 @@ expect {
 	content_rejected and objects_rejected and navigation_rejected and expanded == Pdf.to_bytes(doc)?
 }
 
+## Separate image identity work from the number of distinct resources.
 expect {
 	image = Image.Source.rgb8({ pixels: [0, 0, 0], row_stride: 3, alpha: NoAlpha, dimensions: { width: 1, height: 1 } })
 	figure = Pdf.figure({
@@ -4292,6 +4295,7 @@ expect {
 	identity_rejected and physical_rejected and expanded == Pdf.to_bytes(doc)?
 }
 
+## Generated contents consume one budget entry per selected heading.
 expect {
 	doc = Pdf.document({
 		contents: [
@@ -4310,6 +4314,7 @@ expect {
 	rejected and Pdf.to_bytes_with(doc, { budgets: { max_contents_entries: 2 } })? == Pdf.to_bytes(doc)?
 }
 
+## An index term with seventeen destinations needs an explicit override.
 expect {
 	var $headings = []
 	var $targets = []
@@ -4333,6 +4338,7 @@ expect {
 	}
 }
 
+## Enforce font subset and Unicode mapping budgets independently.
 expect {
 	doc = Pdf.document({ contents: [Pdf.paragraph("abc")], language: "en-AU", title: "Font capacity" })
 	defaults = Pdf.Budgets.default
@@ -4351,6 +4357,7 @@ expect {
 	rejected and Pdf.to_bytes_with(doc, { budgets: { max_font_glyphs: 4, max_font_mappings: 3, max_font_mapping_scalars: 3 } })? == Pdf.to_bytes(doc)?
 }
 
+## Apply language and title byte overrides before metadata validation.
 expect {
 	doc = Pdf.document({ contents: [Pdf.paragraph("Body")], language: "en-AU", title: Str.repeat("x", 2049) })
 	language_rejected = match Pdf.prepare(doc, { metadata_budgets: { max_language_bytes: 4 } }) {
@@ -4364,6 +4371,7 @@ expect {
 	language_rejected and title_rejected and Pdf.prepare(doc, { metadata_budgets: { max_language_bytes: 5, max_title_bytes: 2049 } }).is_ok()
 }
 
+## Account for XML escaping when limiting the encoded metadata packet.
 expect {
 	doc = Pdf.document({ contents: [Pdf.paragraph("Body")], language: "en-AU", title: Str.repeat("&", 4096) })
 	options = Pdf.Options.{ metadata_budgets: { max_title_bytes: 4096 } }
@@ -4374,6 +4382,7 @@ expect {
 	rejected and Pdf.prepare(doc, { metadata_budgets: { max_title_bytes: 4096, max_xmp_bytes: 22000 } }).is_ok()
 }
 
+## A successful preparation override preserves the default output.
 expect {
 	doc = Pdf.document({ contents: [], language: "en-AU", title: "Blank output budget" })
 	default = Pdf.prepare(doc, { profile: Archive })?
@@ -4392,20 +4401,20 @@ expect {
 	objects_rejected and payload_rejected and Pdf.to_bytes_prepared(accepted)? == Pdf.to_bytes_prepared(default)?
 }
 
-# Public profiles map to exact claim sets without enabling orthogonal WTPDF claims.
+## Public profiles map to exact claim sets without enabling orthogonal WTPDF claims.
 expect {
 	claims = Pdf.claims_for_profile(Pdf.Profile.AccessibleArchive)
 
 	claims.pdf20 and claims.static_pdf_a4 and claims.pdf_ua2 and !claims.wtpdf_accessibility
 }
 
-# The lexical implementation remains a private package module.
+## The lexical implementation remains a private package module.
 expect KernelLex.boolean(True) == Str.to_utf8("true")
 
-# text-layout Unicode analysis is pinned to the reviewed Unicode 18 package release.
+## text-layout Unicode analysis is pinned to the reviewed Unicode 18 package release.
 expect KernelUnicode.version == "18.0.0"
 
-# Object/value/edge storage is likewise package-private.
+## Object/value/edge storage is likewise package-private.
 expect KernelObject.counts(
 	KernelObject.init({
 		max_array_items: 0,
@@ -4425,7 +4434,7 @@ expect KernelObject.counts(
 	}),
 ).objects == 0
 
-# Sealing remains private and accepts the empty construction store.
+## Sealing remains private and accepts the empty construction store.
 expect match KernelSeal.seal(
 	KernelObject.init({
 		max_array_items: 0,
@@ -4448,13 +4457,13 @@ expect match KernelSeal.seal(
 	Err(_) => False
 }
 
-# The blank-page structural lowerer is private to the package.
+## The blank-page structural lowerer is private to the package.
 expect match KernelStructure.build_blank(1, KernelStructure.PageSize.A4) {
 	Ok(plan) => KernelStructure.Plan.object_count(plan) == 5
 	Err(_) => False
 }
 
-# The private buffered and chunk transitions share one emitter.
+## The private buffered and chunk transitions share one emitter.
 expect {
 	plan = KernelStructure.build_blank(1, KernelStructure.PageSize.A4)?
 	bytes = KernelEmit.to_bytes(plan)?
@@ -4462,7 +4471,7 @@ expect {
 	bytes.len() > 0
 }
 
-# Default authored content crosses the public facade without exposing PDF internals.
+## Default authored content crosses the public facade without exposing PDF internals.
 expect {
 	document = Pdf.document({
 		contents: [Pdf.title("Report"), Pdf.paragraph("Body")],
@@ -4474,8 +4483,8 @@ expect {
 	bytes.sublist({ start: 0, len: 9 }) == Str.to_utf8("%PDF-2.0\n") and bytes.len() > 667
 }
 
-# Preparation is a one-way public boundary and both emission paths consume
-# the same sealed plan.
+## Preparation is a one-way public boundary and both emission paths consume
+## the same sealed plan.
 expect {
 	document = Pdf.document({ contents: [Pdf.paragraph("Prepared once")], language: "en-AU", title: "Prepared" })
 	prepared = Pdf.prepare(document, Pdf.Options.default)?
@@ -4485,17 +4494,19 @@ expect {
 	buffered == chunked.bytes
 }
 
-# Every compression choice is sealed into the prepared plan: buffered,
-# chunked, prepared, and one-shot output agree for each choice.
+## Every compression choice is sealed into the prepared plan: buffered,
+## chunked, prepared, and one-shot output agree for each choice.
 expect compressed_output(fastest_prepared, Fastest) != []
 
+## Balanced compression produces a complete prepared document.
 expect compressed_output(balanced_prepared, Balanced) != []
 
+## Smallest compression produces a complete prepared document.
 expect compressed_output(smallest_prepared, Smallest) != []
 
-# `Balanced` is the default, the choices write distinct files ordered by size
-# as their names promise, and the plan identity (and so the file identifier)
-# does not depend on the choice.
+## `Balanced` is the default, the choices write distinct files ordered by size
+## as their names promise, and the plan identity (and so the file identifier)
+## does not depend on the choice.
 expect {
 	Pdf.Prepared.(fastest_plan) = fastest_prepared?
 	Pdf.Prepared.(smallest_plan) = smallest_prepared?
@@ -4516,8 +4527,8 @@ expect {
 										KernelStructure.Plan.identity(fastest_plan) == KernelStructure.Plan.identity(smallest_plan)
 }
 
-# Every sRGB theme color is resolved through the packaged profile rather
-# than being silently reduced to black.
+## Every sRGB theme color is resolved through the packaged profile rather
+## than being silently reduced to black.
 expect {
 	blue : Color.SourceValue
 	blue = Srgb(Rgb({ blue: 65535, green: 16000, red: 4000 }))
@@ -4529,8 +4540,8 @@ expect {
 	bytes.len() > 667
 }
 
-# ISO 32000-2:2020 §§8.6.5.5 and 8.6.8: neutral sRGB paint emits the
-# same ICCBased resource references and operands as explicitly equal RGB.
+## ISO 32000-2:2020 §§8.6.5.5 and 8.6.8: neutral sRGB paint emits the
+## same ICCBased resource references and operands as explicitly equal RGB.
 expect {
 	document = |color| {
 		drawing = Scene.Drawing.empty.rectangle({ bounds: Layout.rect({ x: 0, y: 0, width: 10, height: 10 }), color })
@@ -4543,6 +4554,7 @@ expect {
 	gray == rgb and gray != black and black == Pdf.to_bytes(document("#000000"))?
 }
 
+## Equivalent text greys produce identical output.
 expect {
 	document = Pdf.document({ contents: [Pdf.paragraph("Neutral text paint")], language: "en", title: "Neutral text paint" })
 	gray = Pdf.to_bytes_with(document, { profile: Standard, theme: { body: { color: Color.gray16(12345) } } })?
@@ -4551,6 +4563,7 @@ expect {
 	gray == rgb and gray != black
 }
 
+## Equivalent drawing greys produce identical output.
 expect {
 	document = |color| {
 		path = Scene.PathBuilder.start.move_to(Layout.point({ x: 1, y: 1 })).line_to(Layout.point({ x: 20, y: 1 })).finish()
@@ -4579,6 +4592,7 @@ expect {
 	}
 }
 
+## Report the script-run limit before requesting a font for a second script.
 expect {
 	doc = Pdf.document({ contents: [Pdf.paragraph("A仓")], language: "en-AU", title: "Script run limit" })
 	match Pdf.to_chunks_with(doc, { budgets: { max_source_script_runs: 1 } }) {
@@ -4593,6 +4607,7 @@ template_header = {
 	Pdf.region({ center: [], end: [Pdf.furniture_text([page_of])], height: Layout.Unit.points(16), start: [Pdf.furniture_text([Pdf.text("Running head")])] })
 }
 
+## Locate source output exhaustion in both byte and chunk delivery.
 expect {
 	doc = Pdf.document({ contents: [Pdf.paragraph("Intro"), Pdf.source_block({ text: "a\nb" })], language: "en-AU", title: "Source output budget" })
 	options = Pdf.Options.{ profile: Standard, source_budgets: { max_output_bytes: 2 } }
@@ -4608,8 +4623,8 @@ expect {
 	rejected and report_rejected and at_limit == Pdf.to_bytes_with(doc, { profile: Standard })?
 }
 
-# Source line counts can change the normalized heading indices used in an
-# earlier semantics error. Diagnostic replay uses the preparation budgets.
+## Source line counts can change the normalized heading indices used in an
+## earlier semantics error. Diagnostic replay uses the preparation budgets.
 expect {
 	doc = Pdf.document({ contents: [Pdf.source_block({ text: "a\nb" }), Pdf.heading(1, "Start"), Pdf.heading(3, "Skipped")], language: "en-AU", title: "Source path replay" })
 	match Pdf.prepare(doc, { profile: Standard, source_budgets: { max_input_bytes: 1 } }) {
@@ -4629,26 +4644,26 @@ template_document = |contents, lead_height| Pdf.document({
 	}),
 })
 
-# Page templates: furniture, a lead region, and page fields prepare
-# through the public facade.
+## Page templates: furniture, a lead region, and page fields prepare
+## through the public facade.
 expect match Pdf.to_bytes(template_document([Pdf.paragraph("First"), Pdf.page_break, Pdf.paragraph("Second")], Layout.Unit.points(40))) {
 	Ok(bytes) => bytes.len() > 1000
 	Err(_) => False
 }
 
-# A template that leaves no body line rejects with its stable code and path.
+## A template that leaves no body line rejects with its stable code and path.
 expect match Pdf.to_bytes(template_document([Pdf.paragraph("Body")], Layout.Unit.points(690))) {
 	Err(InvalidDocument({ diagnostics: [{ code: LayoutConstraintViolated, details: ["templates.first"], feature: Feature(feature), .. }], .. })) => feature == "layout.template_body_space"
 	_ => False
 }
 
-# A page field in body text rejects with its stable code and path.
+## A page field in body text rejects with its stable code and path.
 expect match Pdf.to_bytes(Pdf.document({ contents: [Pdf.paragraph("Lead"), Pdf.rich_paragraph([Pdf.text("Page "), Pdf.page_number(Decimal)])], language: "en-AU", title: "Field" })) {
 	Err(InvalidDocument({ diagnostics: [{ code: FeatureUnavailable, details: ["contents[1].inlines[1]"], feature: Feature(feature), .. }], .. })) => feature == "document.generated_reference"
 	_ => False
 }
 
-# The explicit Standard option takes the same authored-content path.
+## The explicit Standard option takes the same authored-content path.
 expect {
 	document = Pdf.document({
 		contents: [Pdf.paragraph("Explicit Standard")],
@@ -4661,7 +4676,7 @@ expect {
 	bytes.sublist({ start: 0, len: 9 }) == Str.to_utf8("%PDF-2.0\n") and bytes.len() > 667
 }
 
-# The default and a partial options record select the exact combined profile.
+## The default and a partial options record select the exact combined profile.
 expect {
 	document = Pdf.document({ contents: [Pdf.paragraph("Default")], language: "en-AU", title: "Default" })
 	implicit = Pdf.to_bytes(document)?
@@ -4691,22 +4706,22 @@ chunk_report_document = Pdf.document({
 chunk_report_bytes : Try(List(U8), Pdf.Error)
 chunk_report_bytes = Pdf.to_bytes(chunk_report_document)
 
-# Archive emits the same document with exactly the PDF/A identification
-# added to its canonical metadata.
+## Archive emits the same document with exactly the PDF/A identification
+## added to its canonical metadata.
 expect {
 	archive = Pdf.to_bytes_with(profile_document, Pdf.Options.{ profile: Pdf.Profile.Archive })?
 
 	archive.sublist({ start: 0, len: 9 }) == Str.to_utf8("%PDF-2.0\n") and contains_bytes(archive, profile_marker)
 }
 
-# Standard never declares the PDF/A identification.
+## Standard never declares the PDF/A identification.
 expect {
 	standard = Pdf.to_bytes_with(profile_document, Pdf.Options.{ profile: Pdf.Profile.Standard })?
 
 	!contains_bytes(standard, profile_marker)
 }
 
-# A blank Archive document is validated on the same lowered-plan path.
+## A blank Archive document is validated on the same lowered-plan path.
 expect {
 	document = Pdf.document({ contents: [], language: "en-AU", title: "Archive" })
 	bytes = Pdf.to_bytes_with(document, Pdf.Options.{ profile: Pdf.Profile.Archive })?
@@ -4718,8 +4733,8 @@ expect {
 	default_rejected and bytes.sublist({ start: 0, len: 9 }) == Str.to_utf8("%PDF-2.0\n") and contains_bytes(bytes, Str.to_utf8("<pdfaid:rev>2020</pdfaid:rev>"))
 }
 
-# The combined profile supports a metadata title without a visible title
-# and declares WTPDF accessibility only on explicit request.
+## The combined profile supports a metadata title without a visible title
+## and declares WTPDF accessibility only on explicit request.
 expect {
 	combined = Pdf.to_bytes(profile_document)?
 	declared = Pdf.to_bytes_with(profile_document, { wtpdf: DeclareAccessibility })?
@@ -4730,7 +4745,7 @@ expect {
 		and contains_bytes(declared, profile_marker) and contains_bytes(declared, ua) and contains_bytes(declared, wtpdf)
 }
 
-# An incompatible WTPDF request fails both buffered and chunked entry points.
+## An incompatible WTPDF request fails both buffered and chunked entry points.
 expect [Pdf.Profile.Archive, Pdf.Profile.Standard].all(
 	|profile| {
 		options = Pdf.Options.{ profile, wtpdf: DeclareAccessibility }
@@ -4741,8 +4756,8 @@ expect [Pdf.Profile.Archive, Pdf.Profile.Standard].all(
 	},
 )
 
-# An authored private-use scalar in a text string can reach ordinary Archive
-# output. The accessibility profile rejects it at the precise authoring path.
+## An authored private-use scalar in a text string can reach ordinary Archive
+## output. The accessibility profile rejects it at the precise authoring path.
 expect {
 	drawing = Scene.Drawing.empty.rectangle({ bounds: Layout.rect({ x: 0, y: 0, width: 20, height: 20 }), color: Color.srgb8({ red: 0, green: 0, blue: 0 }) })
 	doc = Pdf.document({ contents: [Pdf.figure({ drawing, alt: "Mark \u(E000)", caption: Pdf.no_caption })], language: "en", title: "Private use witness" })
@@ -4754,7 +4769,7 @@ expect {
 	}
 }
 
-# Blank Archive chunked output is byte-identical with buffered output.
+## Blank Archive chunked output is byte-identical with buffered output.
 expect {
 	document = Pdf.document({ contents: [], language: "en-AU", title: "Blank" })
 	expected = Pdf.to_bytes_with(document, { profile: Archive })?
@@ -4776,8 +4791,8 @@ expect {
 	$actual == expected
 }
 
-# Authored chunked output is byte-identical to buffered output and arrives
-# in more than one plan-derived chunk.
+## Authored chunked output is byte-identical to buffered output and arrives
+## in more than one plan-derived chunk.
 expect {
 	expected = chunk_report_bytes?
 	collected = collect_chunks(Pdf.to_chunks(chunk_report_document)?)
@@ -4785,7 +4800,7 @@ expect {
 	collected.chunks >= 2 and collected.bytes == expected
 }
 
-# Unavailable authored content rejects atomically before any chunk exists.
+## Unavailable authored content rejects atomically before any chunk exists.
 expect {
 	document = Pdf.document({
 		contents: [Pdf.footnote("Not implemented")],
@@ -4799,7 +4814,7 @@ expect {
 	}
 }
 
-# The owned-chunk retention mode concatenates to the identical authored bytes.
+## The owned-chunk retention mode concatenates to the identical authored bytes.
 expect {
 	expected = chunk_report_bytes?
 	options = Pdf.Options.{ chunk_retention: Pdf.ChunkRetention.OwnChunks }
@@ -4851,8 +4866,8 @@ attachment_budget_rejected = |result, feature, path| match result {
 	_ => False
 }
 
-# Exact per-file and total limits accept. Exhaustion is reported in authored
-# order before filename validation or duplicate detection.
+## Exact per-file and total limits accept. Exhaustion is reported in authored
+## order before filename validation or duplicate detection.
 expect {
 	file = attachment_budget_file("sample.bin", [1, 2, 3], "Storage ownership probe")
 	second = attachment_budget_file("second.bin", [4, 5, 6], "Second attachment")
@@ -4870,6 +4885,7 @@ expect {
 	count_rejected and file_rejected and total_rejected and owns_files
 }
 
+## Allow a longer file description under both attachment profiles.
 expect {
 	description = Str.repeat("é", 1032)
 	file = attachment_budget_file("sample.bin", [1], description)
@@ -4885,6 +4901,7 @@ expect {
 	rejected and attachment_budget_rejected(tight, "attachment.description_limit", "associated_files[0].description") and !blank_bytes.is_empty() and !tagged_bytes.is_empty()
 }
 
+## Accept the longest valid media subtype under both attachment profiles.
 expect {
 	media_type = "application/${Str.repeat("a", 127)}"
 	file = Pdf.AssociatedFile.{ bytes: [1], description: "Attachment purpose", filename: "sample.bin", media_type, modified: "2024-02-29T12:00:00Z", necessity: Supplemental, relationship: Data }
@@ -4900,9 +4917,9 @@ expect {
 	rejected and attachment_budget_rejected(tight, "attachment.media_type_limit", "associated_files[0].media_type") and !blank_bytes.is_empty() and !tagged_bytes.is_empty()
 }
 
-# A blank archive exercises the ordinary untagged catalog. A tagged document
-# crosses a second 32-way name-tree boundary and exceeds the ordinary text
-# store's byte limit with legal attachment metadata.
+## A blank archive exercises the ordinary untagged catalog. A tagged document
+## crosses a second 32-way name-tree boundary and exceeds the ordinary text
+## store's byte limit with legal attachment metadata.
 expect {
 	count = 1025
 	prefix = Str.from_utf8(List.repeat(37, 248)) ?? crash "ASCII attachment filename prefix"
@@ -4991,8 +5008,8 @@ depth_test_furniture = |drawing| {
 	})
 }
 
-# All translated drawing routes enforce the same budget before lowering.
-# A successful nested translation emits the same coordinates as the flat path.
+## All translated drawing routes enforce the same budget before lowering.
+## A successful nested translation emits the same coordinates as the flat path.
 expect {
 	nested = depth_test_drawing(9, 0)
 	flat = depth_test_drawing(0, 9)
@@ -5047,8 +5064,8 @@ form_budget_rejected = |result, feature, path, message_part| match result {
 	_ => False
 }
 
-# Both widget types consume the form and annotation limits. IDs remain unique
-# across widget types and across pages at a count above the old fixed ceiling.
+## Both widget types consume the form and annotation limits. IDs remain unique
+## across widget types and across pages at a count above the old fixed ceiling.
 expect {
 	count = 129
 	doc = form_budget_document(count, False)
@@ -5067,8 +5084,8 @@ expect {
 	default_rejected and annotations_rejected and duplicate_rejected and owned == count
 }
 
-# IDs and labels can exceed the default byte limits when explicitly allowed.
-# The limit for an editable initial value remains part of the field contract.
+## IDs and labels can exceed the default byte limits when explicitly allowed.
+## The limit for an editable initial value remains part of the field contract.
 expect {
 	id = Str.repeat("n", 65)
 	label = Str.repeat("i", 257)
@@ -5205,9 +5222,9 @@ append_pdf_bytes = |target, source| {
 	$out
 }
 
-# Facade navigation: URI and internal links, an authored named destination,
-# an outline, and page labels lower end to end through the standard
-# pipeline, and the navigation rejections surface as typed errors.
+## Facade navigation: URI and internal links, an authored named destination,
+## an outline, and page labels lower end to end through the standard
+## pipeline, and the navigation rejections surface as typed errors.
 expect {
 	document = Pdf.document({
 		contents: [
@@ -5228,8 +5245,8 @@ expect {
 	bytes.len() > 4717
 }
 
-# Both block link constructors reject an empty visible label before the
-# source bank sees it, even if the link target also needs validation.
+## Both block link constructors reject an empty visible label before the
+## source bank sees it, even if the link target also needs validation.
 expect {
 	links = [Pdf.link({ text: "", uri: "" }), Pdf.internal_link({ text: "", destination: "missing" })]
 	links.all(
@@ -5243,8 +5260,8 @@ expect {
 	)
 }
 
-# A flow caption and an ordinary paragraph report the authoring location
-# when a token cannot fit the available line width.
+## A flow caption and an ordinary paragraph report the authoring location
+## when a token cannot fit the available line width.
 expect {
 	token = Str.repeat("x", 360)
 	drawing = Scene.Drawing.empty.rectangle({ bounds: Layout.rect({ x: 0, y: 0, width: 1, height: 10 }), color: Color.srgb8({ blue: 0, green: 0, red: 0 }) })
@@ -5259,8 +5276,8 @@ expect {
 	rejects(caption, "contents[0].contents[1].caption") and rejects(Pdf.paragraph(token), "contents[0].contents[1]")
 }
 
-# A decomposed grapheme in furniture reports the simple shaper's coverage
-# limit. A supported precomposed letter reaches reserved-width measurement.
+## A decomposed grapheme in furniture reports the simple shaper's coverage
+## limit. A supported precomposed letter reaches reserved-width measurement.
 expect {
 	body = [Pdf.paragraph("Body text uses eleven points with fifteen-point leading.")]
 	document = |text| Pdf.document({
@@ -5284,7 +5301,7 @@ expect {
 	combining and precomposed
 }
 
-# PDF literal escaping preserves the authored URI spelling and percent bytes.
+## PDF literal escaping preserves the authored URI spelling and percent bytes.
 expect {
 	uri = "https://example.org/report(v2)?file=%2freports&caption=caf%C3%A9&sign=%25#summary"
 	doc = Pdf.document({
@@ -5297,8 +5314,8 @@ expect {
 	objects.contains("/A << /S /URI /Type /Action /URI (https://example.org/report\\(v2\\)?file=%2freports&caption=caf%C3%A9&sign=%25#summary) >>")
 }
 
-# A navigation document's chunked output is byte-identical to its buffered
-# output under both retention policies.
+## A navigation document's chunked output is byte-identical to its buffered
+## output under both retention policies.
 expect {
 	document = Pdf.document({
 		contents: [
@@ -5318,8 +5335,8 @@ expect {
 	shared.bytes == expected and owned.bytes == expected
 }
 
-# An unknown destination name on an internal link is a typed navigation
-# rejection through the facade, and no bytes escape.
+## An unknown destination name on an internal link is a typed navigation
+## rejection through the facade, and no bytes escape.
 expect {
 	document = Pdf.document({
 		contents: [Pdf.internal_link({ text: "Broken", destination: "missing" })],
@@ -5490,8 +5507,8 @@ accessible_twin_lowered = |plan, mutate| {
 	KernelPdfUa2.validate_lowered(sealed, KernelStructure.Plan.root(plan))
 }
 
-# The lowered checks discriminate atomic mutations from the same accepted
-# public accessibility plan, independently of archive validation.
+## The lowered checks discriminate atomic mutations from the same accepted
+## public accessibility plan, independently of archive validation.
 expect {
 	Pdf.Prepared.(plan) = Pdf.prepare(archive_twin_document, { profile: AccessibleArchive })?
 	violates = |change, wanted| match accessible_twin_lowered(plan, change) {
@@ -5506,57 +5523,70 @@ expect {
 		and violates(archive_twin_rename("Tabs", "DisabledTabs"), PageTabs)
 }
 
+## The unmodified archive passes every lowered-plan check.
 expect archive_twin_lowered(|store| store) == Accepted
 
-# Annotation flags: a hidden or unprintable link is rejected.
+## Annotation flags: a hidden or unprintable link is rejected.
 expect archive_twin_lowered(archive_twin_rewrite("F", Integer(0))) == Rejected(AnnotationFlags)
 
+## Reject a hidden link even when its Print flag is set.
 expect archive_twin_lowered(archive_twin_rewrite("F", Integer(6))) == Rejected(AnnotationFlags)
 
+## Reject a link that cannot be viewed on screen.
 expect archive_twin_lowered(archive_twin_rewrite("F", Integer(4 + 32))) == Rejected(AnnotationFlags)
 
-# Actions: a non-whitelisted action type, and a URI action retyped as a
-# non-link annotation.
+## Actions: a non-whitelisted action type, and a URI action retyped as a
+## non-link annotation.
 expect archive_twin_lowered(archive_twin_rename("URI", "Launch")) == Rejected(Actions)
 
+## Reject a widget substituted for a link annotation.
 expect archive_twin_lowered(archive_twin_rename("Link", "Widget")) == Rejected(AnnotationTypes)
 
-# Images: interpolation, an unsupported bit depth, and OPI data.
+## Images: interpolation, an unsupported bit depth, and OPI data.
 expect archive_twin_lowered(archive_twin_rewrite("BitsPerComponent", Integer(3))) == Rejected(ImageDictionary)
 
+## Require the image bit depth in the lowered dictionary.
 expect archive_twin_lowered(archive_twin_rename("BitsPerComponent", "Interpolate")) == Rejected(ImageDictionary)
 
+## Reject an OPI entry in the image dictionary.
 expect archive_twin_lowered(archive_twin_rename("Width", "OPI")) == Rejected(ImageDictionary)
 
-# Fonts: a simple font subtype, a non-FontFile2 program, and a CIDFont
-# without CIDToGIDMap.
+## Fonts: a simple font subtype, a non-FontFile2 program, and a CIDFont
+## without CIDToGIDMap.
 expect archive_twin_lowered(archive_twin_rename("Type0", "TrueType")) == Rejected(FontDictionary)
 
+## Require the correct embedded font stream type.
 expect archive_twin_lowered(archive_twin_rename("FontFile2", "FontFile3")) == Rejected(FontEmbedding)
 
+## Require the CID-to-glyph mapping for a composite font.
 expect archive_twin_lowered(archive_twin_rename("CIDToGIDMap", "CIDToGIDMapz")) == Rejected(CompositeFont)
 
-# Package exclusions reachable as keys anywhere in the plan.
+## Package exclusions reachable as keys anywhere in the plan.
 expect archive_twin_lowered(archive_twin_rename("Lang", "JS")) == Rejected(Actions)
 
+## Reject undeclared optional content in the archive.
 expect archive_twin_lowered(archive_twin_rename("Lang", "OC")) == Rejected(OptionalContent)
 
+## Reject associated files in a profile without attachments.
 expect archive_twin_lowered(archive_twin_rename("Lang", "AF")) == Rejected(EmbeddedFiles)
 
+## Reject page presentation steps in the archive.
 expect archive_twin_lowered(archive_twin_rename("Lang", "PresSteps")) == Rejected(Presentations)
 
+## Reject a prohibited transfer function.
 expect archive_twin_lowered(archive_twin_rename("Lang", "TR")) == Rejected(GraphicsState)
 
+## Reject a document that requires viewer rendering.
 expect archive_twin_lowered(archive_twin_rename("Lang", "NeedsRendering")) == Rejected(InteractiveForms)
 
-# A stream /Ref is excluded. Structure relationship /Ref belongs to an
-# ordinary StructElem dictionary and is covered by the TOCI fixtures.
+## A stream /Ref is excluded. Structure relationship /Ref belongs to an
+## ordinary StructElem dictionary and is covered by the TOCI fixtures.
 expect archive_twin_lowered(archive_twin_rename("Width", "Ref")) == Rejected(ReferenceXObject)
 
-# Stream dictionaries must not reference external file data.
+## Stream dictionaries must not reference external file data.
 expect archive_twin_lowered(archive_twin_rename("Length1", "FFilter")) == Rejected(StreamExternal)
 
-# Profile-stage twins over the prepared text facts of the same plan.
+## Profile-stage twins over the prepared text facts of the same plan.
 expect {
 	facts = KernelFacadeOutput.Plan.text_facts(archive_twin_pipeline)
 	clean = KernelPdfA4.validate_text(StaticPdfA4Claim, facts)
@@ -5575,9 +5605,9 @@ twin_at = |items, index| match items.get(index) {
 	}
 }
 
-# Public containers lower to nested PDF 2.0 grouping elements in authored
-# order, and every tagged facade document asks readers to display its
-# metadata title.
+## Public containers lower to nested PDF 2.0 grouping elements in authored
+## order, and every tagged facade document asks readers to display its
+## metadata title.
 expect {
 	document = Pdf.document({
 		contents: [
@@ -5595,8 +5625,8 @@ expect {
 	text.contains("/S /Part ") and text.contains("/S /Sect ") and text.contains("/S /Div ") and text.contains("/S /H1 ") and text.contains("/ViewerPreferences << /DisplayDocTitle true >>")
 }
 
-# Container depth and emptiness reject with stable feature codes and the
-# compact authored path of the offending container; no bytes are emitted.
+## Container depth and emptiness reject with stable feature codes and the
+## compact authored path of the offending container; no bytes are emitted.
 expect {
 	var $block = Pdf.paragraph("Leaf")
 	var $depth = 0
@@ -5617,7 +5647,7 @@ expect {
 	deep_rejected and empty_rejected and Pdf.prepare(deep, { profile: Standard, budgets: { max_container_depth: 17 } }).is_ok()
 }
 
-# Each authored limit accepts its exact boundary and rejects one below it.
+## Each authored limit accepts its exact boundary and rejects one below it.
 expect {
 	doc = |block| Pdf.document({ contents: [block], language: "en-AU", title: "Shallow authored depth" })
 	container = doc(Pdf.division([Pdf.paragraph("Body")]))
@@ -5635,6 +5665,7 @@ expect {
 		and Pdf.prepare(list, { profile: Standard, budgets: { max_list_depth: 1 } }).is_ok()
 }
 
+## Override inline and list depth limits independently.
 expect {
 	var $inline = Pdf.text("Deep style")
 	var $list = Pdf.bullet_list([Pdf.list_item([Pdf.paragraph("Item")])])
@@ -5658,8 +5689,8 @@ expect {
 		and Pdf.prepare(list, { profile: Standard, budgets: { max_list_depth: 5 } }).is_ok()
 }
 
-# Count the document root, 48 Div nodes, and the paragraph. Report
-# preparation must also reach the final graph with the selected limit.
+## Count the document root, 48 Div nodes, and the paragraph. Report
+## preparation must also reach the final graph with the selected limit.
 expect {
 	var $block = Pdf.paragraph("Body")
 	var $depth = 0
@@ -5683,9 +5714,9 @@ expect {
 		and Pdf.prepare_with_report(deep, Pdf.ReportProps.{ options: at_bound }).is_ok()
 }
 
-# Rich paragraphs lower each inline to its PDF 2.0 role inside one `P`,
-# with `/Lang` on language spans and `/E` on expansions, and an inline link
-# gains a link annotation owned by its `Link` element.
+## Rich paragraphs lower each inline to its PDF 2.0 role inside one `P`,
+## with `/Lang` on language spans and `/E` on expansions, and an inline link
+## gains a link annotation owned by its `Link` element.
 expect {
 	document = Pdf.document({
 		contents: [
@@ -5718,8 +5749,8 @@ expect {
 	text.contains("/S /Sect ") and text.contains("/S /Strong ") and text.contains("/S /Em ") and text.contains("/S /Code ") and text.contains("/S /Quote ") and text.contains("/S /Link ") and text.contains("/Lang (fr)") and text.contains("/E (") and text.contains("/Subtype /Link")
 }
 
-# Inline rejections carry a stable dotted code and the inline's authored
-# path below its paragraph; no bytes are emitted.
+## Inline rejections carry a stable dotted code and the inline's authored
+## path below its paragraph; no bytes are emitted.
 expect {
 	nested = Pdf.document({
 		contents: [Pdf.paragraph("Lead"), Pdf.section([Pdf.rich_paragraph([Pdf.inline_link([Pdf.text("a "), Pdf.inline_link([Pdf.text("b")], "https://example.org")], "https://example.org")])])],
@@ -5738,10 +5769,10 @@ expect {
 	nested_rejected and empty_rejected
 }
 
-# Lists lower to `L > LI > (Lbl, LBody)` with a typed `ListNumbering` on
-# every `L`, including the legacy plain-text bullets; items hold paragraphs,
-# rich paragraphs, and nested lists; an explicit line break splits a rich
-# paragraph's lines without a painted glyph.
+## Lists lower to `L > LI > (Lbl, LBody)` with a typed `ListNumbering` on
+## every `L`, including the legacy plain-text bullets; items hold paragraphs,
+## rich paragraphs, and nested lists; an explicit line break splits a rich
+## paragraph's lines without a painted glyph.
 expect {
 	item = |text| Pdf.list_item([Pdf.paragraph(text)])
 	document = Pdf.document({
@@ -5770,7 +5801,7 @@ expect {
 	text.contains("/A << /ListNumbering /Disc /O /List >>") and text.contains("/A << /ListNumbering /LowerRoman /O /List >>") and text.contains("/S /LBody ") and text.contains("/Count 2")
 }
 
-# List, break, and keep rejections carry stable codes and authored paths.
+## List, break, and keep rejections carry stable codes and authored paths.
 expect {
 	check = |contents, expected_feature, expected_path| match Pdf.to_bytes(Pdf.document({ contents, language: "en-AU", title: "Rejected" })) {
 		Err(InvalidDocument({ diagnostics: [{ details: [path, ..], feature: Feature(feature), .. }], .. })) => feature == expected_feature and path == expected_path
@@ -5785,9 +5816,9 @@ expect {
 		and check([Pdf.numbered_list({ start: 0, style: UpperAlpha }, [Pdf.list_item([Pdf.paragraph("A")])])], "semantics.list_numbering", "contents[0]")
 }
 
-# A public table lowers `Table > THead/TBody > TR > TH/TD` with typed
-# `Scope`, `ColSpan`, identifiers, and `Headers`, and a table continued on
-# a second page repaints its header row as a pagination artifact.
+## A public table lowers `Table > THead/TBody > TR > TH/TD` with typed
+## `Scope`, `ColSpan`, identifiers, and `Headers`, and a table continued on
+## a second page repaints its header row as a pagination artifact.
 expect {
 	row = |code| Pdf.row([Pdf.header_cell(Row, [Pdf.text(code)]), Pdf.cell([Pdf.text("Standing desk frame, twin motor")]), Pdf.cell([Pdf.text("2,756.00")])])
 	document = Pdf.document({
@@ -5819,6 +5850,7 @@ expect {
 	contains("/S /THead") and contains("/S /TFoot") and contains("/ColSpan 2") and contains("/Scope /Column") and contains("/Headers [(c000002) (c000004)]") and contains("/IDTree")
 }
 
+## Report an oversized table width even beyond the signed point range.
 expect {
 	column = { align: Start, width: Fixed(Layout.Unit.from_raw(I64.highest)) }
 	header = Pdf.header_cell(Column, [Pdf.text("Group")]).spanning(3)
@@ -5831,6 +5863,7 @@ expect {
 	}
 }
 
+## Charge row spans against the table grid work limit.
 expect {
 	column = { align: Start, width: Share(1) }
 	header = Pdf.row([Pdf.header_cell(Column, [Pdf.text("Group")]), Pdf.header_cell(Column, [Pdf.text("Detail")])])
@@ -5849,8 +5882,8 @@ expect {
 	rejected and Pdf.to_bytes_with(doc, { budgets: { max_table_grid_work: 12 } })? == Pdf.to_bytes(doc)?
 }
 
-# Layered headers use table-local names, resolve to byte IDs in the
-# authored order, and leave other cells on the scope-derived path.
+## Layered headers use table-local names, resolve to byte IDs in the
+## authored order, and leave other cells on the scope-derived path.
 expect {
 	header = |name, props| Pdf.header_cell_with([Pdf.text(name)], { scope: Column, layout: props })
 	columns = [{ align: End, width: Share(1) }, { align: End, width: Share(1) }]
@@ -5874,8 +5907,8 @@ expect {
 		and !body.contains("(revenue)")
 }
 
-# Rejection is transactional and identifies the cell with a bad key or
-# association. A preceding table's declarations cannot satisfy a lookup.
+## Rejection is transactional and identifies the cell with a bad key or
+## association. A preceding table's declarations cannot satisfy a lookup.
 expect {
 	text = [Pdf.text("Value")]
 	named_header = |key| Pdf.header_cell_with(text, { scope: Column, layout: { key: Named(key) } })
@@ -5906,8 +5939,8 @@ expect {
 		and check([named_header(""), named_header("b")], [Pdf.cell(text), Pdf.cell(text)], "table.cell_key", head_path, "ASCII")
 }
 
-# Authored keys and explicit targets share the table key budget. The
-# generated byte identifiers make renaming a valid key byte-identical.
+## Authored keys and explicit targets share the table key budget. The
+## generated byte identifiers make renaming a valid key byte-identical.
 expect {
 	build = |key, target| {
 		header = Pdf.header_cell_with([Pdf.text("Amount")], { scope: Column, layout: { key: Named(key) } })
@@ -5941,8 +5974,8 @@ expect {
 	key_rejected and target_rejected and bad_grammar and wider_bytes == default_bytes
 }
 
-# Table rejections are located: the row whose spans do not sum to the
-# column count, and a cell that spans rows.
+## Table rejections are located: the row whose spans do not sum to the
+## column count, and a cell that spans rows.
 expect {
 	columns = [{ align: Start, width: Content }, { align: Start, width: Share(1) }]
 	header = Pdf.row([Pdf.header_cell(Column, [Pdf.text("A")]), Pdf.header_cell(Column, [Pdf.text("B")])])
@@ -5958,7 +5991,7 @@ expect {
 	grid and spanned
 }
 
-# Competing rectangles reject overlaps and holes at their authored paths.
+## Competing rectangles reject overlaps and holes at their authored paths.
 expect {
 	header = |text| Pdf.header_cell(Column, [Pdf.text(text)])
 	row_header = Pdf.header_cell(Row, [Pdf.text("Shared")]).row_spanning(2)
@@ -5980,8 +6013,8 @@ expect {
 		and check(table([heads], [Pdf.row([row_header, data, data]), Pdf.row([data, data])], SplitRows), "table.span_policy", "contents[0]")
 }
 
-# Each row fits on its own. The two body rows linked by a row span need a
-# page large enough for the connected group and its repeated header.
+## Each row fits on its own. The two body rows linked by a row span need a
+## page large enough for the connected group and its repeated header.
 expect {
 	column = { align: Start, width: Share(1) }
 	header = Pdf.row([Pdf.header_cell(Column, [Pdf.text("Group")]), Pdf.header_cell(Column, [Pdf.text("Detail")])])
@@ -6547,9 +6580,9 @@ set_at = |items, index, value| match items.set(index, value) {
 	Err(OutOfBounds) => crash "report index escaped"
 }
 
-# The report's linear leaf paths equal the diagnostic `leaf_path` of every
-# leaf across groups, lists, a legacy bullet list, a table, a captioned
-# figure, flow items, and a custom block.
+## The report's linear leaf paths equal the diagnostic `leaf_path` of every
+## leaf across groups, lists, a legacy bullet list, a table, a captioned
+## figure, flow items, and a custom block.
 expect {
 	mark = Scene.Drawing.empty.rectangle({ bounds: Layout.rect({ x: 0, y: 0, width: 20, height: 20 }), color: Color.srgb8({ blue: 0, green: 0, red: 0 }) })
 	panel = Scene.Drawing.empty.rectangle({ bounds: Layout.rect({ x: 0, y: 0, width: 200, height: 60 }), color: Color.srgb8({ blue: 0, green: 0, red: 0 }) })
@@ -6583,7 +6616,7 @@ expect {
 	leaf_paths(normalized) == $expected
 }
 
-# Facade diagnostics consume typed category and identity, with useful context.
+## Facade diagnostics consume typed category and identity, with useful context.
 expect {
 	budget = stage_error(Output(Structure(TaggedObjects(Object(LimitExceeded({ attempted: 8196, dimension: NameBytes, limit: 8192 }))))))
 	invariant = stage_error(Text(InvalidRun({ run: 4 })))
@@ -6598,7 +6631,7 @@ expect {
 	valid_budget and valid_invariant
 }
 
-# Author-supplied bad image data retains its public authoring diagnostic.
+## Author-supplied bad image data retains its public authoring diagnostic.
 expect {
 	match image_error(InvalidDimensions({ height: 0, width: 1, resource: 0 })) {
 		InvalidDocument({ diagnostics: [{ code: InvalidRelationship, feature: Feature("image.invalid"), details: ["InvalidDimensions"], .. }], .. }) => True
@@ -6606,8 +6639,8 @@ expect {
 	}
 }
 
-# A heading level the document model does not have is located at the
-# heading instead of an unlocated catch-all.
+## A heading level the document model does not have is located at the
+## heading instead of an unlocated catch-all.
 expect {
 	document = Pdf.document({ contents: [Pdf.paragraph("Lead"), Pdf.heading(7, "Too deep")], language: "en-AU", title: "Levels" })
 	match Pdf.to_bytes(document) {
@@ -6616,8 +6649,8 @@ expect {
 	}
 }
 
-# Furniture text shapes in the body face even when the body face is not
-# the registry's first face.
+## Furniture text shapes in the body face even when the body face is not
+## the registry's first face.
 expect {
 	first = Font.Registry.empty.register_built_in(Font.ValidationLimits.default)?
 	second = first.registry.register_built_in(Font.ValidationLimits.default)?
@@ -6635,7 +6668,7 @@ expect {
 	}
 }
 
-# Profiles, page sizes, and chunk retention compare with `==`.
+## Profiles, page sizes, and chunk retention compare with `==`.
 expect {
 	letter : Pdf.PageSize
 	letter = Letter
@@ -6648,7 +6681,7 @@ expect {
 	letter != custom and custom == Custom({ height: Layout.Unit.points(300), width: Layout.Unit.points(200) }) and archive == Archive and owned != ShareUnchangedResources
 }
 
-# A failed document renders its diagnostics readably through Str.inspect.
+## A failed document renders its diagnostics readably through Str.inspect.
 expect {
 	result = Pdf.to_bytes(Pdf.document({ contents: [Pdf.section([])], language: "en-AU", title: "Empty" }))
 	match result {
@@ -6657,8 +6690,8 @@ expect {
 	}
 }
 
-# Furniture resolution and final semantic attachment use the same public policy
-# in both ordinary preparation and preparation with a report.
+## Furniture resolution and final semantic attachment use the same public policy
+## in both ordinary preparation and preparation with a report.
 expect {
 	doc = page_label_test_document(DecimalArabic, "P", 1, 60)
 	items = match Pdf.prepare(doc, { artifact_text_budgets: { max_furniture_items: 1 } }) {
@@ -6682,6 +6715,7 @@ expect {
 	items and resolved and pieces and attached and exact == Pdf.to_bytes(doc)?
 }
 
+## Report the configured page label limit before emitting bytes.
 expect {
 	doc = page_label_test_document(DecimalArabic, "P", 1, 60)
 	match Pdf.to_chunks_with(doc, { artifact_text_budgets: { max_page_label_bytes: 1 } }) {
@@ -6690,6 +6724,7 @@ expect {
 	}
 }
 
+## A drawing label fits exactly at the configured count.
 expect {
 	black = Color.srgb8({ blue: 0, green: 0, red: 0 })
 	drawing = Scene.Drawing.empty.rectangle({ bounds: Layout.rect({ x: 0, y: 0, width: 60, height: 30 }), color: black }).text({ align: Start, color: black, origin: Layout.point({ x: 4, y: 8 }), size: 8, text: "Mark" })
@@ -6722,8 +6757,8 @@ page_label_test_document = |style, prefix, start_number, width| {
 	})
 }
 
-# Public emission rejects an unrepresentable start even without visible
-# label fields. The maximum accepted start reaches the sealed /St integer.
+## Public emission rejects an unrepresentable start even without visible
+## label fields. The maximum accepted start reaches the sealed /St integer.
 expect {
 	doc = Pdf.document({ contents: [Pdf.paragraph("Body")], language: "en-AU", title: "Page label start boundary" })
 	label = { prefix: "", start_page: 0, style: DecimalArabic, start_number: U64.highest }
@@ -6747,7 +6782,7 @@ expect {
 	}
 }
 
-# A plain authored label cannot introduce an inline PDF language change.
+## A plain authored label cannot introduce an inline PDF language change.
 expect {
 	prefix = Str.from_utf8([65, 27, 101, 110, 27, 66]) ?? crash "invalid test text"
 	doc = Pdf.document({
@@ -6763,32 +6798,34 @@ expect {
 	}
 }
 
-# An intentionally unnumbered empty PDF label produces no artifact text
-# source or glyph; its reserved furniture width is still checked.
+## An intentionally unnumbered empty PDF label produces no artifact text
+## source or glyph; its reserved furniture width is still checked.
 expect match Pdf.to_bytes(page_label_test_document(NoNumber, "", 1, 40)) {
 	Ok(bytes) => !bytes.is_empty()
 	Err(_) => False
 }
 
+## Report a page label that exceeds its reserved width.
 expect match Pdf.to_bytes(page_label_test_document(LettersUpper, "A-", 27, 1)) {
 	Err(InvalidDocument({ diagnostics: [{ feature: Feature("layout.field_overflow"), .. }], .. })) => True
 	_ => False
 }
 
-# /St can be large even though its visible alphabetic expansion is huge.
-# The formatter rejects its byte budget before allocating that expansion.
+## /St can be large even though its visible alphabetic expansion is huge.
+## The formatter rejects its byte budget before allocating that expansion.
 expect match Pdf.to_bytes(page_label_test_document(LettersUpper, "", I64.highest.to_u64_wrap(), 40)) {
 	Err(InvalidDocument({ diagnostics: [{ feature: Feature("layout.page_label_text"), .. }], .. })) => True
 	_ => False
 }
 
+## Reject a generated reference in an unsupported position.
 expect match Pdf.to_bytes(Pdf.document({ contents: [Pdf.rich_paragraph([Pdf.page_label])], language: "en-AU", title: "Furniture-only page label" })) {
 	Err(InvalidDocument({ diagnostics: [{ feature: Feature("document.generated_reference"), .. }], .. })) => True
 	_ => False
 }
 
-# Inherited colors on literals, pending atoms and an inner role override
-# remain identical across fixed-field and iterative reference preparation.
+## Inherited colors on literals, pending atoms and an inner role override
+## remain identical across fixed-field and iterative reference preparation.
 expect {
 	make = |reference, depth| {
 		text_color = Color.srgb8({ red: 0, green: 40, blue: 90 })
@@ -6808,8 +6845,8 @@ expect {
 		and Pdf.to_bytes(make(flow, 0))? == Pdf.to_bytes(make(flow, 32))?
 }
 
-# Fixed-width body references resolve from the same committed destination
-# pages used by navigation, and expose located preparation facts.
+## Fixed-width body references resolve from the same committed destination
+## pages used by navigation, and expose located preparation facts.
 expect {
 	doc = Pdf.document({ title: "Public destination references", language: "en", page_labels: [{ prefix: "P-", start_number: 1, start_page: 0, style: DecimalArabic }], contents: [Pdf.rich_paragraph([Pdf.text("Target page "), Pdf.page_reference({ destination: "target", width: 36, numbering: PageLabel })]), Pdf.page_break, Pdf.destination_heading({ name: "target", level: 1, text: "Target" })] })
 	match Pdf.prepare_with_report(doc, {}) {
@@ -6823,8 +6860,8 @@ expect {
 	}
 }
 
-# Unknown targets and final glyphs wider than the declared field reject
-# atomically at the authored reference inline.
+## Unknown targets and final glyphs wider than the declared field reject
+## atomically at the authored reference inline.
 expect {
 	make = |name, width| Pdf.document({ title: "Rejected references", language: "en", contents: [Pdf.rich_paragraph([Pdf.text("See "), Pdf.page_reference({ destination: name, width })]), Pdf.destination_heading({ name: "target", level: 1, text: "Target" })] })
 	check = |doc, code| match Pdf.to_bytes(doc) {
@@ -6834,8 +6871,8 @@ expect {
 	check(make("missing", 36), "navigation.reference_destination") and check(make("target", 1), "layout.reference_field_overflow")
 }
 
-# Inline language uses RFC 5646 syntax while the root metadata keeps its
-# own profile. A bad tag is reported at its authored inline location.
+## Inline language uses RFC 5646 syntax while the root metadata keeps its
+## own profile. A bad tag is reported at its authored inline location.
 expect {
 	document_with_language = |tag| Pdf.document({ title: "Inline language", language: "en", contents: [Pdf.rich_paragraph([Pdf.in_language(tag, [Pdf.text("Language")])])] })
 	rejected = ["en-12", "en-a", ""].all(
@@ -6853,8 +6890,8 @@ expect {
 	rejected and accepted
 }
 
-# Missing, extra, misaligned and orphaned figure facts cannot invent an
-# unscaled outcome or silently omit an authored figure's obligation.
+## Missing, extra, misaligned and orphaned figure facts cannot invent an
+## unscaled outcome or silently omit an authored figure's obligation.
 expect {
 	drawing = Scene.Drawing.empty.rectangle({ bounds: Layout.rect({ x: 0, y: 0, width: 20, height: 20 }), color: Color.srgb8({ blue: 0, green: 0, red: 0 }) })
 	normalized = Document.normalize(Pdf.document({ contents: [Pdf.figure({ drawing, alt: "First", caption: Pdf.no_caption }), Pdf.figure({ drawing, alt: "Second", caption: Pdf.no_caption, fit: ScaleToFit({ minimum_percent: 50 }) })], language: "en", title: "Report facts" }))
@@ -6880,7 +6917,7 @@ expect {
 						invalid({ ..normalized, figures: [] }, Facts({ ..facts, layout: { ..facts.layout, scales: [] } }))
 }
 
-# A successful report uses both accepted scales and retains both obligations.
+## A successful report uses both accepted scales and retains both obligations.
 expect {
 	drawing = Scene.Drawing.empty.rectangle({ bounds: Layout.rect({ x: 0, y: 0, width: 20, height: 20 }), color: Color.srgb8({ blue: 0, green: 0, red: 0 }) })
 	normalized = Document.normalize(Pdf.document({ contents: [Pdf.figure({ drawing, alt: "First", caption: Pdf.no_caption }), Pdf.figure({ drawing, alt: "Second", caption: Pdf.no_caption, fit: ScaleToFit({ minimum_percent: 50 }) })], language: "en", title: "Report facts" }))
@@ -6891,7 +6928,7 @@ expect {
 	}
 }
 
-# The legitimate empty-document NoFacts path keeps its one-page report.
+## The legitimate empty-document NoFacts path keeps its one-page report.
 expect {
 	normalized = Document.normalize(Pdf.document({ contents: [], language: "en", title: "Empty report" }))
 	match build_report(normalized, NoFacts, {}, Archive) {
@@ -6900,8 +6937,8 @@ expect {
 	}
 }
 
-# Combined-profile review obligations are included in the preparation budget.
-# A report with enough room for the Archive entries alone fails atomically.
+## Combined-profile review obligations are included in the preparation budget.
+## A report with enough room for the Archive entries alone fails atomically.
 expect {
 	archive = Pdf.prepare_with_report(archive_twin_document, { options: { profile: Archive } })?
 	combined = Pdf.prepare_with_report(archive_twin_document, { options: { profile: AccessibleArchive } })?
@@ -6930,6 +6967,7 @@ fixed_report_document = |tag| {
 	Pdf.fixed_document({ language: "en-AU", title: "Fixed preparation report", pages: [first.finish(), second.finish()] })
 }
 
+## Preserve prepared output when increasing the page budget.
 expect {
 	doc = Pdf.document({ contents: [Pdf.paragraph("First page"), Pdf.page_break, Pdf.paragraph("Second page")], language: "en-AU", title: "Page budget" })
 	rejected = match Pdf.to_chunks_with(doc, { max_pages: 1 }) {
@@ -6942,6 +6980,7 @@ expect {
 	rejected and Pdf.Options.default.max_pages == 1024 and Pdf.to_bytes_prepared(accepted.prepared)? == default and expanded == default
 }
 
+## Apply the page limit to explicitly placed pages.
 expect {
 	doc = fixed_report_document("fr")
 	rejected = match Pdf.prepare_with_report(doc, { options: { max_pages: 1 } }) {
@@ -6951,6 +6990,7 @@ expect {
 	rejected and Pdf.to_bytes_with(doc, { max_pages: 2 })? == Pdf.to_bytes(doc)?
 }
 
+## Reject an invalid page budget before returning a chunk encoder.
 expect {
 	doc = fixed_report_document("fr")
 	match Pdf.to_chunks_with(doc, { max_pages: 0 }) {
@@ -6959,6 +6999,7 @@ expect {
 	}
 }
 
+## Enforce the page limit across column transitions.
 expect {
 	doc = Pdf.document({
 		contents: [
@@ -6974,9 +7015,9 @@ expect {
 	rejected and Pdf.to_bytes_with(doc, { max_pages: 16 })? == Pdf.to_bytes(doc)?
 }
 
-# The same fixed plan emits through buffered, chunked and reporting calls.
-# Addresses follow authored placements even when the first page paints in
-# reverse order and the second page has different dimensions.
+## The same fixed plan emits through buffered, chunked and reporting calls.
+## Addresses follow authored placements even when the first page paints in
+## reverse order and the second page has different dimensions.
 expect {
 	doc = fixed_report_document("fr")
 	options = Pdf.Options.default
@@ -7000,6 +7041,7 @@ expect {
 		and over_budget
 }
 
+## Locate an unspecified fixed-page language across all delivery paths.
 expect {
 	doc = fixed_report_document("und")
 	options = Pdf.Options.default
@@ -7012,6 +7054,7 @@ expect {
 		and has_fixed_language_error(Pdf.prepare_with_report(doc, { options: options }))
 }
 
+## Locate invalid fixed text styles consistently during preparation and delivery.
 expect {
 	doc = fixed_report_document("fr")
 	has_fixed_style_error = |result| match result {
@@ -7029,8 +7072,8 @@ expect {
 	)
 }
 
-# Generated entries use their block and entry path and preserve the authored
-# addresses that follow them. Duplicate visible text has separate targets.
+## Generated entries use their block and entry path and preserve the authored
+## addresses that follow them. Duplicate visible text has separate targets.
 expect {
 	doc = Pdf.document({
 		title: "Generated contents",
@@ -7059,6 +7102,7 @@ expect {
 		]
 }
 
+## Reject a missing scope in both byte and chunk delivery.
 expect {
 	doc = Pdf.document({
 		title: "Missing scope",
@@ -7075,8 +7119,8 @@ expect {
 	rejects(Pdf.to_bytes(doc)) and rejects(Pdf.to_chunks(doc))
 }
 
-# The effective URI byte budget reaches block links, rich prose, table cells
-# and the symbolic path used for printed destination references.
+## The effective URI byte budget reaches block links, rich prose, table cells
+## and the symbolic path used for printed destination references.
 expect {
 	prefix = "https://example.org/"
 	at_limit = "${prefix}${Str.repeat("x", 2048 - prefix.count_utf8_bytes())}"
@@ -7124,8 +7168,8 @@ expect {
 		and rich_boundary(ref_doc)?
 }
 
-# These lengths bound authored UTF-8 before lexical encoding, independently
-# of the corresponding outline, destination and page-label entry counts.
+## These lengths bound authored UTF-8 before lexical encoding, independently
+## of the corresponding outline, destination and page-label entry counts.
 expect {
 	key = Str.repeat("k", 129)
 	title = Str.repeat("t", 1025)
@@ -7170,8 +7214,8 @@ expect {
 		and label_objects.contains("/P (${prefix}")
 }
 
-# A bibliography target and its citation obey the authored byte budget.
-# A successful bibliography destination also obeys the navigation budget.
+## A bibliography target and its citation obey the authored byte budget.
+## A successful bibliography destination also obeys the navigation budget.
 expect {
 	build = |entry, cited, extra| Pdf.document({
 		contents: [Pdf.rich_paragraph([Pdf.citation({ target: cited, text: "More information" })]), Pdf.bibliography([{ target: entry, text: "Operations checklist." }])].concat(extra),
@@ -7205,8 +7249,8 @@ expect {
 		and objects.contains(key) and objects.contains("/Ref [")
 }
 
-# Blank sheets insert their validated page label into the catalog and use
-# the same limits on both preparation paths. An outline needs a destination.
+## Blank sheets insert their validated page label into the catalog and use
+## the same limits on both preparation paths. An outline needs a destination.
 expect {
 	base = Pdf.document({ contents: [], language: "en", title: "Blank navigation" })
 	labelled = base.with_page_labels([{ prefix: "A-", start_number: 7, start_page: 0, style: DecimalArabic }])
@@ -7236,8 +7280,8 @@ expect {
 		and Pdf.to_bytes_prepared(prepared)? == Pdf.to_bytes_prepared(reported.prepared)?
 }
 
-# A long prefix can fit its reserved width while exceeding the formatter's
-# byte budget. Raise the independent reference limit to emit that field.
+## A long prefix can fit its reserved width while exceeding the formatter's
+## byte budget. Raise the independent reference limit to emit that field.
 expect {
 	prefix = Str.repeat("i", 129)
 	doc = Pdf.document({
@@ -7260,8 +7304,8 @@ expect {
 	).is_ok()
 }
 
-# Flow limits are independent and report the exhausted bound at the
-# first flow-changing atom. They do not affect fixed-width references.
+## Flow limits are independent and report the exhausted bound at the
+## first flow-changing atom. They do not affect fixed-width references.
 expect {
 	build = |reference| Pdf.document({
 		contents: [
@@ -7293,6 +7337,7 @@ drawing_path_rejected = |result, feature, location| match result {
 	_ => False
 }
 
+## Report the first invalid segment at its authored drawing path.
 expect {
 	point = Layout.point({ x: 1, y: 1 })
 	rect = Layout.rect({ x: 1, y: 1, width: 10, height: 10 })
@@ -7313,6 +7358,7 @@ expect {
 	$passed
 }
 
+## Locate a path-order error within a nested drawing.
 expect {
 	point = Layout.point({ x: 1, y: 1 })
 	rect = Layout.rect({ x: 1, y: 1, width: 10, height: 10 })
@@ -7330,6 +7376,7 @@ expect {
 	surfaces.all(|(build, location)| drawing_path_rejected(Pdf.prepare_with_report(build(drawing), {}), "drawing.path_order", location))
 }
 
+## Preserve page template and backdrop identity in drawing errors.
 expect {
 	drawing = Scene.Drawing.empty.rectangle({
 		bounds: { origin: Layout.point({ x: 0, y: 0 }), size: { height: Layout.Unit.from_raw(I64.lowest), width: 0 } },
@@ -7358,6 +7405,7 @@ rejects_authored_geometry = |doc, options, expected_code, expected_feature, expe
 	rejected(Pdf.prepare(doc, options)) and rejected(Pdf.prepare_with_report(doc, report_props))
 }
 
+## Identify the invalid link underline measurement.
 expect {
 	doc = Pdf.document({ contents: [Pdf.paragraph("Body")], language: "en-AU", title: "Theme geometry" })
 	columns = Pdf.multi_column({ first: 206, gutter: 16, second: 186, contents: [Pdf.paragraph("Body in columns")] })
@@ -7378,6 +7426,7 @@ expect {
 		and rejects_theme(doc, { link: { underline: Underline({ offset: 8, thickness: Layout.Unit.from_raw(I64.highest) }) } }, "text.link_underline", "theme.link.underline.thickness")
 }
 
+## Check a fixed column width before preparing a table.
 expect {
 	make_doc = |width| Pdf.document({
 		contents: [
@@ -7396,6 +7445,7 @@ expect {
 		and (Pdf.to_bytes_prepared(Pdf.prepare(make_doc(80), {})?)?).len() > 1000
 }
 
+## Check the region height and gap before placing furniture.
 expect {
 	make_doc = |gap, height| {
 		region = Pdf.region({ height, start: [Pdf.furniture_text([Pdf.text("Furniture")])] })
@@ -7415,6 +7465,7 @@ expect {
 		and (Pdf.to_bytes_prepared(Pdf.prepare(make_doc(4, 16), {})?)?).len() > 1000
 }
 
+## Validate image stride and alpha data before emitting the figure.
 expect {
 	drawing = |row_stride, alpha| Scene.Drawing.empty.image({
 		image: Image.Source.gray8({ alpha, dimensions: { width: 1, height: 2 }, pixels: [0, 128], row_stride }),
@@ -7444,6 +7495,7 @@ expect {
 		and (Pdf.to_bytes_prepared(Pdf.prepare(figure(good), {})?)?).len() > 1000
 }
 
+## Locate a path that moves without drawing a segment.
 expect {
 	point = Layout.point({ x: 1, y: 1 })
 	move_only = Scene.Drawing.empty.path({ path: Scene.PathBuilder.start.move_to(point).finish(), style: Scene.solid_fill("#000000") })

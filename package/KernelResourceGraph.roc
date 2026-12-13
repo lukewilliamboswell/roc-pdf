@@ -1392,7 +1392,7 @@ is_topological = |plan| {
 leaf : U64 -> TestResource
 leaf = |tag| { descriptor: test_descriptor(Image, 0), payload: [tag.to_u8_wrap(), 0x41, 0x42, 0x43] }
 
-# An empty resource graph plans nothing and reports no work beyond zero.
+## An empty resource graph plans nothing and reports no work beyond zero.
 expect {
 	plan = KernelResourceGraph.Plan.build(test_input([], [], 0, [], [], DomainSeparatedSha256), open_limits)?
 	work = KernelResourceGraph.Plan.work(plan)
@@ -1404,9 +1404,9 @@ expect {
 						work.copied_payload_bytes == 0
 }
 
-# A leaf-only graph plans every resource and stores no direct edges. Ready
-# nodes are resolved by ascending canonical identity, which is the documented
-# total tie-break order.
+## A leaf-only graph plans every resource and stores no direct edges. Ready
+## nodes are resolved by ascending canonical identity, which is the documented
+## total tie-break order.
 expect {
 	input = test_input([leaf(1), leaf(2), leaf(3)], [], 1, [{ resource: 0, root: 0 }, { resource: 1, root: 0 }, { resource: 2, root: 0 }], [], DomainSeparatedSha256)
 	plan = KernelResourceGraph.Plan.build(input, open_limits)?
@@ -1420,8 +1420,8 @@ expect {
 							work.collision_entries == 0
 }
 
-# A linear nested chain plans dependencies first and keeps each nested
-# dictionary limited to that resource's own direct dependency.
+## A linear nested chain plans dependencies first and keeps each nested
+## dictionary limited to that resource's own direct dependency.
 expect {
 	input = test_input([leaf(1), leaf(2), leaf(3)], [{ source: 0, target: 1 }, { source: 1, target: 2 }], 1, [{ resource: 0, root: 0 }], [], DomainSeparatedSha256)
 	plan = KernelResourceGraph.Plan.build(input, open_limits)?
@@ -1435,8 +1435,8 @@ expect {
 							is_topological(plan)
 }
 
-# A branching DAG with one shared dependency stores that dependency once and
-# still lists it in both nested dictionaries.
+## A branching DAG with one shared dependency stores that dependency once and
+## still lists it in both nested dictionaries.
 expect {
 	input = test_input([leaf(1), leaf(2), leaf(3), leaf(4)], [{ source: 0, target: 1 }, { source: 0, target: 2 }, { source: 1, target: 3 }, { source: 2, target: 3 }], 1, [{ resource: 0, root: 0 }], [], DomainSeparatedSha256)
 	plan = KernelResourceGraph.Plan.build(input, open_limits)?
@@ -1450,8 +1450,8 @@ expect {
 						is_topological(plan)
 }
 
-# Equivalent graphs supplied in adversarial insertion orders normalize to one
-# plan, one set of nested dictionaries, and one root dictionary.
+## Equivalent graphs supplied in adversarial insertion orders normalize to one
+## plan, one set of nested dictionaries, and one root dictionary.
 expect {
 	forward = test_input([leaf(1), leaf(2), leaf(3)], [{ source: 0, target: 1 }, { source: 1, target: 2 }], 1, [{ resource: 0, root: 0 }], [], DomainSeparatedSha256)
 	reversed = test_input([leaf(3), leaf(2), leaf(1)], [{ source: 1, target: 0 }, { source: 2, target: 1 }], 1, [{ resource: 2, root: 0 }], [], DomainSeparatedSha256)
@@ -1465,8 +1465,8 @@ expect {
 				KernelResourceGraph.Plan.work(first).sort_comparisons == KernelResourceGraph.Plan.work(third).sort_comparisons
 }
 
-# Byte-identical, descriptor-identical resources deduplicate to one payload
-# identity while both root uses collapse to one dictionary entry.
+## Byte-identical, descriptor-identical resources deduplicate to one payload
+## identity while both root uses collapse to one dictionary entry.
 expect {
 	input = test_input([leaf(1), leaf(1)], [], 1, [{ resource: 0, root: 0 }, { resource: 1, root: 0 }], [], DomainSeparatedSha256)
 	plan = KernelResourceGraph.Plan.build(input, open_limits)?
@@ -1482,7 +1482,7 @@ expect {
 									KernelResourceGraph.Plan.root_dictionary(plan, 0).len() == 1
 }
 
-# Equal payload bytes with different descriptors are never merged.
+## Equal payload bytes with different descriptors are never merged.
 expect {
 	same_bytes = [0x01, 0x02, 0x03, 0x04]
 	input = test_input(
@@ -1507,8 +1507,8 @@ expect {
 			work.collision_entries == 0
 }
 
-# Repeated placements share one visual resource identity and retain distinct
-# placement-specific semantic ownership and artifact classification.
+## Repeated placements share one visual resource identity and retain distinct
+## placement-specific semantic ownership and artifact classification.
 expect {
 	input = test_input(
 		[leaf(1), leaf(1)],
@@ -1534,8 +1534,8 @@ expect {
 						KernelResourceGraph.Plan.placement_count(plan) == 3
 }
 
-# Multiple content-stream roots each receive a complete, exact direct
-# dictionary; a nested dependency never leaks into a root dictionary.
+## Multiple content-stream roots each receive a complete, exact direct
+## dictionary; a nested dependency never leaks into a root dictionary.
 expect {
 	input = test_input([leaf(1), leaf(2), leaf(3)], [{ source: 0, target: 2 }], 2, [{ resource: 0, root: 0 }, { resource: 1, root: 1 }], [], DomainSeparatedSha256)
 	plan = KernelResourceGraph.Plan.build(input, open_limits)?
@@ -1548,9 +1548,9 @@ expect {
 						work.roots == 2
 }
 
-# A forced digest-collision bucket holding equal and unequal payloads merges
-# only the exactly equal pair, and its ordering and equality work stays within
-# the declared entries-plus-bytes bound rather than an all-pairs comparison.
+## A forced digest-collision bucket holding equal and unequal payloads merges
+## only the exactly equal pair, and its ordering and equality work stays within
+## the declared entries-plus-bytes bound rather than an all-pairs comparison.
 expect {
 	input = test_input([leaf(1), leaf(2), leaf(1), leaf(3)], [], 1, [{ resource: 0, root: 0 }, { resource: 1, root: 0 }, { resource: 2, root: 0 }, { resource: 3, root: 0 }], [], TruncatedTestDigest(1))
 	plan = KernelResourceGraph.Plan.build(input, open_limits)?
@@ -1566,20 +1566,20 @@ expect {
 							work.ordering_byte_visits <= bucket_bytes + entries
 }
 
-# An out-of-range direct-edge source is rejected transactionally.
+## An out-of-range direct-edge source is rejected transactionally.
 expect match KernelResourceGraph.Plan.build(test_input([leaf(1)], [{ source: 4, target: 0 }], 1, [{ resource: 0, root: 0 }], [], DomainSeparatedSha256), open_limits) {
 	Err(EdgeSourceOutOfRange({ count: 1, edge: 0, source: 4 })) => True
 	_ => False
 }
 
-# A missing nested dependency reachable from a stream root is rejected.
+## A missing nested dependency reachable from a stream root is rejected.
 expect match KernelResourceGraph.Plan.build(test_input([leaf(1), leaf(2)], [{ source: 0, target: 2 }], 1, [{ resource: 0, root: 0 }], [], DomainSeparatedSha256), open_limits) {
 	Err(EdgeTargetOutOfRange({ count: 2, edge: 0, target: 2 })) => True
 	_ => False
 }
 
-# A self-cycle, a two-node cycle, and a longer cycle each fail with a stable
-# structured diagnostic and no partial plan.
+## A self-cycle, a two-node cycle, and a longer cycle each fail with a stable
+## structured diagnostic and no partial plan.
 expect {
 	self_cycle = KernelResourceGraph.Plan.build(test_input([leaf(1)], [{ source: 0, target: 0 }], 1, [{ resource: 0, root: 0 }], [], DomainSeparatedSha256), open_limits)
 	two_node = KernelResourceGraph.Plan.build(test_input([leaf(1), leaf(2)], [{ source: 0, target: 1 }, { source: 1, target: 0 }], 1, [{ resource: 0, root: 0 }], [], DomainSeparatedSha256), open_limits)
@@ -1596,7 +1596,7 @@ expect {
 	}
 }
 
-# Duplicate direct edges and duplicate root uses are forbidden by contract.
+## Duplicate direct edges and duplicate root uses are forbidden by contract.
 expect {
 	duplicate_edge = KernelResourceGraph.Plan.build(test_input([leaf(1), leaf(2)], [{ source: 0, target: 1 }, { source: 0, target: 1 }], 1, [{ resource: 0, root: 0 }], [], DomainSeparatedSha256), open_limits)
 	duplicate_use = KernelResourceGraph.Plan.build(test_input([leaf(1)], [], 1, [{ resource: 0, root: 0 }, { resource: 0, root: 0 }], [], DomainSeparatedSha256), open_limits)
@@ -1609,16 +1609,16 @@ expect {
 	}
 }
 
-# A resource that no declared content-stream root can reach fails the closure
-# proof.
+## A resource that no declared content-stream root can reach fails the closure
+## proof.
 expect match KernelResourceGraph.Plan.build(test_input([leaf(1), leaf(2)], [], 1, [{ resource: 0, root: 0 }], [], DomainSeparatedSha256), open_limits) {
 	Err(UnreachableResource(_)) => True
 	_ => False
 }
 
-# A closure-only use keeps its resource reachable without adding it to any
-# root dictionary, and its dependencies stay reachable through ordinary
-# direct edges. The same input without the closure use fails closure.
+## A closure-only use keeps its resource reachable without adding it to any
+## root dictionary, and its dependencies stay reachable through ordinary
+## direct edges. The same input without the closure use fails closure.
 expect {
 	input = test_input([leaf(1), leaf(2), leaf(3)], [{ source: 1, target: 2 }], 1, [{ resource: 0, root: 0 }], [], DomainSeparatedSha256)
 	plan = KernelResourceGraph.Plan.build_with_closure_uses(input, [{ resource: 1, root: 0 }], open_limits)?
@@ -1634,8 +1634,8 @@ expect {
 				}
 }
 
-# A closure use over an authored twin resolves through the same canonical
-# identity as the surviving twin, so deduplication still leaves one plan.
+## A closure use over an authored twin resolves through the same canonical
+## identity as the surviving twin, so deduplication still leaves one plan.
 expect {
 	input = test_input([leaf(1), leaf(1)], [], 1, [{ resource: 0, root: 0 }], [], DomainSeparatedSha256)
 	plan = KernelResourceGraph.Plan.build_with_closure_uses(input, [{ resource: 1, root: 0 }], open_limits)?
@@ -1643,8 +1643,8 @@ expect {
 	KernelResourceGraph.Plan.resource_count(plan) == 1 and work.deduplicated_payloads == 1 and work.closure_uses == 1
 }
 
-# Out-of-range closure uses are rejected with their own structured errors,
-# and closure uses consume the shared root-use budget.
+## Out-of-range closure uses are rejected with their own structured errors,
+## and closure uses consume the shared root-use budget.
 expect {
 	input = test_input([leaf(1)], [], 1, [{ resource: 0, root: 0 }], [], DomainSeparatedSha256)
 	bad_root = KernelResourceGraph.Plan.build_with_closure_uses(input, [{ resource: 0, root: 4 }], open_limits)
@@ -1662,7 +1662,7 @@ expect {
 	}
 }
 
-# Out-of-range roots, root resources, and placements are rejected.
+## Out-of-range roots, root resources, and placements are rejected.
 expect {
 	bad_root = KernelResourceGraph.Plan.build(test_input([leaf(1)], [], 1, [{ resource: 0, root: 3 }], [], DomainSeparatedSha256), open_limits)
 	bad_root_resource = KernelResourceGraph.Plan.build(test_input([leaf(1)], [], 1, [{ resource: 5, root: 0 }], [], DomainSeparatedSha256), open_limits)
@@ -1679,15 +1679,15 @@ expect {
 	}
 }
 
-# Sharing a placement whose ownership is a placement-specific semantic
-# association would erase that association, so it is rejected.
+## Sharing a placement whose ownership is a placement-specific semantic
+## association would erase that association, so it is rejected.
 expect match KernelResourceGraph.Plan.build(test_input([leaf(1)], [], 1, [{ resource: 0, root: 0 }], [{ ownership: Semantic({ fragment: Semantics.FragmentId.from_index(1), mcid: 0 }), resource: 0, reuse: Reusable }], DomainSeparatedSha256), open_limits) {
 	Err(SemanticOwnershipMerge({ placement: 0, resource: 0 })) => True
 	_ => False
 }
 
-# An impossible payload range and an overflowing one are the same atomic
-# rejection.
+## An impossible payload range and an overflowing one are the same atomic
+## rejection.
 expect {
 	impossible = KernelResourceGraph.Plan.build(
 		{
@@ -1722,8 +1722,8 @@ expect {
 	}
 }
 
-# Every dimension-specific limit rejects the exact attempted dimension before
-# any plan can escape.
+## Every dimension-specific limit rejects the exact attempted dimension before
+## any plan can escape.
 expect {
 	pair = [leaf(1), leaf(2)]
 	uses = [{ resource: 0, root: 0 }, { resource: 1, root: 0 }]
@@ -1764,8 +1764,8 @@ expect {
 	}
 }
 
-# Placement-count, collision-entry, ordering-work, and compared-byte budgets are
-# each independently enforced.
+## Placement-count, collision-entry, ordering-work, and compared-byte budgets are
+## each independently enforced.
 expect {
 	collision_input = test_input([leaf(1), leaf(2), leaf(3)], [], 1, [{ resource: 0, root: 0 }, { resource: 1, root: 0 }, { resource: 2, root: 0 }], [], TruncatedTestDigest(1))
 	placement_input = test_input([leaf(1)], [], 1, [{ resource: 0, root: 0 }], [{ ownership: Artifact(Header), resource: 0, reuse: Reusable }], DomainSeparatedSha256)
@@ -1822,9 +1822,9 @@ artifact_rank = |kind| match kind {
 	RepeatedHeader => 7
 }
 
-# Two distinct digest buckets may each hold entries with the same descriptor
-# and byte length. A descriptor partition must never scan across the bucket
-# boundary, or an entry would be classified twice.
+## Two distinct digest buckets may each hold entries with the same descriptor
+## and byte length. A descriptor partition must never scan across the bucket
+## boundary, or an entry would be classified twice.
 expect {
 	payloads = [leaf(1), leaf(1), leaf(2), leaf(2), leaf(3), leaf(3)]
 	var $uses = List.with_capacity(6)
@@ -1841,9 +1841,9 @@ expect {
 				KernelResourceGraph.Plan.root_dictionary(plan, 0).len() == 3
 }
 
-# The exposed identity digest matches the descriptor-then-payload procedure:
-# equal bytes with different descriptors differ, and an impossible range is
-# the same atomic rejection the planner reports.
+## The exposed identity digest matches the descriptor-then-payload procedure:
+## equal bytes with different descriptors differ, and an impossible range is
+## the same atomic rejection the planner reports.
 expect {
 	bytes = [1, 2, 3, 4]
 	first = KernelResourceGraph.identity_digest({ descriptor: test_descriptor(Image, 0), length: 4, start: 0 }, bytes)?

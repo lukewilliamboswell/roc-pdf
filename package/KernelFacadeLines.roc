@@ -943,16 +943,19 @@ list_set = |items, index, value| match items.set(index, value) {
 	Ok(updated) => updated
 }
 
+## Opposing margins cannot consume the entire page width.
 expect match calculate_content_width({ height: Layout.Unit.from_raw(1000), width: Layout.Unit.from_raw(1000) }, { bottom: Layout.Unit.from_raw(0), left: Layout.Unit.from_raw(500), right: Layout.Unit.from_raw(500), top: Layout.Unit.from_raw(0) }) {
 	Err(InvalidGeometry) => True
 	_ => False
 }
 
+## A single-run block reports its first unexpected physical range.
 expect match single_run_index({ physical: Semantics.IndexRange.from_start_and_length({ start: 4, length: 2 }) }, 7) {
 	Err(InvalidRun({ block: 7, run: 4 })) => True
 	_ => False
 }
 
+## Even a page without margins needs a positive height.
 expect match calculate_content_width({ height: Layout.Unit.from_raw(0), width: Layout.Unit.from_raw(1000) }, { bottom: Layout.Unit.from_raw(0), left: Layout.Unit.from_raw(0), right: Layout.Unit.from_raw(0), top: Layout.Unit.from_raw(0) }) {
 	Err(InvalidGeometry) => True
 	_ => False
@@ -972,8 +975,8 @@ custom_index = |kind| match kind {
 	_ => 0
 }
 
-# Default tables retain the explicit empty-arena contract. One nested frame
-# retains every table's dense index, including defaults before and after it.
+## Default tables retain the explicit empty-arena contract. One nested frame
+## retains every table's dense index, including defaults before and after it.
 expect {
 	table = Document.table({ body_rows: [Document.row([Document.cell([Document.plain_text("Cell")])])], caption: NoCaption, columns: [{ align: Start, width: Share(1) }], footer_rows: [], header_rows: [], row_split: KeepRows })
 	authoring = Document.normalize(Document.from_blocks({ contents: [table, Document.paragraph("Between"), table, table], language: "en", title: "Frame facts" }))
@@ -993,6 +996,7 @@ expect {
 		table_frames(authoring, narrowed, 100) == [{ offset: 0, width: 100 }, { offset: 20, width: 80 }, { offset: 0, width: 100 }]
 }
 
+## Defer table geometry only when its placement needs a later measurement.
 expect {
 	table = Document.table({ body_rows: [Document.row([Document.cell([Document.plain_text("Cell")])])], caption: NoCaption, columns: [{ align: Start, width: Share(1) }], footer_rows: [], header_rows: [], row_split: KeepRows })
 	authoring = Document.normalize(Document.from_blocks({ contents: [table], language: "en", title: "Deferred table frames" }))

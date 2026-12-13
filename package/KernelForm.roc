@@ -3556,17 +3556,17 @@ list_set = |items, index, value| match items.set(index, value) {
 	}
 }
 
-# Fully opaque is an exact multiplicative identity at both positions, and
-# zero annihilates exactly: the endpoints of the documented `U16` semantics.
+## Fully opaque is an exact multiplicative identity at both positions, and
+## zero annihilates exactly: the endpoints of the documented `U16` semantics.
 expect {
 	identity = effective_alpha(opaque_alpha, 32768) == 32768 and effective_alpha(32768, opaque_alpha) == 32768 and effective_alpha(opaque_alpha, opaque_alpha) == opaque_alpha
 	zero = effective_alpha(0, 32768) == 0 and effective_alpha(32768, 0) == 0
 	identity and zero
 }
 
-# Representative interior products round deterministically, and a
-# non-identity factor always lands strictly below the identity, so an
-# emitted state value can never be 65535.
+## Representative interior products round deterministically, and a
+## non-identity factor always lands strictly below the identity, so an
+## emitted state value can never be 65535.
 expect {
 	half = effective_alpha(32768, 32768) == 16384
 	near = effective_alpha(65534, 65534) == 65533
@@ -3574,9 +3574,9 @@ expect {
 	half and near and quarter
 }
 
-# Distinct effective values and distinct mask forms register dense
-# first-appearance indices in one combined derived-state space, and
-# repeated facts reuse their index.
+## Distinct effective values and distinct mask forms register dense
+## first-appearance indices in one combined derived-state space, and
+## repeated facts reuse their index.
 expect {
 	registry = OpacityRegistry.{ mask_index: List.repeat(0, 4), states: [], value_index: List.repeat(0, 65536) }
 	first = register_value(registry, 32768)
@@ -3587,10 +3587,10 @@ expect {
 	first.index == 0 and second.index == 1 and third.index == 2 and repeat_value.index == 0 and repeat_mask.index == 1 and repeat_mask.registry.states == [AlphaState(32768), MaskState(2), AlphaState(16384)]
 }
 
-# The derived function layout: a two-stop shading derives one segment, a
-# four-stop shading three segments plus a stitching root laid out last,
-# and the descriptor subtypes carry the exact PDF shading and function
-# types with the channel arity.
+## The derived function layout: a two-stop shading derives one segment, a
+## four-stop shading three segments plus a stitching root laid out last,
+## and the descriptor subtypes carry the exact PDF shading and function
+## types with the channel arity.
 expect {
 	colors = KernelColor.Plan.build({ profiles: [], spaces: [], tags: [] }, KernelColor.Limits.make({ max_icc_bytes: 0, max_profiles: 0, max_spaces: 0, max_tags: 0 }))?
 	images = KernelImage.Plan.build({ resources: [] }, colors, KernelImage.Limits.make({ max_decoded_bytes: 0, max_encoded_bytes: 0, max_height: 0, max_markers: 0, max_resources: 0, max_width: 0 }))?

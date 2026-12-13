@@ -281,14 +281,14 @@ inflate = |zlib| {
 	}
 }
 
-# The canonical empty stream keeps the compact fixed-block representation.
+## The canonical empty stream keeps the compact fixed-block representation.
 expect {
 	plan = KernelDeflate.Plan.prepare([], KernelDeflate.Level.balanced, KernelDeflate.Limits.make({ max_input_bytes: 0, max_output_bytes: 8 }))?
 	result = KernelDeflate.to_bytes(plan)?
 	result.bytes == [120, 156, 3, 0, 0, 0, 0, 1] and KernelDeflate.Work.streams(result.work) == 1
 }
 
-# Limits reject input and output bounds before compression begins.
+## Limits reject input and output bounds before compression begins.
 expect {
 	input = [1, 2, 3]
 	too_much_input = KernelDeflate.Plan.prepare(input, KernelDeflate.Level.balanced, KernelDeflate.Limits.make({ max_input_bytes: 2, max_output_bytes: 100 }))
@@ -302,8 +302,8 @@ expect {
 	}
 }
 
-# A nonempty stream is framed, checksummed, round-trips, and stays under its
-# bound at every level, with the level's FLEVEL in a valid zlib header.
+## A nonempty stream is framed, checksummed, round-trips, and stays under its
+## bound at every level, with the level's FLEVEL in a valid zlib header.
 expect {
 	input = Str.to_utf8("the cat, the cat, the cat, the cat, the cat, the cat, the cat")
 	framed(input, KernelDeflate.Level.fastest, 1) and
@@ -311,7 +311,7 @@ expect {
 			framed(input, KernelDeflate.Level.smallest, 218)
 }
 
-# Higher levels never produce a longer stream on repetitive content.
+## Higher levels never produce a longer stream on repetitive content.
 expect {
 	input = Str.to_utf8("BT /F1 12 Tf [<0001> -3 <0002>] TJ ET\nBT /F1 12 Tf [<0003> -3 <0004>] TJ ET\nBT /F1 12 Tf [<0001> -3 <0002>] TJ ET\n0 0 1 rg 10 10 m 20 20 l S\n")
 	fastest = compressed_length(input, KernelDeflate.Level.fastest)
@@ -320,7 +320,7 @@ expect {
 	smallest > 0 and smallest <= balanced and balanced <= fastest
 }
 
-# Incompressible input stays inside the stored-block bound.
+## Incompressible input stays inside the stored-block bound.
 expect {
 	input = List.repeat(0, 12000).map_with_index(|_, index| ((index * 2654435761).shr_wrap(13)).to_u8_wrap())
 	bound = KernelDeflate.bound_for_input(input.len())?
@@ -329,7 +329,7 @@ expect {
 	result.bytes.len() <= bound and inflate(result.bytes) == input
 }
 
-# Compression is deterministic: equal input gives equal bytes.
+## Compression is deterministic: equal input gives equal bytes.
 expect {
 	input = Str.to_utf8("BT /F1 12 Tf [<0001> -3 <0002>] TJ ET\nBT /F1 12 Tf [<0001> -3 <0002>] TJ ET\n")
 	bound = KernelDeflate.bound_for_input(input.len())?
@@ -339,11 +339,11 @@ expect {
 	first.bytes == second.bytes
 }
 
-# Adler-32 of "Wikipedia" is the RFC 1950 worked value 0x11E60398.
+## Adler-32 of "Wikipedia" is the RFC 1950 worked value 0x11E60398.
 expect adler32(Str.to_utf8("Wikipedia")) == 0x11E60398
 
-# Independent zlib.adler32 values for maximum bytes around the first batch
-# boundary, and two complete batches followed by a one-byte tail.
+## Independent zlib.adler32 values for maximum bytes around the first batch
+## boundary, and two complete batches followed by a one-byte tail.
 expect {
 	bytes = List.repeat(255, 11105)
 	adler32(bytes.take_first(5551)) == 0x56039A8D and

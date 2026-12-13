@@ -153,31 +153,55 @@ at = |items, index| match items.get(index) {
 	Err(_) => crash "page label validated index escaped its arena"
 }
 
+## The first alphabetic cycle ends at Z.
 expect KernelPageLabels.value("", LettersUpper, 26, 32) == Ok("Z")
+
+## The second alphabetic cycle starts with AA.
 expect KernelPageLabels.value("", LettersUpper, 27, 32) == Ok("AA")
+
+## Alphabetic page labels repeat the same letter for the whole cycle.
 expect KernelPageLabels.value("", LettersUpper, 28, 32) == Ok("BB")
+
+## Keep prefixes when repeating lowercase letters.
 expect KernelPageLabels.value("A-", LettersLower, 53, 32) == Ok("A-aaa")
+
+## Preserve a multibyte prefix before a decimal page number.
 expect KernelPageLabels.value("pré-", DecimalArabic, 2, 32) == Ok("pré-2")
+
+## Use subtractive lowercase Roman notation for 49.
 expect KernelPageLabels.value("", RomanLower, 49, 32) == Ok("xlix")
+
+## Roman labels can repeat M beyond 3999.
 expect KernelPageLabels.value("", RomanUpper, 4000, 32) == Ok("MMMM")
+
+## An unnumbered page without a prefix has no reference label.
 expect KernelPageLabels.value("", NoNumber, 1, 32) == Err(EmptyLabel)
+
+## Bound alphabetic repetition before allocating an oversized label.
 expect match KernelPageLabels.value("", LettersUpper, U64.highest, 32) {
 	Err(_) => True
 	Ok(_) => False
 }
+
+## Bound Roman repetition before allocating an oversized label.
 expect match KernelPageLabels.value("", RomanUpper, U64.highest, 32) {
 	Err(_) => True
 	Ok(_) => False
 }
+
+## Default page labels count from one.
 expect {
 	plan = KernelNavigation.LabelPlan.build([], 9, KernelNavigation.standard_limits)?
 	KernelPageLabels.format(plan, 8, 32) == Ok("9")
 }
+
+## Restart decimal numbering after the Roman front matter.
 expect {
 	plan = KernelNavigation.LabelPlan.build([{ prefix: "front-", start_number: 1, start_page: 0, style: RomanLower }, { prefix: "", start_number: 1, start_page: 4, style: DecimalArabic }], 6, KernelNavigation.standard_limits)?
 	KernelPageLabels.format(plan, 5, 32) == Ok("2")
 }
 
+## Only furniture can use a deliberately empty page label.
 expect {
 	labels = KernelNavigation.LabelPlan.build([{ prefix: "", start_number: 1, start_page: 0, style: NoNumber }], 2, KernelNavigation.standard_limits)?
 	KernelPageLabels.format_allow_empty(labels, 1, 128) == Ok("") and KernelPageLabels.format(labels, 1, 128) == Err(EmptyLabel)

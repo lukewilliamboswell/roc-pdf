@@ -124,13 +124,13 @@ Color :: [].{
 	}
 }
 
-# ICC profile IDs preserve their dense index.
+## ICC profile IDs preserve their dense index.
 expect Color.ProfileId.from_index(3).index() == 3
 
-# Color-space IDs preserve their dense index.
+## Color-space IDs preserve their dense index.
 expect Color.SpaceId.from_index(5).index() == 5
 
-# ICC tag signatures remain compact opaque U32 values.
+## ICC tag signatures remain compact opaque U32 values.
 expect Color.TagSignature.from_raw(0x64657363).raw() == 0x64657363
 
 hex_color_message : Str
@@ -143,7 +143,7 @@ hex_pair = |high, low| {
 	Ok(digit(high)? * 16 + digit(low)?)
 }
 
-# A hex literal is the sRGB color of its 8-bit channels.
+## A hex literal is the sRGB color of its 8-bit channels.
 expect {
 	navy : Color.SourceValue
 	navy = "#183454"
@@ -152,5 +152,5 @@ expect {
 	navy == Color.srgb8({ red: 24, green: 52, blue: 84 }) and lower == Color.srgb8({ red: 196, green: 150, blue: 64 })
 }
 
-# Any other spelling is rejected.
+## Any other spelling is rejected.
 expect Color.SourceValue.from_quote("183454").is_err() and Color.SourceValue.from_quote("#18345").is_err() and Color.SourceValue.from_quote("#18345g").is_err() and Color.SourceValue.from_quote("#1834540").is_err()

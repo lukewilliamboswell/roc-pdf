@@ -57,13 +57,13 @@ KernelSrgbProfile :: [].{
 	bytes = profile_bytes
 }
 
-# The packaged profile carries its pinned identity digest and length.
+## The packaged profile carries its pinned identity digest and length.
 expect match KernelSha256.digest(KernelSrgbProfile.bytes) {
 	Err(_) => False
 	Ok(digest) => digest == KernelSrgbProfile.sha256 and KernelSrgbProfile.bytes.len() == KernelSrgbProfile.byte_count
 }
 
-# The packaged profile passes the ICC inspection boundary as sRGB.
+## The packaged profile passes the ICC inspection boundary as sRGB.
 expect {
 	store : Color.Store
 	store = {

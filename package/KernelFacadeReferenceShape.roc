@@ -493,12 +493,14 @@ resolved_label = |runs, label| match label {
 	Label(id) => Label({ physical: list_at(runs, id.index()).runs })
 }
 
+## Locate a multibyte literal by scalar range within the probe bound.
 expect {
 	analysis = KernelUnicode.analyze("pré", KernelUnicode.default_limits)?
 	bounds = cluster_bounds(analysis, { scalars: Semantics.IndexRange.from_start_and_length({ start: 0, length: 3 }), utf8_bytes: Semantics.IndexRange.from_start_and_length({ start: 0, length: 4 }) }, 9)?
 	bounds.range.start() == 0 and bounds.range.length() == 3 and bounds.probes <= 6
 }
 
+## Reject a literal whose byte boundaries disagree with its analysis.
 expect {
 	analysis = KernelUnicode.analyze("pré", KernelUnicode.default_limits)?
 	match cluster_bounds(analysis, { scalars: Semantics.IndexRange.from_start_and_length({ start: 0, length: 3 }), utf8_bytes: Semantics.IndexRange.from_start_and_length({ start: 0, length: 3 }) }, 9) {

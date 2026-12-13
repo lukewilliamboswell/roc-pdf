@@ -2188,6 +2188,7 @@ select_figure_widths = |authoring, content_width, width_at| {
 	$widths
 }
 
+## Store per-figure widths only when a frame differs from the default.
 expect {
 	drawing = Scene.Drawing.empty.rectangle({ bounds: Layout.rect({ x: 0, y: 0, width: 10, height: 10 }), color: Color.srgb8({ blue: 0, green: 0, red: 0 }) })
 	figure = Document.fitted_figure(drawing, { alternative: "A plan", caption: NoCaption, fit: Exact })
@@ -2196,6 +2197,7 @@ expect {
 		select_figure_widths(authoring, 100, |block| if (block == 1) 80 else 100) == [{ width: 100, padding: 0 }, { width: 80, padding: 0 }, { width: 100, padding: 0 }]
 }
 
+## Charge horizontal padding only to figures inside the callout.
 expect {
 	drawing = Scene.Drawing.empty.rectangle({ bounds: Layout.rect({ x: 0, y: 0, width: 10, height: 10 }), color: Color.srgb8({ blue: 0, green: 0, red: 0 }) })
 	figure = Document.fitted_figure(drawing, { alternative: "A plan", caption: NoCaption, fit: Exact })
@@ -2476,16 +2478,18 @@ list_set = |items, index, value| match items.set(index, value) {
 	Ok(updated) => updated
 }
 
+## Titles stay together and headings stay with the next block.
 expect keeps_together(Title) and keeps_with_next(Heading(2)) and !keeps_together(Paragraph)
 
+## List continuation ends at the boundary of the original list.
 expect {
 	authoring = Document.normalize(Document.from_blocks({ contents: [Document.bullets(["One", "Two"]), Document.paragraph("Three")], language: "en-AU", title: "Lists" }))
 	runs = List.repeat(TextBlock({ body: { physical: Semantics.IndexRange.from_start_and_length({ start: 0, length: 1 }) }, label: NoLabel, level: 1 }), 3)
 	continues_list(authoring, runs, 0, 1) and !continues_list(authoring, runs, 1, 1)
 }
 
-# Leaves of one nested list stack without spacing; the paragraph after the
-# outermost list does not.
+## Leaves of one nested list stack without spacing; the paragraph after the
+## outermost list does not.
 expect {
 	item = |text| Document.list_item([Document.paragraph(text)])
 	nested = Document.bullet_list([Document.list_item([Document.paragraph("One"), Document.bullet_list([item("Two")])]), item("Three")])
@@ -2579,9 +2583,9 @@ layout_template = |template, lead_units| {
 	},
 }
 
-# `ScaleToFit` scales a 600 × 900 pt drawing by the largest factor that
-# fits the body frame (in thousandths, rounding the anchor height up); a
-# floor above it and an `Exact` figure are oversize.
+## `ScaleToFit` scales a 600 × 900 pt drawing by the largest factor that
+## fits the body frame (in thousandths, rounding the anchor height up); a
+## floor above it and an `Exact` figure are oversize.
 expect {
 	drawing = Scene.Drawing.empty.rectangle({ bounds: Layout.rect({ x: 0, y: 0, width: 600, height: 900 }), color: Color.srgb8({ blue: 0, green: 0, red: 0 }) })
 	page = { height: Layout.Unit.points(842), width: Layout.Unit.points(595) }
@@ -3033,6 +3037,7 @@ measured_continues_list = |authoring, blocks, index, level| {
 	}
 }
 
+## Keep row positions addressable through the hundredth row.
 expect {
 	authoring = Document.normalize(Document.from_blocks({ contents: [Document.paragraph("Measured paragraph")], language: "en-AU", title: "Geometry" }))
 	input = { blocks: [MeasuredText({ rows: Semantics.IndexRange.from_start_and_length({ start: 0, length: 100 }), size: Layout.Unit.points(11), leading: Layout.Unit.points(14), owner: Semantics.OccurrenceId.from_index(0), level: 0, body_offset: Layout.Unit.points(0), label: NoLabel })], cells: [], table_grids: [], tables: [], group_frames: [], source_frames: [], figure_frames: [] }
@@ -3078,8 +3083,13 @@ measured_header_frame_test = |kind| {
 	Ok(KernelPageLayout.Choice.pages(view.choice).len() == 2 and KernelPageLayout.Choice.lead_bands(view.choice).is_empty() and repeated.len() == 1 and list_at(repeated, 0).page == 1 and list_at(repeated, 0).origin.y == Layout.Unit.points(if (kind == Plain) 79 else 59))
 }
 
+## Measure repeated headers against the plain page frame.
 expect measured_header_frame_test(Plain) == Ok(True)
+
+## Measure repeated headers against the page template.
 expect measured_header_frame_test(Template) == Ok(True)
+
+## Measure repeated headers inside the active page scope.
 expect measured_header_frame_test(Scoped) == Ok(True)
 
 MeasuredRuleStyle : { gap : U64, padding : U64, rule : TableRuleStyle, body_rule : TableRuleStyle, column_rule : TableRuleStyle, frame : TableRuleStyle }

@@ -459,6 +459,7 @@ list_set = |items, index, value| match items.set(index, value) {
 	Err(_) => crash "validated reference-line write escaped"
 }
 
+## A code span in a reference keeps each word together across line breaks.
 expect {
 	authoring = Document.normalize(Document.from_blocks({ title: "Code holds", language: "en", contents: [Document.rich_paragraph([Document.code("pré-2 x")])] }))
 	empty = Semantics.IndexRange.from_start_and_length({ start: 0, length: 0 })

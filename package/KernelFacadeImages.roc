@@ -439,8 +439,8 @@ test_raster = |ordinal, alpha| {
 	}),
 }
 
-# A nonadjacent repeat still belongs to the lowest original ordinal. Two
-# rasters with identical color planes and different alpha never merge.
+## A nonadjacent repeat still belongs to the lowest original ordinal. Two
+## rasters with identical color planes and different alpha never merge.
 expect {
 	sources = { resources: [test_raster(0, [0, 255]), test_raster(1, [0, 255]), test_raster(2, [255, 0]), test_raster(3, [0, 255])] }
 	shared = KernelFacadeImages.share(sources)?
@@ -449,9 +449,9 @@ expect {
 		and shared.work == { candidate_hashes: 0, candidate_bytes_hashed: 0, comparison_bytes: 32, recent_matches: 2, radix_byte_visits: 0 }
 }
 
-# Deliberately place both distinct payloads in one fingerprint bucket. The
-# radix path keeps byte-equal resources in authored order even when the byte
-# ordering of the two distinct alpha planes reverses first-source order.
+## Deliberately place both distinct payloads in one fingerprint bucket. The
+## radix path keeps byte-equal resources in authored order even when the byte
+## ordering of the two distinct alpha planes reverses first-source order.
 expect {
 	sources = { resources: [test_raster(0, [255, 0]), test_raster(1, [0, 255]), test_raster(2, [160, 160]), test_raster(3, [255, 0]), test_raster(4, [0, 255]), test_raster(5, [160, 160])] }
 	shared = share_sources(sources, ForceCollision, Image.Budgets.default, identity_work_limits(Image.Budgets.default))?
@@ -460,8 +460,8 @@ expect {
 		and shared.work.radix_byte_visits > 0
 }
 
-# Malformed lengths never enter byte matching. Validation in the next stage
-# still sees the authored diagnostic ordinal after an earlier duplicate.
+## Malformed lengths never enter byte matching. Validation in the next stage
+## still sees the authored diagnostic ordinal after an earlier duplicate.
 expect {
 	sources = { resources: [test_raster(0, [0, 255]), test_raster(1, [0, 255]), test_raster(2, List.repeat(0, 1024))] }
 	shared = KernelFacadeImages.share(sources)?
@@ -470,8 +470,8 @@ expect {
 		and shared.work.candidate_bytes_hashed == 0
 }
 
-# Reject before reading either over-budget candidate, with its original
-# source ordinal and candidate work dimension intact.
+## Reject before reading either over-budget candidate, with its original
+## source ordinal and candidate work dimension intact.
 expect {
 	a = test_raster(0, [0, 255])
 	repeated = { resources: [a, test_raster(1, [0, 255])] }
@@ -487,8 +487,8 @@ expect {
 	hash_limit and comparison_limit
 }
 
-# Identical JPEG bytes under different orientation policies keep distinct
-# source identities. A nonadjacent twin shares the first source's ID.
+## Identical JPEG bytes under different orientation policies keep distinct
+## source identities. A nonadjacent twin shares the first source's ID.
 expect {
 	jpeg = |ordinal, orientation_policy| {
 		id: Image.Id.from_index(ordinal),
@@ -501,8 +501,8 @@ expect {
 		and shared.work.radix_byte_visits == 0
 }
 
-# Distinct source stamps in the first eight bytes bypass full hashing
-# and exact classification even when the rest of every plane matches.
+## Distinct source stamps in the first eight bytes bypass full hashing
+## and exact classification even when the rest of every plane matches.
 expect {
 	base = List.repeat(0, 64)
 	var $resources = List.with_capacity(64)
@@ -530,9 +530,9 @@ expect {
 		and shared.work.radix_byte_visits == 0
 }
 
-# These otherwise distinct planes vary in a byte outside all three samples.
-# The complete digest and exact equality still resolve a repeat through its
-# first authored ordinal even when it has left the recent window.
+## These otherwise distinct planes vary in a byte outside all three samples.
+## The complete digest and exact equality still resolve a repeat through its
+## first authored ordinal even when it has left the recent window.
 expect {
 	gray = |ordinal, shade| {
 		pixels = list_set(List.repeat(0, 32), 9, shade)
@@ -554,7 +554,7 @@ expect {
 		and low
 }
 
-# A missing first marker after SOI never enters candidate matching.
+## A missing first marker after SOI never enters candidate matching.
 expect {
 	bad_source = |ordinal| {
 		id: Image.Id.from_index(ordinal),
@@ -569,8 +569,8 @@ expect {
 	shared.aliases.is_empty() and shared.work.candidate_bytes_hashed == 0
 }
 
-# The extra lookup has its own allowance. Accept A/B/A even when the two
-# most-recent comparisons have used up the original allowance.
+## The extra lookup has its own allowance. Accept A/B/A even when the two
+## most-recent comparisons have used up the original allowance.
 expect {
 	sources = { resources: [test_raster(0, [0, 255]), test_raster(1, [255, 0]), test_raster(2, [0, 255])] }
 	shared = share_sources(sources, Production, Image.Budgets.default, { max_hash_bytes: 0, max_comparison_bytes: 16 })?
@@ -579,8 +579,8 @@ expect {
 		and shared.work.candidate_hashes == 0
 }
 
-# Two recent JPEGs must not evict a repeatedly placed raster. Raster and
-# JPEG comparisons also have independent work allowances.
+## Two recent JPEGs must not evict a repeatedly placed raster. Raster and
+## JPEG comparisons also have independent work allowances.
 expect {
 	jpeg = |ordinal, end_marker| {
 		id: Image.Id.from_index(ordinal),
@@ -607,8 +607,8 @@ expect {
 		and shared.work.candidate_hashes == 0
 }
 
-# A larger admitted raster can share at its exact comparison budget. The
-# default width and a lower work cap reject in their respective stages.
+## A larger admitted raster can share at its exact comparison budget. The
+## default width and a lower work cap reject in their respective stages.
 expect {
 	width = Image.Budgets.default.max_width + 1
 	length = width.to_u64()

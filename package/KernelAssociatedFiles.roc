@@ -245,6 +245,7 @@ valid_media_type = |mime| {
 	$saw_slash and $part_length != 0
 }
 
+## Both parts of a media type accept at most 127 bytes.
 expect {
 	part = Str.repeat("a", 127)
 	over = Str.repeat("a", 128)

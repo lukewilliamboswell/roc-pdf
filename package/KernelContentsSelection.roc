@@ -319,11 +319,13 @@ test_headings = [
 	{ level: 2, target: Named("outside"), title: "Outside the procedure" },
 ]
 
+## A document-wide scan visits every heading once.
 expect {
 	whole = KernelContentsSelection.select(test_headings, { depth: 2, overrides: [], scope: WholeDocument })?
 	whole.entries.map(|entry| entry.target) == ["procedure", "first", "second", "outside"] and whole.work.heading_visits == 6
 }
 
+## Scoped selection accounts for both heading visits and title overrides.
 expect {
 	{ entries, work } = KernelContentsSelection.select(
 		test_headings,
@@ -335,13 +337,14 @@ expect {
 	] and work == { heading_visits: 10, override_visits: 4 }
 }
 
+## Report the position of an unused title override.
 expect match KernelContentsSelection.select(test_headings, { depth: 1, overrides: [{ target: "outside", title: "Outside" }], scope: Under("procedure") }) {
 	Err(UnusedOverride({ index: 0 })) => True
 	_ => False
 }
 
-# A bounded result keeps its authored prefix and counts every selected
-# heading and override exactly as the unbounded result does.
+## A bounded result keeps its authored prefix and counts every selected
+## heading and override exactly as the unbounded result does.
 expect {
 	options = { depth: 2, overrides: [{ target: "outside", title: "Last" }], scope: WholeDocument }
 	full = KernelContentsSelection.select(test_headings, options)?
@@ -349,6 +352,7 @@ expect {
 	bounded.entries == full.entries.take_first(1) and bounded.selected == full.entries.len() and bounded.work == full.work
 }
 
+## Selection limits preserve the reason and position of a rejection.
 expect {
 	limits = { max_entries: 0, max_title_overrides: 1 }
 	valid = list_at(test_headings, 0)
@@ -368,8 +372,8 @@ many_overrides = |count| {
 	$overrides
 }
 
-# The smallest authored duplicate wins across distinct lexical groups,
-# unless an empty override precedes it.
+## The smallest authored duplicate wins across distinct lexical groups,
+## unless an empty override precedes it.
 expect {
 	options = { depth: 6, overrides: many_overrides(65), scope: WholeDocument }
 	first = list_at(options.overrides, 0)
@@ -383,8 +387,8 @@ expect {
 		and KernelContentsSelection.select([], options) == Err(OverrideLimit({ limit: 64 }))
 }
 
-# Independently counted merge and binary-search visits for authored numeric
-# identifiers keep a fourfold input increase close to linear growth.
+## Independently counted merge and binary-search visits for authored numeric
+## identifiers keep a fourfold input increase close to linear growth.
 expect [(128, 1753), (512, 8342)].all(
 	|(count, visits)| {
 		overrides = many_overrides(count)

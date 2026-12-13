@@ -287,6 +287,7 @@ expect {
 			view.work.clusters == 8 and view.work.occurrences == 3 and view.work.items == 5
 }
 
+## Count script runs in a mixed Hebrew and Latin paragraph.
 expect {
 	source = "אב AV"
 	analysis = KernelUnicode.analyze(source, KernelUnicode.default_limits)?
@@ -297,6 +298,7 @@ expect {
 	}
 }
 
+## Locate unsupported Hebrew combining clusters by scalar index.
 expect {
 	pointed = "שָ"
 	analysis = KernelUnicode.analyze(pointed, KernelUnicode.default_limits)?
@@ -306,6 +308,7 @@ expect {
 	}
 }
 
+## Report an unsupported directional isolate with its source position.
 expect {
 	source = "a\u(2067)ב\u(2069)"
 	analysis = KernelUnicode.analyze(source, KernelUnicode.default_limits)?

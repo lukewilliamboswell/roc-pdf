@@ -897,8 +897,8 @@ test_limits = {
 test_document : List(Document.Inline), List(Document.PageLabelRange) -> Document.NormalizedAuthoring
 test_document = |inlines, labels| Document.normalize(Document.from_blocks({ contents: [Document.rich_paragraph(inlines), Document.page_break, Document.destination_paragraph({ name: "end", text: "Destination" })], language: "en", title: "References" }).with_page_labels(labels))
 
-# Public authoring reaches committed geometry, exact semantic Unicode and
-# coalesced final text pieces with a one-way physical-page resolution.
+## Public authoring reaches committed geometry, exact semantic Unicode and
+## coalesced final text pieces with a one-way physical-page resolution.
 expect {
 	font = test_font({})?
 	authoring = test_document([Document.plain_text("See "), Document.page_reference({ destination: "end", width: 24 }), Document.plain_text(" now")], [])
@@ -912,8 +912,8 @@ expect {
 		and view.work.positioned_pieces == 4
 }
 
-# A reference-only body and configured page labels remain source-free
-# until finalization. Exact Roman label Unicode is searchable final text.
+## A reference-only body and configured page labels remain source-free
+## until finalization. Exact Roman label Unicode is searchable final text.
 expect {
 	font = test_font({})?
 	labels = [{ prefix: "", start_page: 0, start_number: 3, style: RomanLower }]
@@ -926,8 +926,8 @@ expect {
 		and KernelFacadeText.Plan.text(view.text).runs.len() == 2
 }
 
-# Unknown targets, an empty configured label, exact width overflow and
-# formatter byte bounds all reject before a final text plan is returned.
+## Unknown targets, an empty configured label, exact width overflow and
+## formatter byte bounds all reject before a final text plan is returned.
 expect {
 	font = test_font({})?
 	build = |authoring, limits| KernelFacadeReferences.Plan.build(authoring, Single(font), Theme.default, { width: 595, height: 842 }, NoFlowTemplate, limits)
@@ -950,9 +950,9 @@ expect {
 	unknown and empty and overflow and budget
 }
 
-# Introducing a face used only by a resolved reference can shift the dense
-# instance id of an existing literal. Literal mapping follows occurrence,
-# source and glyph facts while final font instances retain their new ids.
+## Introducing a face used only by a resolved reference can shift the dense
+## instance id of an existing literal. Literal mapping follows occurrence,
+## source and glyph facts while final font instances retain their new ids.
 expect {
 	font = test_font({})?
 	faces = [Font.FaceId.from_index(0), Font.FaceId.from_index(1), Font.FaceId.from_index(2)]
@@ -965,9 +965,9 @@ expect {
 	KernelFacadeText.Plan.text(view.text).runs.map(|run| run.instance.index()) == [1, 2, 0]
 }
 
-# The fixed final store has the same dense indexes and glyphs as a fresh
-# final shape. The label uses the same canonical Unicode source as a
-# literal, but introduces an earlier face through the strong role.
+## The fixed final store has the same dense indexes and glyphs as a fresh
+## final shape. The label uses the same canonical Unicode source as a
+## literal, but introduces an earlier face through the strong role.
 expect {
 	font = test_font({})?
 	faces = [Font.FaceId.from_index(0), Font.FaceId.from_index(1), Font.FaceId.from_index(2)]
@@ -1029,8 +1029,8 @@ projection_moves_past_label = |measured, final| {
 	Ok(invalid_run == Err(InvalidMapping({ item: in_range })) and invalid_cluster == Err(InvalidMapping({ item: measured.store.clusters.len() })))
 }
 
-# Start, center and end align inside distinct reserved slots. The following
-# slot's origin depends on the reserved advance, never the label's width.
+## Start, center and end align inside distinct reserved slots. The following
+## slot's origin depends on the reserved advance, never the label's width.
 expect {
 	font = test_font({})?
 	authoring = test_document(
@@ -1052,8 +1052,8 @@ expect {
 		and list_at(placements, 2).origin.x.raw() == left + 48000 + 24000 - advance
 }
 
-# An authored break after a reference reaches the emitted-run handoff as
-# explicit owned replacement evidence, without changing exact label source.
+## An authored break after a reference reaches the emitted-run handoff as
+## explicit owned replacement evidence, without changing exact label source.
 expect {
 	font = test_font({})?
 	authoring = test_document([Document.page_reference({ destination: "end", width: 24 }), Document.line_break, Document.page_reference({ destination: "end", width: 24 })], [])
@@ -1071,8 +1071,8 @@ expect {
 		and view.work.separator_run_visits == runs.len() and view.work.separator_override_writes == 1
 }
 
-# The final accepted pass and its work can use the last permitted unit.
-# A lower limit produces a located failure for the exhausted dimension.
+## The final accepted pass and its work can use the last permitted unit.
+## A lower limit produces a located failure for the exhausted dimension.
 expect {
 	font = test_font({})?
 	authoring = test_document([Document.plain_text("The destination is on page "), Document.flow_page_reference({ destination: "end" })], [])
@@ -1098,6 +1098,7 @@ expect {
 		and work.shape_metric_reads == "The destination is on page ".count_utf8_bytes() + "Destination".count_utf8_bytes() + work.resolved_label_bytes
 }
 
+## Account for reference state without wrapping the unit count.
 expect {
 	reserve_state_units(8, 2, 4) == Ok(0)
 		and reserve_state_units(7, 2, 4) == Err(TooManyStateUnits)

@@ -1903,6 +1903,7 @@ transparent_group = |kind| match kind {
 	_ => False
 }
 
+## Nested groups keep the semantic parents established during authoring.
 expect {
 	leaf = Document.paragraph("Body")
 	body = Document.scoped({}, [Document.division([Document.scoped({}, [leaf])]), leaf])
@@ -3486,6 +3487,7 @@ cell_identifier = |ordinal| {
 	}
 }
 
+## Cell identifiers remain distinct beyond the padded decimal range.
 expect cell_identifier(0) == "c000001" and
 	cell_identifier(999998) == "c999999" and
 		cell_identifier(999999) == "d00000000000000999999" and
@@ -3778,8 +3780,8 @@ test_authoring = {
 	templates: NoTemplates,
 }
 
-# Facade semantics are planned before layout, with a PDF 2.0 Title and a
-# proper L -> LI -> (Lbl, LBody) hierarchy in explicit reading order.
+## Facade semantics are planned before layout, with a PDF 2.0 Title and a
+## proper L -> LI -> (Lbl, LBody) hierarchy in explicit reading order.
 expect {
 	plan = KernelFacadeSemantics.Plan.build(test_authoring, test_limits)?
 	text_plan = KernelFacadeSemantics.Plan.preliminary(plan)
@@ -3801,8 +3803,8 @@ expect {
 						work.node_writes == 11 and work.occurrence_writes == 7 and work.content_writes == 17 and work.lists == 1 and work.list_items == 2
 }
 
-# Generated list labels retain an explicit source-to-presentation fact, and
-# repeated bullets share one immutable Unicode source analysis.
+## Generated list labels retain an explicit source-to-presentation fact, and
+## repeated bullets share one immutable Unicode source analysis.
 expect {
 	plan = KernelFacadeSemantics.Plan.build(test_authoring, test_limits)?
 	text_plan = KernelFacadeSemantics.Plan.preliminary(plan)
@@ -3823,16 +3825,19 @@ expect {
 	KernelFacadeSources.Plan.sources(source_plan).len() == 6 and store.text_properties.len() == 2 and labels_share_source and generated
 }
 
+## Reject a document with an empty language.
 expect match KernelFacadeSemantics.Plan.build({ ..test_authoring, language: "" }, test_limits) {
 	Err(EmptyLanguage) => True
 	_ => False
 }
 
+## Reject a document with an empty metadata title.
 expect match KernelFacadeSemantics.Plan.build({ ..test_authoring, metadata_title: "" }, test_limits) {
 	Err(EmptyMetadataTitle) => True
 	_ => False
 }
 
+## Locate an invalid list item at its source block.
 expect {
 	bad_blocks = [{ kind: Bullet({ item: 1, list: 0 }), parent: 0, text: "Orphan" }]
 	match KernelFacadeSemantics.Plan.build({ ..test_authoring, blocks: bad_blocks }, test_limits) {
@@ -3841,6 +3846,7 @@ expect {
 	}
 }
 
+## Report the block and level of a heading beyond H6.
 expect {
 	bad_blocks = [{ kind: Heading(7), parent: 0, text: "Too deep" }]
 	match KernelFacadeSemantics.Plan.build({ ..test_authoring, blocks: bad_blocks }, test_limits) {
@@ -3849,8 +3855,8 @@ expect {
 	}
 }
 
-# A heading may rise any number of levels but descend only one at a time;
-# destination headings take part, and the first heading has no predecessor.
+## A heading may rise any number of levels but descend only one at a time;
+## destination headings take part, and the first heading has no predecessor.
 expect {
 	skipped = [
 		{ kind: Heading(1), parent: 0, text: "Summary" },
@@ -3866,8 +3872,8 @@ expect {
 	check_heading_progression(skipped) == Err(HeadingSkip({ block: 2, previous: 0 })) and check_heading_progression(stepped) == Ok({})
 }
 
-# The first node crossing is rejected before its planned node/content buffers
-# are appended.
+## The first node crossing is rejected before its planned node/content buffers
+## are appended.
 expect {
 	limits = KernelFacadeSemantics.Limits.make({
 		max_container_depth: 4,
@@ -3904,8 +3910,8 @@ nested_authoring = {
 	],
 }
 
-# Containers allocate their nodes in authored preorder and own contiguous
-# child spans: Document -> [Title, Sect], Sect -> [H1, P, Div], Div -> [L].
+## Containers allocate their nodes in authored preorder and own contiguous
+## child spans: Document -> [Title, Sect], Sect -> [H1, P, Div], Div -> [L].
 expect {
 	plan = KernelFacadeSemantics.Plan.build(nested_authoring, test_limits)?
 	store = KernelSemantics.Plan.store(KernelTextSemantics.Plan.semantics(KernelFacadeSemantics.Plan.preliminary(plan)))
@@ -3935,8 +3941,8 @@ expect {
 						work.container_nodes == 2 and work.node_writes == 13
 }
 
-# Nesting beyond the container depth bound and empty containers are stable
-# rejections before any store is built.
+## Nesting beyond the container depth bound and empty containers are stable
+## rejections before any store is built.
 expect {
 	deep = { ..nested_authoring, groups: nested_authoring.groups.map(|group| { ..group, depth: group.depth + 1 }) }
 	empty = {
@@ -3961,10 +3967,10 @@ expect {
 rich_authoring : List(Document.Inline) -> Document.NormalizedAuthoring
 rich_authoring = |inlines| Document.normalize(Document.from_blocks({ contents: [Document.rich_paragraph(inlines)], language: "en-AU", title: "Rich" }))
 
-# A rich paragraph plans one `P`, one node per inline element in preorder,
-# and one occurrence per text leaf over an exact sub-range of its single
-# interned source; every node owns one contiguous spine span in authored
-# order, and an inline language becomes the leaf occurrence's language.
+## A rich paragraph plans one `P`, one node per inline element in preorder,
+## and one occurrence per text leaf over an exact sub-range of its single
+## interned source; every node owns one contiguous spine span in authored
+## order, and an inline language becomes the leaf occurrence's language.
 expect {
 	authoring = rich_authoring([
 		Document.plain_text("Ab "),
@@ -4013,7 +4019,7 @@ expect {
 		)
 }
 
-# Inline rejections name the paragraph block and the inline's arena index.
+## Inline rejections name the paragraph block and the inline's arena index.
 expect {
 	empty = KernelFacadeSemantics.Plan.build(rich_authoring([Document.plain_text("a"), Document.strong([])]), test_limits)
 	nested = KernelFacadeSemantics.Plan.build(rich_authoring([Document.inline_link([Document.inline_link([Document.plain_text("b")], "https://example.org")], "https://example.org")]), test_limits)
@@ -4027,8 +4033,8 @@ expect {
 	}
 }
 
-# A sibling starts on the previous link's exclusive boundary. Nested
-# rejection also works after leading text, and still follows empty-link checks.
+## A sibling starts on the previous link's exclusive boundary. Nested
+## rejection also works after leading text, and still follows empty-link checks.
 expect {
 	link = |contents| Document.inline_link(contents, "https://example.org")
 	text = Document.plain_text("A")
@@ -4066,11 +4072,11 @@ table_authoring = Document.normalize(
 	}),
 )
 
-# A table plans `Table > (Caption > P, THead, TBody)` in preorder with one
-# `TR` per row and one `TH`/`TD` per cell. Every cell has an element
-# identifier in cell order. The Value header includes its preceding
-# same-row header, and the A header names the preceding Key column header.
-# Data cells retain their column headers followed by their row headers.
+## A table plans `Table > (Caption > P, THead, TBody)` in preorder with one
+## `TR` per row and one `TH`/`TD` per cell. Every cell has an element
+## identifier in cell order. The Value header includes its preceding
+## same-row header, and the A header names the preceding Key column header.
+## Data cells retain their column headers followed by their row headers.
 expect {
 	limits = KernelFacadeSemantics.Limits.make({ ..test_limits_record, max_nodes: 64, max_content_spine: 64, semantics: KernelSemantics.Limits.make({ max_attributes: 32, max_content_spine: 64, max_fragments: 0, max_namespaces: 1, max_nodes: 64, max_occurrences: 12, max_semantic_depth: 16 }) })
 	plan = KernelFacadeSemantics.Plan.build(table_authoring, limits)?
@@ -4086,8 +4092,8 @@ expect {
 		and work.tables == 1 and work.table_cells == 5 and work.header_association_edges == 6
 }
 
-# Three Column headers in one column need five attributes and three edges.
-# The third cell crosses the aggregate at seven without storing its edges.
+## Three Column headers in one column need five attributes and three edges.
+## The third cell crosses the aggregate at seven without storing its edges.
 expect {
 	header = Document.row([Document.header_cell(Column, [Document.plain_text("Header")])])
 	table = Document.table({ body_rows: [header, header, header], caption: NoCaption, columns: [{ align: Start, width: Content }], footer_rows: [], header_rows: [], row_split: KeepRows })
@@ -4107,8 +4113,8 @@ expect {
 	accepts and rejects
 }
 
-# A header that covers three columns spends a single edge on a spanning
-# cell. The first table’s attributes count against the following table.
+## A header that covers three columns spends a single edge on a spanning
+## cell. The first table’s attributes count against the following table.
 expect {
 	heading = Document.header_cell(Column, [Document.plain_text("Header")]).spanning(3)
 	target = Document.cell([Document.plain_text("Body")]).spanning(3)
@@ -4131,7 +4137,7 @@ expect {
 	accepts and rejects
 }
 
-# Table rejections name the table, the row, or the cell.
+## Table rejections name the table, the row, or the cell.
 expect {
 	limits = KernelFacadeSemantics.Limits.make({ ..test_limits_record, max_nodes: 64, max_content_spine: 64 })
 	table = |spec| Document.normalize(Document.from_blocks({ contents: [Document.table(spec)], language: "en-AU", title: "Table" }))
@@ -4147,8 +4153,8 @@ expect {
 	}
 }
 
-# Source text is interned once; logical line occurrences carry exact ranges,
-# while blank lines have explicit owners and the one Code node owns ActualText.
+## Source text is interned once; logical line occurrences carry exact ranges,
+## while blank lines have explicit owners and the one Code node owns ActualText.
 expect {
 	authoring = Document.normalize(Document.from_blocks({ contents: [Document.source_block({ text: "a\r\n\t\n\n", face: Face(Font.FaceId.from_index(0)) })], language: "en", title: "Source" }))
 	limits = KernelFacadeSemantics.Limits.make({ ..test_limits_record, semantics: KernelSemantics.Limits.make({ max_attributes: 4, max_content_spine: 32, max_fragments: 0, max_namespaces: 2, max_nodes: 16, max_occurrences: 12, max_semantic_depth: 8 }) })
@@ -4163,8 +4169,8 @@ expect {
 	store.nodes.len() == 3 and list_at(store.nodes, 1).role.local_name == "P" and list_at(store.nodes, 2).role.local_name == "Code" and store.text_properties == [ActualText("a\n    \n\n")] and store.text_sources == [{ unicode: "a\n    \n\n" }] and store.occurrences.len() == 2 and ranges and KernelFacadeSemantics.Plan.block_ownership(plan).len() == 4
 }
 
-# All-empty and all-blank sources retain their semantic block and visual
-# rows without inventing an occurrence or a source containing a space.
+## All-empty and all-blank sources retain their semantic block and visual
+## rows without inventing an occurrence or a source containing a space.
 expect {
 	limits = KernelFacadeSemantics.Limits.make({ ..test_limits_record, semantics: KernelSemantics.Limits.make({ max_attributes: 4, max_content_spine: 32, max_fragments: 0, max_namespaces: 2, max_nodes: 16, max_occurrences: 12, max_semantic_depth: 8 }) })
 	check = |text, lines| {
@@ -4180,8 +4186,8 @@ expect {
 	check("", 1) and check("\n\n", 3)
 }
 
-# Distinct source placements keep dense adjacent line spans and distinct
-# owners even when their canonical text shares one Unicode source analysis.
+## Distinct source placements keep dense adjacent line spans and distinct
+## owners even when their canonical text shares one Unicode source analysis.
 expect {
 	authoring = Document.normalize(Document.from_blocks({ contents: [Document.source_block({ text: "a\nb", face: Face(Font.FaceId.from_index(0)) }), Document.source_block({ text: "a\nb", face: Face(Font.FaceId.from_index(1)), size: 10, leading: 14 })], language: "en", title: "Repeated source" }))
 	limits = KernelFacadeSemantics.Limits.make({ ..test_limits_record, semantics: KernelSemantics.Limits.make({ max_attributes: 4, max_content_spine: 32, max_fragments: 0, max_namespaces: 2, max_nodes: 16, max_occurrences: 12, max_semantic_depth: 8 }) })
@@ -4198,9 +4204,9 @@ expect {
 	first.group != second.group and first.face != second.face and first.lines.start() == 0 and first.lines.length() == 2 and second.lines.start() == 2 and second.lines.length() == 2 and authoring.source_lines.len() == 4 and store.text_sources == [{ unicode: "a\nb" }] and store.nodes.len() == 5 and store.occurrences.len() == 4 and ranges == [(0, 0, 1), (0, 2, 1), (0, 0, 1), (0, 2, 1)]
 }
 
-# Symbolic leaves preserve authored semantic identities and exact literal
-# chunks. No Unicode source joins across a reference, including combining
-# marks authored on either side of the atom.
+## Symbolic leaves preserve authored semantic identities and exact literal
+## chunks. No Unicode source joins across a reference, including combining
+## marks authored on either side of the atom.
 expect {
 	authoring = rich_authoring([
 		Document.plain_text("é"),
@@ -4221,9 +4227,9 @@ expect {
 		and store.nodes.map(|node| node.role.local_name) == ["Document", "P", "Strong"]
 }
 
-# A reference-only paragraph has a real semantic leaf but no literal source
-# or shaping request. An authored break following it is an explicit
-# ActualText separator; exact reference Unicode remains the number alone.
+## A reference-only paragraph has a real semantic leaf but no literal source
+## or shaping request. An authored break following it is an explicit
+## ActualText separator; exact reference Unicode remains the number alone.
 expect {
 	authoring = rich_authoring([
 		Document.page_reference({ destination: "end", width: 24, numbering: PageLabel }),
@@ -4241,8 +4247,8 @@ expect {
 		and store.occurrences.map(|occurrence| occurrence.text_properties.length()) == [1, 0]
 }
 
-# Ordinary preliminary plans cannot contain unresolved reference leaves.
-# Invalid width/name and missing or empty final labels reject atomically.
+## Ordinary preliminary plans cannot contain unresolved reference leaves.
+## Invalid width/name and missing or empty final labels reject atomically.
 expect {
 	authoring = rich_authoring([Document.page_reference({ destination: "end", width: 24 })])
 	symbolic = KernelFacadeSemantics.Symbolic.build(authoring, test_limits)?
@@ -4269,8 +4275,8 @@ expect {
 	ordinary and missing and empty and bad_width and bad_name
 }
 
-# Adjacent symbolic leaves remain independent, while final equal strings
-# intern to the same source as an existing literal without reanalysis.
+## Adjacent symbolic leaves remain independent, while final equal strings
+## intern to the same source as an existing literal without reanalysis.
 expect {
 	authoring = rich_authoring([Document.plain_text("1"), Document.page_reference({ destination: "a", width: 24 }), Document.page_reference({ destination: "b", width: 24 })])
 	symbolic = KernelFacadeSemantics.Symbolic.build(authoring, test_limits)?
@@ -4280,9 +4286,9 @@ expect {
 		and KernelFacadeSources.Plan.work(KernelFacadeSemantics.Plan.sources(plan)).unique_source_scalars == 1
 }
 
-# Content cells and generated list labels retain the same semantic spine
-# around symbolic leaves; source cursors count literal chunks rather than
-# mandatory segments when a cell contains multiple references.
+## Content cells and generated list labels retain the same semantic spine
+## around symbolic leaves; source cursors count literal chunks rather than
+## mandatory segments when a cell contains multiple references.
 expect {
 	authoring = Document.normalize(
 		Document.from_blocks({
@@ -4310,6 +4316,7 @@ expect {
 		and store.occurrences.len() == 5
 }
 
+## A page reference reserves an occurrence between a list label and body text.
 expect {
 	authoring = Document.normalize(
 		Document.from_blocks({

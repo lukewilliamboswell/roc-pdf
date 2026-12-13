@@ -137,36 +137,43 @@ list_at = |items, index| match items.get(index) {
 test_limits : KernelSourceText.Limits
 test_limits = { max_input_bytes: 4096, max_lines: 100, max_output_bytes: 8192 }
 
+## Expand tabs and normalize CRLF while preserving blank lines.
 expect match KernelSourceText.prepare("\tα\r\n\n  x  \n", ExpandTo(4), test_limits) {
 	Ok(prepared) => prepared.text == "    α\n\n  x  \n" and prepared.lines.len() == 4 and list_at(prepared.lines, 1).scalars.length() == 0 and list_at(prepared.lines, 2).scalars.length() == 5 and prepared.work.tab_spaces == 4
 	Err(_) => False
 }
 
+## An empty code block still has one empty line.
 expect match KernelSourceText.prepare("", ExpandTo(4), test_limits) {
 	Ok(prepared) => prepared.text.is_empty() and prepared.lines.len() == 1 and list_at(prepared.lines, 0).utf8_bytes.length() == 0
 	Err(_) => False
 }
 
+## Locate a bare carriage return at its byte offset.
 expect match KernelSourceText.prepare("a\rb", ExpandTo(4), test_limits) {
 	Err(BareCarriageReturn({ byte: 1 })) => True
 	_ => False
 }
 
+## Report the original tab offset when tabs are forbidden.
 expect match KernelSourceText.prepare("a\t", RejectTabs, test_limits) {
 	Err(TabRejected({ byte: 1 })) => True
 	_ => False
 }
 
+## Reject zero-width tab stops.
 expect match KernelSourceText.prepare("\t", ExpandTo(0), test_limits) {
 	Err(InvalidTabWidth) => True
 	_ => False
 }
 
+## Charge expanded tabs against the output byte limit.
 expect match KernelSourceText.prepare("\t", ExpandTo(4), { ..test_limits, max_output_bytes: 3 }) {
 	Err(LimitExceeded({ attempted: 4, dimension: OutputBytes, limit: 3 })) => True
 	_ => False
 }
 
+## A final newline consumes another line of the source budget.
 expect match KernelSourceText.prepare("a\n", ExpandTo(4), { ..test_limits, max_lines: 1 }) {
 	Err(LimitExceeded({ attempted: 2, dimension: Lines, limit: 1 })) => True
 	_ => False
@@ -223,6 +230,7 @@ validate_foregrounds = |text, ranges| {
 	Ok({})
 }
 
+## Remap foreground spans through tab expansion and line normalization.
 expect {
 	red = Color.srgb8({ red: 255, green: 0, blue: 0 })
 	ranges = [{ start: 0, end: 1, color: red }, { start: 1, end: 3, color: red }, { start: 3, end: 5, color: red }]
@@ -232,11 +240,13 @@ expect {
 	}
 }
 
+## Charge each foreground span to the budget.
 expect match KernelSourceText.prepare_foregrounds("ab", ExpandTo(4), test_limits, [{ start: 0, end: 1, color: Color.srgb8({ red: 0, green: 0, blue: 0 }) }, { start: 1, end: 2, color: Color.srgb8({ red: 0, green: 0, blue: 0 }) }], 1) {
 	Err(LimitExceeded({ attempted: 2, dimension: Foregrounds, limit: 1 })) => True
 	_ => False
 }
 
+## Reject foreground ranges that divide a CRLF pair.
 expect match KernelSourceText.prepare_foregrounds("a\r\nb", ExpandTo(4), test_limits, [{ start: 0, end: 2, color: Color.srgb8({ red: 0, green: 0, blue: 0 }) }], 1) {
 	Err(ForegroundRange({ range: 0, byte: 2, reason: ClusterBoundary })) => True
 	_ => False

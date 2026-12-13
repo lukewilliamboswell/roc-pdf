@@ -270,41 +270,42 @@ Layout :: [].{
 	]
 }
 
-# The fixed-point scale is exactly 1,000 units per point.
+## The fixed-point scale is exactly 1,000 units per point.
 expect Layout.Unit.units_per_point == 1000
 
-# Opaque layout units preserve signed raw values.
+## Opaque layout units preserve signed raw values.
 expect Layout.Unit.from_raw(-25).raw() == -25
 
-# Units order by their raw value, and a bare literal compares as points.
+## Units order by their raw value, and a bare literal compares as points.
 expect {
 	half : Layout.Unit
 	half = 0.5
 	Layout.Unit.millipoints(499) < half and half <= 0.5 and half > 0 and half >= Layout.Unit.millipoints(500) and !(Layout.Unit.from_raw(-1) >= 0)
 }
 
-# Layout component IDs preserve their dense index.
+## Layout component IDs preserve their dense index.
 expect Layout.ComponentId.from_index(3).index() == 3
 
-# Reference state IDs preserve their dense index.
+## Reference state IDs preserve their dense index.
 expect Layout.ReferenceStateId.from_index(9).index() == 9
 
-# Exact layout cache identities remain compact dense IDs.
+## Exact layout cache identities remain compact dense IDs.
 expect Layout.ResourceStateId.from_index(11).index() == 11
 
-# Nested public type modules construct opaque layout units directly.
+## Nested public type modules construct opaque layout units directly.
 expect Layout.Unit.from_raw(25).raw() == 25
 
-# Nested public type modules construct opaque component IDs directly.
+## Nested public type modules construct opaque component IDs directly.
 expect Layout.ComponentId.from_index(12).index() == 12
 
-# A bare literal is points, stored exactly in millipoints.
+## A bare literal is points, stored exactly in millipoints.
 expect {
 	size : Layout.Unit
 	size = 12.5
 	size.raw() == 12500
 }
 
+## Interpret fractional layout literals in points at millipoint precision.
 expect {
 	fine : Layout.Unit
 	fine = -0.25

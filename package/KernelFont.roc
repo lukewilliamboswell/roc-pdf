@@ -708,11 +708,22 @@ classify_serif = |{ family_class, panose_family, panose_serif }| {
 	}
 }
 
+## Absent family and PANOSE data leave serif style unclassified.
 expect classify_serif({ family_class: 0, panose_family: 0, panose_serif: 0 }) == Unclassified
+
+## A Latin PANOSE family alone gives no serif style.
 expect classify_serif({ family_class: 0, panose_family: 2, panose_serif: 0 }) == Unclassified
+
+## Family class 7 indicates serifs even without PANOSE data.
 expect classify_serif({ family_class: 7, panose_family: 0, panose_serif: 0 }) == Serif
+
+## PANOSE style 2 identifies a serif face.
 expect classify_serif({ family_class: 0, panose_family: 2, panose_serif: 2 }) == Serif
+
+## PANOSE style 11 identifies a sans serif face.
 expect classify_serif({ family_class: 0, panose_family: 2, panose_serif: 11 }) == NonSerif
+
+## Contradictory family and PANOSE values leave serif style unclassified.
 expect classify_serif({ family_class: 8, panose_family: 2, panose_serif: 2 }) == Unclassified
 
 inspect_post : List(U8), KernelFont.Table -> Try({ italic_angle : I32, fixed_pitch : U32 }, KernelFont.Error)
@@ -735,10 +746,19 @@ has_consistent_style = |{ mac_style, fs_selection }| {
 		!(fs_selection.bitwise_and(64) != 0 and (bold or italic))
 }
 
+## A regular face needs neither bold nor italic in macStyle.
 expect has_consistent_style({ mac_style: 0, fs_selection: 64 })
+
+## Bold italic matches when both style fields agree.
 expect has_consistent_style({ mac_style: 3, fs_selection: 33 })
+
+## Reject italic selection on a face with no italic macStyle bit.
 expect !has_consistent_style({ mac_style: 0, fs_selection: 1 })
+
+## A bold face cannot also claim regular selection.
 expect !has_consistent_style({ mac_style: 1, fs_selection: 32 + 64 })
+
+## Reject an italic macStyle bit without italic selection.
 expect !has_consistent_style({ mac_style: 2, fs_selection: 0 })
 
 inspect_names : List(U8), KernelFont.Table -> Try(KernelFont.Names, KernelFont.Error)
@@ -1166,8 +1186,8 @@ glyph_at_cmap_record = |bytes, cmap, glyph_count, index, scalar| match cmap {
 	}
 }
 
-# One forward walk over ascending scalars resolves gaps, record boundaries, and
-# scalars past the last record exactly as a scan from the first record does.
+## One forward walk over ascending scalars resolves gaps, record boundaries, and
+## scalars past the last record exactly as a scan from the first record does.
 expect {
 	walk : KernelFont.Cmap, List(U32) -> List([None, Some(U32)])
 	walk = |cmap, scalars| {
@@ -1357,41 +1377,49 @@ tag_post = 0x706f7374
 sfnt_checksum : U32
 sfnt_checksum = 0xb1b0afba
 
-# Unsupported program signatures are rejected before table parsing.
+## Unsupported program signatures are rejected before table parsing.
 expect match KernelFont.inspect([0x4f, 0x54, 0x54, 0x4f, 0, 0, 0, 0, 0, 0, 0, 0], KernelFont.Limits.make({ max_bytes: 12, max_cmap_mappings: 0, max_glyphs: 0, max_tables: 0 })) {
 	Err(UnsupportedFontProgram(0x4f54544f)) => True
 	_ => False
 }
 
-# The byte budget rejects before inspecting an attacker-controlled header.
+## The byte budget rejects before inspecting an attacker-controlled header.
 expect match KernelFont.inspect([0, 1, 0, 0], KernelFont.Limits.make({ max_bytes: 3, max_cmap_mappings: 0, max_glyphs: 0, max_tables: 0 })) {
 	Err(LimitExceeded({ attempted: 4, dimension: FontBytes, limit: 3 })) => True
 	_ => False
 }
 
-# A one-point simple glyph whose packed flag omits both coordinates is valid.
+## A one-point simple glyph whose packed flag omits both coordinates is valid.
 expect validate_simple_glyph([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x31], 0, 15, 1, 0, 0) == Ok({})
 
-# Reserved simple-glyph flag bits are rejected within the glyph span.
+## Reserved simple-glyph flag bits are rejected within the glyph span.
 expect match validate_simple_glyph([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x80], 0, 15, 1, 7, 22) {
 	Err(InvalidGlyph({ glyph: 7, offset: 22 })) => True
 	_ => False
 }
 
-# Composite closure is acyclic and its actual depth fits maxp's declaration.
+## Composite closure is acyclic and its actual depth fits maxp's declaration.
 expect validate_component_graph([{ child: 0, component_offset: 10, parent: 1 }, { child: 1, component_offset: 20, parent: 2 }], 3, 2) == Ok({ edge_visits: 2 })
 
+## Reject a cycle in the composite glyph graph.
 expect match validate_component_graph([{ child: 1, component_offset: 10, parent: 0 }, { child: 0, component_offset: 20, parent: 1 }], 2, 2) {
 	Err(CompositeCycle) => True
 	_ => False
 }
 
-# Name parsing rejects malformed surrogate structure and PostScript delimiters.
+## Name parsing rejects malformed surrogate structure and PostScript delimiters.
 expect valid_utf16be([0xd8, 0x00, 0xdc, 0x00], { length: 4, offset: 0 })
+
+## A high surrogate requires a matching low surrogate.
 expect !valid_utf16be([0xd8, 0x00, 0x00, 0x41], { length: 4, offset: 0 })
+
+## Accept a plain ASCII PostScript name encoded in UTF-16BE.
 expect valid_postscript_utf16be([0x00, 0x46, 0x00, 0x6f, 0x00, 0x6e, 0x00, 0x74], { length: 8, offset: 0 })
+
+## Reject a slash in a PostScript name.
 expect !valid_postscript_utf16be([0x00, 0x46, 0x00, 0x2f, 0x00, 0x31], { length: 6, offset: 0 })
 
+## Report the actual and declared component depths on a mismatch.
 expect match validate_component_graph([{ child: 0, component_offset: 10, parent: 1 }, { child: 1, component_offset: 20, parent: 2 }], 3, 1) {
 	Err(CompositeDepthMismatch({ actual: 2, declared: 1 })) => True
 	_ => False
@@ -1418,20 +1446,20 @@ append_u32 = |bytes, value| bytes
 single_table_limits : KernelFont.Limits
 single_table_limits = KernelFont.Limits.make({ max_bytes: 28, max_cmap_mappings: 0, max_glyphs: 0, max_tables: 1 })
 
-# A table record starting past end-of-font is rejected before any table byte is
-# read. Regression for the unsigned `bytes.len() - offset` bound, which wrapped
-# to a huge value and let the range pass validation; the checksum walk then read
-# outside the font. This is the atomic twin of the retained field reproduction
-# `tests/assets/FontTableRangeOverflow-FuzzSeed.ttf`, whose first table record
-# declares offset 1908 in a 316-byte font.
+## A table record starting past end-of-font is rejected before any table byte is
+## read. Regression for the unsigned `bytes.len() - offset` bound, which wrapped
+## to a huge value and let the range pass validation; the checksum walk then read
+## outside the font. This is the atomic twin of the retained field reproduction
+## `tests/assets/FontTableRangeOverflow-FuzzSeed.ttf`, whose first table record
+## declares offset 1908 in a 316-byte font.
 expect match KernelFont.inspect(single_table_font(0x40, 4), single_table_limits) {
 	Err(InvalidTableRange({ length: 4, offset: 0x40, tag: 0x636d6170 })) => True
 	_ => False
 }
 
-# The exact end-of-font boundary stays legal, so the overflow guard cannot be
-# tightened into rejecting a zero-length table that ends the font. This record
-# clears the range check and fails later on the whole-font checksum instead.
+## The exact end-of-font boundary stays legal, so the overflow guard cannot be
+## tightened into rejecting a zero-length table that ends the font. This record
+## clears the range check and fails later on the whole-font checksum instead.
 expect match KernelFont.inspect(single_table_font(28, 0), single_table_limits) {
 	Err(FontChecksumMismatch({ actual: 0x636f619c })) => True
 	_ => False
@@ -1460,9 +1488,9 @@ name_table_fixture = |records, strings| {
 append_u16 : U16, List(U8) -> List(U8)
 append_u16 = |value, bytes| bytes.append((value // 256).to_u8_wrap()).append((value % 256).to_u8_wrap())
 
-# Macintosh-platform names are 8-bit strings: an odd length is legal and
-# the Windows UTF-16BE records still select the family, full, and
-# PostScript names (IBM Plex and JetBrains Mono ship such records).
+## Macintosh-platform names are 8-bit strings: an odd length is legal and
+## the Windows UTF-16BE records still select the family, full, and
+## PostScript names (IBM Plex and JetBrains Mono ship such records).
 expect {
 	bytes = name_table_fixture([[1, 0, 0, 1, 3, 0], [3, 1, 0x0409, 1, 2, 3], [3, 1, 0x0409, 4, 2, 3], [3, 1, 0x0409, 6, 2, 3]], ['F', 'o', 'o', 0, 'F'])
 	match inspect_names(bytes, { checksum: 0, length: bytes.len(), offset: 0, tag: tag_name }) {
@@ -1471,7 +1499,7 @@ expect {
 	}
 }
 
-# A Windows (UTF-16BE) record of odd length is still malformed.
+## A Windows (UTF-16BE) record of odd length is still malformed.
 expect {
 	bytes = name_table_fixture([[3, 1, 0x0409, 2, 3, 0], [3, 1, 0x0409, 1, 2, 0], [3, 1, 0x0409, 4, 2, 0], [3, 1, 0x0409, 6, 2, 0]], [0, 'F', 0])
 	match inspect_names(bytes, { checksum: 0, length: bytes.len(), offset: 0, tag: tag_name }) {
@@ -1480,7 +1508,7 @@ expect {
 	}
 }
 
-# A Unicode-platform record of odd length is malformed.
+## A Unicode-platform record of odd length is malformed.
 expect {
 	bytes = name_table_fixture([[0, 3, 0, 2, 1, 0], [3, 1, 0x0409, 1, 2, 0], [3, 1, 0x0409, 4, 2, 0], [3, 1, 0x0409, 6, 2, 0]], [0, 'F'])
 	match inspect_names(bytes, { checksum: 0, length: bytes.len(), offset: 0, tag: tag_name }) {
@@ -1489,8 +1517,8 @@ expect {
 	}
 }
 
-# An odd-length Macintosh record that runs past the string storage is
-# still rejected: the bounds check applies to every platform.
+## An odd-length Macintosh record that runs past the string storage is
+## still rejected: the bounds check applies to every platform.
 expect {
 	bytes = name_table_fixture([[1, 0, 0, 1, 7, 0], [3, 1, 0x0409, 1, 2, 3], [3, 1, 0x0409, 4, 2, 3], [3, 1, 0x0409, 6, 2, 3]], ['F', 'o', 'o', 0, 'F'])
 	match inspect_names(bytes, { checksum: 0, length: bytes.len(), offset: 0, tag: tag_name }) {
@@ -1499,7 +1527,7 @@ expect {
 	}
 }
 
-# Format 12 keeps aliases and supplementary-plane boundaries, but not glyph zero.
+## Format 12 keeps aliases and supplementary-plane boundaries, but not glyph zero.
 expect {
 	cmap : KernelFont.Cmap
 	cmap = Format12({
@@ -1514,8 +1542,8 @@ expect {
 		and folded.work == { ranges: 3, scalars: 6, mappings: 5 }
 }
 
-# Format 4 preserves direct deltas, glyph-array deltas and holes. Surrogates
-# and the conventional terminal glyph-zero segment are not coverage.
+## Format 4 preserves direct deltas, glyph-array deltas and holes. Surrogates
+## and the conventional terminal glyph-zero segment are not coverage.
 expect {
 	cmap : KernelFont.Cmap
 	cmap = Format4({
@@ -1535,8 +1563,8 @@ expect {
 		and folded.work == { ranges: 4, scalars: 7, mappings: 4 }
 }
 
-# Lookup and ordered traversal agree for every point of a format-4 glyph
-# array, including a nonzero array entry whose signed delta wraps to zero.
+## Lookup and ordered traversal agree for every point of a format-4 glyph
+## array, including a nonzero array entry whose signed delta wraps to zero.
 expect {
 	cmap : KernelFont.Cmap
 	cmap = Format4({
@@ -1565,9 +1593,13 @@ mapping_scale_work = |count| {
 	fold_cmap_mappings([], Format12({ groups: $groups }), 0.U64, |total, _, _| total + 1).work
 }
 
-# Doubling disjoint ranges doubles traversal work; no lookup restarts at zero.
+## Doubling disjoint ranges doubles traversal work; no lookup restarts at zero.
 expect mapping_scale_work(64) == { ranges: 64, scalars: 128, mappings: 128 }
+
+## Visiting 128 two-scalar ranges accounts for exactly 256 mappings.
 expect mapping_scale_work(128) == { ranges: 128, scalars: 256, mappings: 256 }
+
+## An empty format 12 table preserves the seed and charges no work.
 expect fold_cmap_mappings([], Format12({ groups: [] }), 7.U64, |total, _, _| total + 1) == { value: 7, work: { ranges: 0, scalars: 0, mappings: 0 } }
 # A byte-at-a-time oracle pins sfnt padding and the table-relative adjustment.
 checksum_reference : List(U8), U64, U64, Bool -> U32
@@ -1584,6 +1616,7 @@ checksum_reference = |bytes, offset, length, zero_adjustment| {
 	$sum
 }
 
+## Match the bytewise checksum for aligned and unaligned subranges.
 expect {
 	bytes : List(U8)
 	bytes = [0xff, 0x80, 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0, 1, 2, 3]
@@ -1602,7 +1635,14 @@ expect {
 	$valid
 }
 
+## Pad the final word with zeroes without reading beyond the table.
 expect checksum_range([1, 2, 3, 0xff], 0, 3, False) == 0x01020300
+
+## Font checksums wrap modulo two to the power of 32.
 expect checksum_range([0xff, 0xff, 0xff, 0xff, 0, 0, 0, 1], 0, 8, False) == 0
+
+## Treat the head table's checksum adjustment as zero.
 expect checksum_range([0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, 0xff], 0, 11, True) == 0
+
+## Read a big-endian word from an unaligned offset.
 expect read_u32([0xff, 0x12, 0x34, 0x56, 0x78, 0xff], 1) == 0x12345678

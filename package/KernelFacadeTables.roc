@@ -449,8 +449,8 @@ resolve_columns = |authoring, table, group, group_index, measures, first_cell, c
 	Ok(resolve_shares(table.columns, $widths, $minima, available, $share_weight))
 }
 
-# Measured widths can be much larger than the available frame. Applying
-# the exact retained slack still applies the rounding correction left to right.
+## Measured widths can be much larger than the available frame. Applying
+## the exact retained slack still applies the rounding correction left to right.
 expect {
 	cell = Document.cell([Document.plain_text("Value")])
 	column = { align: Start, width: Content }
@@ -749,6 +749,7 @@ actual_shares = |tracks, available| {
 	resolve_shares(columns, List.repeat(0, tracks.len()), minima, available, total_weight)
 }
 
+## Compare weighted column shares with an independent allocator for all 729 track sets.
 expect {
 	var $encoding = 0
 	while $encoding < 729 {
@@ -768,6 +769,7 @@ expect {
 	True
 }
 
+## Redistribute the remainder after minimum widths and break ties deterministically.
 expect {
 	cascade = [{ minimum: 18, weight: 7 }, { minimum: 8, weight: 4 }, { minimum: 3, weight: 2 }, { minimum: 0, weight: 1 }]
 	tie = [{ minimum: 3, weight: 2 }, { minimum: 1, weight: 1 }]

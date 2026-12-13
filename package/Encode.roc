@@ -100,10 +100,10 @@ Encode :: [].{
 	}
 }
 
-# Canonical numbers normalize negative zero and never use host formatting.
+## Canonical numbers normalize negative zero and never use host formatting.
 expect Encode.canonical.numbers.negative_zero == NormalizeToZero
 
-# The stream presets name the levels the compressor seam actually uses.
+## The stream presets name the levels the compressor seam actually uses.
 expect {
 	presets = Encode.canonical.compression.streams
 	presets.balanced == LibdeflateLevel(KernelDeflate.Level.libdeflate(KernelDeflate.Level.balanced).to_u8_wrap()) and
@@ -111,8 +111,8 @@ expect {
 			presets.smallest == LibdeflateLevel(KernelDeflate.Level.libdeflate(KernelDeflate.Level.smallest).to_u8_wrap())
 }
 
-# Non-stream objects go into object streams; the xref stream is compressed.
+## Non-stream objects go into object streams; the xref stream is compressed.
 expect Encode.canonical.compression.object_streams.max_objects == 400 and Encode.canonical.compression.xref == FlateUpPredictor
 
-# Document identifiers use a versioned domain-separated digest input.
+## Document identifiers use a versioned domain-separated digest input.
 expect Encode.canonical.identifiers.domain_separator == "roc-pdf:document-id:v1"

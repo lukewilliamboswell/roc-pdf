@@ -813,7 +813,7 @@ synthetic_jpeg_with_exif = |_| {
 	append_range(append_list([0xff, 0xd8], exif), base, 2, base.len())
 }
 
-# Packed gray raster rows are validated without pixel-record allocation.
+## Packed gray raster rows are validated without pixel-record allocation.
 expect {
 	colors = KernelColor.Plan.build(gray_color_store, gray_color_limits)?
 	sources : Image.SourceStore
@@ -824,7 +824,7 @@ expect {
 	KernelImage.Plan.resource_count(plan) == 1 and work.bytes_checked == 4 and work.rows_checked == 2
 }
 
-# Raster formats must match their typed color-space component count.
+## Raster formats must match their typed color-space component count.
 expect {
 	colors = KernelColor.Plan.build(gray_color_store, gray_color_limits)?
 	sources : Image.SourceStore
@@ -836,7 +836,7 @@ expect {
 	}
 }
 
-# Zero raster dimensions are rejected before stride or payload arithmetic.
+## Zero raster dimensions are rejected before stride or payload arithmetic.
 expect {
 	colors = KernelColor.Plan.build(gray_color_store, gray_color_limits)?
 	sources : Image.SourceStore
@@ -848,7 +848,7 @@ expect {
 	}
 }
 
-# Supported JPEG markers are checked and irrelevant comments are stripped.
+## Supported JPEG markers are checked and irrelevant comments are stripped.
 expect {
 	colors = KernelColor.Plan.build(gray_color_store, gray_color_limits)?
 	input = synthetic_jpeg({})
@@ -865,7 +865,7 @@ expect {
 	}
 }
 
-# Segment lengths are checked before any JPEG table access.
+## Segment lengths are checked before any JPEG table access.
 expect {
 	colors = KernelColor.Plan.build(gray_color_store, gray_color_limits)?
 	bad = list_set(synthetic_jpeg({}), 11, 0xff)
@@ -878,7 +878,7 @@ expect {
 	}
 }
 
-# Top-left EXIF orientation becomes typed evidence and metadata is removed.
+## Top-left EXIF orientation becomes typed evidence and metadata is removed.
 expect {
 	colors = KernelColor.Plan.build(gray_color_store, gray_color_limits)?
 	input = synthetic_jpeg_with_exif({})
@@ -893,7 +893,7 @@ expect {
 	}
 }
 
-# Encoded orientations needing pixel transforms never reach final placement.
+## Encoded orientations needing pixel transforms never reach final placement.
 expect {
 	colors = KernelColor.Plan.build(gray_color_store, gray_color_limits)?
 	input = list_set(synthetic_jpeg_with_exif({}), 30, 6)
@@ -906,7 +906,7 @@ expect {
 	}
 }
 
-# Truncated JPEGs fail before marker inspection crosses input bounds.
+## Truncated JPEGs fail before marker inspection crosses input bounds.
 expect {
 	colors = KernelColor.Plan.build(gray_color_store, gray_color_limits)?
 	sources : Image.SourceStore
@@ -918,8 +918,8 @@ expect {
 	}
 }
 
-# Scene-side admission and physical validation enforce the same explicit
-# width and byte budgets. The latter supplies the located error.
+## Scene-side admission and physical validation enforce the same explicit
+## width and byte budgets. The latter supplies the located error.
 expect {
 	colors = KernelColor.Plan.build(gray_color_store, gray_color_limits)?
 	width = Image.Budgets.default.max_width + 1
@@ -936,6 +936,7 @@ expect {
 	KernelImage.Plan.resource_count(accepted) == 1 and KernelImage.admits_facade_raster(raster, wider) and !KernelImage.admits_facade_raster(raster, low) and rejected
 }
 
+## Enforce independent JPEG byte and marker budgets.
 expect {
 	colors = KernelColor.Plan.build(gray_color_store, gray_color_limits)?
 	bytes = synthetic_jpeg({})

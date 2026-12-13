@@ -1832,6 +1832,7 @@ base_block_style = |authoring, kind, theme| {
 	style_for(kind, theme)
 }
 
+## The innermost text colour applies inside a nested scope.
 expect {
 	text = Document.paragraph("Body")
 	red = Themed(Color.srgb8({ red: 180, green: 0, blue: 0 }))
@@ -2324,6 +2325,7 @@ contiguous_script_ranges = |runs| {
 	True
 }
 
+## Script selection preserves run order and reports missing declarations.
 expect {
 	latin = { range: { byte_start: 0, byte_end: 2, scalar_start: 0, scalar_end: 2 }, script: "Latn" }
 	common = { range: { byte_start: 2, byte_end: 3, scalar_start: 2, scalar_end: 3 }, script: "Zyyy" }

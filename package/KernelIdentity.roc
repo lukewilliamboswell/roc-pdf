@@ -358,8 +358,8 @@ list_at = |items, index| match items.get(index) {
 	}
 }
 
-# Compare the same sealed plan through single-shot and multiple batched
-# paths, including updates spanning SHA-256 block and padding boundaries.
+## Compare the same sealed plan through single-shot and multiple batched
+## paths, including updates spanning SHA-256 block and padding boundaries.
 expect {
 	limits : KernelObject.Limits
 	limits = {
@@ -393,8 +393,8 @@ expect {
 	[1, 8, 16, 55, 56, 63, 64, 65, 128, 257].all(|batch_bytes| digest_store(store, batch_bytes, name_cache_threshold) == Ok({ result: expected, name_cache_hits: 0 }))
 }
 
-# Cache hits, replacements, and long-name bypass all leave the normalized
-# digest and logical work unchanged. N10 and N13 collide on slot selection.
+## Cache hits, replacements, and long-name bypass all leave the normalized
+## digest and logical work unchanged. N10 and N13 collide on slot selection.
 expect {
 	inputs = ["", "", "N10", "N10", "N13", "N13", "N10", "ABCDEFGHIJKLMNOP", "ABCDEFGHIJKLMNOP", "ABCDEFGHIJKLMNOPQ", "ABCDEFGHIJKLMNOPQ", "XObject", "XObject"]
 	initial = KernelObject.init({

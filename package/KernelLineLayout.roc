@@ -1388,6 +1388,7 @@ test_store = {
 test_limits : KernelLineLayout.Limits
 test_limits = KernelLineLayout.Limits.make({ max_boundaries: 7, max_candidates: 10, max_clusters: 6, max_glyph_indices: 6, max_glyphs: 6, max_lines: 3 })
 
+## Count the exact visits and writes for a three-line paragraph.
 expect {
 	plan = build_plan(test_analysis, test_store, Layout.Unit.from_raw(3000), test_limits)?
 	lines = KernelLineLayout.Plan.lines(plan)
@@ -1404,6 +1405,7 @@ expect {
 										work.line_writes == 3
 }
 
+## Identify the full unbreakable cluster range when the line is too narrow.
 expect {
 	boundaries = List.map(test_analysis.line_boundaries, |boundary| if (boundary.scalar_offset == 6) { ..boundary, decision: Mandatory } else { ..boundary, decision: Prohibited })
 	analysis = { ..test_analysis, line_boundaries: boundaries }
@@ -1413,9 +1415,9 @@ expect {
 	}
 }
 
-# The continuation retains the earlier source cut when the next frame gets
-# narrower. Its measurement work is charged once, and its scan budget follows
-# the cursor across the transition.
+## The continuation retains the earlier source cut when the next frame gets
+## narrower. Its measurement work is charged once, and its scan budget follows
+## the cursor across the transition.
 expect {
 	cursor = start_cursor(test_analysis, test_store, { cluster_start: 0, cluster_end: 6, glyph_start: 0, glyph_end: 6 }, test_limits)?
 	match cursor.next(Layout.Unit.from_raw(4500))? {
@@ -1441,8 +1443,8 @@ expect {
 	}
 }
 
-# An allowed scalar boundary inside one multi-scalar cluster is not silently
-# treated as a legal cluster break.
+## An allowed scalar boundary inside one multi-scalar cluster is not silently
+## treated as a legal cluster break.
 expect {
 	cluster = {
 		glyphs: Semantics.IndexRange.from_start_and_length({ start: 0, length: 1 }),
@@ -1466,9 +1468,9 @@ expect {
 	}
 }
 
-# Width facts: the widest piece between break opportunities is the
-# min-content width with its cluster range, and the whole line the
-# max-content width.
+## Width facts: the widest piece between break opportunities is the
+## min-content width with its cluster range, and the whole line the
+## max-content width.
 expect {
 	run = {
 		actual_text: FromOccurrence,
@@ -1495,8 +1497,8 @@ expect {
 u32_max : U64
 u32_max = 4294967295
 
-# Ranged source layout consumes exactly a canonical middle span; it never
-# requires or emits a source prefix/suffix or a delimiter glyph.
+## Ranged source layout consumes exactly a canonical middle span; it never
+## requires or emits a source prefix/suffix or a delimiter glyph.
 expect {
 	boundaries = test_analysis.line_boundaries.map(|boundary| if (boundary.scalar_offset == 6) { ..boundary, decision: Mandatory } else { ..boundary, decision: Prohibited })
 	analysis = { ..test_analysis, line_boundaries: boundaries }
@@ -1506,7 +1508,7 @@ expect {
 	lines.len() == 2 and list_at(lines, 0).source.scalars == Semantics.IndexRange.from_start_and_length({ start: 2, length: 2 }) and list_at(lines, 1).source.scalars == Semantics.IndexRange.from_start_and_length({ start: 4, length: 1 }) and work.cluster_visits == 3 and work.boundary_visits == 3 and work.candidate_visits == 4
 }
 
-# The same measured token rejects under the no-grapheme-fallback policy.
+## The same measured token rejects under the no-grapheme-fallback policy.
 expect {
 	boundaries = test_analysis.line_boundaries.map(|boundary| if (boundary.scalar_offset == 6) { ..boundary, decision: Mandatory } else { ..boundary, decision: Prohibited })
 	analysis = { ..test_analysis, line_boundaries: boundaries }
@@ -1516,7 +1518,7 @@ expect {
 	}
 }
 
-# Natural opportunities remain available when grapheme fallback is forbidden.
+## Natural opportunities remain available when grapheme fallback is forbidden.
 expect {
 	plan = build_source_range(test_analysis, test_store, { cluster_start: 2, cluster_end: 5, glyph_start: 2, glyph_end: 5 }, Layout.Unit.from_raw(2000), RejectOverflow, test_limits)?
 	lines = KernelLineLayout.Plan.lines(plan)

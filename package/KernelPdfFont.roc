@@ -128,8 +128,13 @@ source_style_flags = |style| {
 	pitch.bitwise_or(italic).bitwise_or(if (style.serif == Serif) 2 else 0)
 }
 
+## Combine fixed-pitch and italic flags without inventing a serif flag.
 expect source_style_flags({ italic_angle: -1, fixed_pitch: 1, fs_selection: 512, mac_style: 0, serif: Unclassified }) == 65
+
+## A regular proportional face with unknown serifs sets no style flags.
 expect source_style_flags({ italic_angle: 0, fixed_pitch: 0, fs_selection: 64, mac_style: 0, serif: Unclassified }) == 0
+
+## Emit the serif flag for a classified serif face.
 expect source_style_flags({ italic_angle: 0, fixed_pitch: 0, fs_selection: 64, mac_style: 0, serif: Serif }) == 2
 
 Names := {
@@ -785,12 +790,14 @@ to_unicode_header = "/CIDInit /ProcSet findresource begin\n12 dict begin\nbeginc
 to_unicode_footer : Str
 to_unicode_footer = "endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n"
 
+## Pad each UTF-16 code unit to four uppercase hex digits.
 expect append_hex_u16([], 0x04e9) == Str.to_utf8("04E9")
 
+## Encode supplementary ToUnicode entries as two UTF-16 code units.
 expect append_scalar_utf16_hex([], 0x1f600)? == Str.to_utf8("D83DDE00")
 
-# Consecutive single-code-unit mappings share one bfrange; the rest stay
-# bfchar, and the precomputed size is exact.
+## Consecutive single-code-unit mappings share one bfrange; the rest stay
+## bfchar, and the precomputed size is exact.
 expect {
 	mappings = [
 		{ cid: 1, scalars: [0x41] },
