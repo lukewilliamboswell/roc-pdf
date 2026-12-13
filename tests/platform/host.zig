@@ -13,13 +13,6 @@ const HostEnv = struct {
     roc_env: abi.RocEnv,
 };
 
-const ScenarioResult = extern struct {
-    bytes: abi.RocListWith(u8, false),
-    work: abi.RocListWith(u64, false),
-};
-
-extern fn roc_main(args: abi.RocList(abi.RocStr)) callconv(.c) ScenarioResult;
-
 var roc_host: ?*abi.RocHost = null;
 var allocation_events: usize = 0;
 /// Sum of the sizes requested by every `roc_alloc` and `roc_realloc`
@@ -95,11 +88,10 @@ fn platformMain(argc: usize, argv: [*][*:0]u8) c_int {
     allocation_events = 0;
     allocated_bytes = 0;
 
-    var result = roc_main(args);
+    const result = abi.roc_main(args);
     std.Io.File.stdout().writeStreamingAll(io, result.bytes.items()) catch return 1;
     reportMetrics(io, result.work.items()) catch return 1;
-    result.bytes.decref(&host);
-    result.work.decref(&host);
+    result.decref(&host);
 
     if (host_env.gpa.deinit() == .leak) {
         std.Io.File.stderr().writeStreamingAll(io, "ROC_HOST_LEAK\n") catch {};

@@ -448,7 +448,10 @@ Pdf :: [].{
 
     Profile := [
         AccessibleArchive,
+        AccessibleArchiveWithFiles,
+        AccessibleForm,
         Archive,
+        ArchiveWithFiles,
         Standard,
     ]
 
@@ -475,7 +478,7 @@ Pdf :: [].{
     ## A transparent record whose fields all default; `{}` is the
     ## production default and a caller names only what it changes.
     Options := {
-        profile : Profile ?? Archive,
+        profile : Profile ?? AccessibleArchive,
         page_size : PageSize ?? A4,
         theme : Theme ?? {},
         fonts : FontSource ?? BuiltIn,
@@ -2084,8 +2087,10 @@ fetched by committed digest, the remaining host tools are expected, and the
 test, fuzz, gallery, bundle and docs scripts are exposed as named tasks
 (`docs/contributor-reference.adoc#contributor-blueprint`). `.roc-version`
 sets the compiler for repository validation because allocation evidence is
-specific to the measured compiler. The separate published-release
-compatibility workflow tests consumers against the moving nightly.
+specific to the measured compiler. Release checks also run the candidate
+bundle and its archived examples on the latest numbered Roc release.
+A separate compatibility workflow checks published releases against the
+moving nightly.
 
 When using veraPDF locally, select the intended `4`, `ua2` or `wt1a` profile
 explicitly. Record which tool and version produced an observation. Machine
