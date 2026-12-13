@@ -593,7 +593,7 @@ The executable stamp covers all suite members and their local sources and
 assets, compiler, target, platform digest, flags and executable digest.
 `--no-build` rejects any changed identity.
 
-`verification_suite` runs 32 full-state models with `--opt=dev`.
+`verification_suite` runs 33 full-state models with `--opt=dev`.
 `proof_suite` runs ten proofs and two witness searches with `--opt=speed`.
 Both use
 `--specialize=yes --no-cache`. See the

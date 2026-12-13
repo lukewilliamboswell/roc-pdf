@@ -55,6 +55,16 @@ keep earlier builder/normalization versions. The work vector records authoring
 descriptors, normalized blocks, referenced UTF-8 bytes, title/heading/paragraph/
 bullet counts, list count, and the structural evidence-carrier bytes.
 
+A plain list normally expands to one leaf per item. An empty list keeps
+its authored position as an empty list group in both authoring paths.
+The semantic planner rejects it before assigning sources. It also checks
+for missing text and for layout directives with no body blocks, while the
+authored identities can still locate those errors.
+`fuzz/EmptyAuthoringModel.roc` checks all single directives and pairs in
+its input set under default and ArabicLatin shaping.
+`tests/contracts/empty_authoring.roc` checks the paths across preparation,
+reporting and both output modes.
+
 [#contributor-facade-source-cache]
 === Facade text-source cache
 

@@ -21,6 +21,11 @@ document = Pdf.document({
 bytes = Pdf.to_bytes(document)?
 ----
 
+Supply text for each visible title, heading and plain paragraph, including
+those with a destination. An empty string returns `semantics.block_text_empty`
+at the block's path, such as `contents[2]`. Omit an optional block when it
+has no text. Use `Pdf.spacer` to separate blocks.
+
 [#authoring-document-options]
 == Navigation and metadata
 
@@ -211,11 +216,12 @@ Pdf.numbered_list({}, [
 `{}` numbers from 1 in `Decimal`; give `start` or `style` to change either.
 Number styles are `Decimal`, `LowerAlpha`, `UpperAlpha`, `LowerRoman`, and
 `UpperRoman`; labels read `1.`, `b.`, `iv.`. The plain-text `Pdf.bullets`
-declares `ListNumbering /Disc`. The default list depth
-is 4 (`budgets.max_list_depth`). Rejections name the list, item, or block
-path, such as
-`contents[3].items[1].contents[0]`: `semantics.list_empty`,
-`semantics.list_item_empty`, `semantics.list_item_content` (an item holding
+declares `ListNumbering /Disc`. Supply at least one item in each list.
+An empty list returns `semantics.list_empty` at the list. An empty item
+returns `semantics.list_item_empty` at a path such as `contents[3].items[1]`.
+
+The default list depth is 4 (`budgets.max_list_depth`). Other rejections
+include `semantics.list_item_content` (an item holding
 anything else, or not beginning with a paragraph), `semantics.list_depth`,
 `semantics.list_numbering` (letters or Roman numerals from 0, or Roman
 numerals past 3999), and `layout.list_label_width` (a list label column,
@@ -235,8 +241,10 @@ Control the flow explicitly:
   the word boundary.
 * `Pdf.page_break` starts the next block on a new page. It must separate two
   blocks, and never asks for an empty page (`layout.page_break_position`).
-* `Pdf.spacer(12)` adds layout-only space after the
-  previous block; space at the top of a page is suppressed.
+* `Pdf.spacer(12)` adds space after the previous block. A spacer at the
+  top of a page takes no space. A document containing only spacers returns
+  `layout.spacer_position`, even if the height is zero. Negative heights
+  return `layout.spacer_negative`.
 * `Pdf.keep_together(blocks)` keeps blocks on one page. It is a required
   constraint; a group taller than a page body is `layout.keep_conflict`.
 * `Pdf.keep_with_next(Required, block)` keeps a block on the same page as
@@ -891,6 +899,8 @@ static profile's rejection of the same document.
 == Chapter-aware page scopes
 
 `Pdf.page_scope(props, contents)` declares an explicit full-body-page scope.
+Include at least one body block. An empty scope returns `layout.page_scope`
+at the scope's path.
 The `running_label` property is `Label("Short chapter title")` or `Reset`
 (the default). Header/footer furniture reads it through `Pdf.running_label`;
 use `Pdf.reserved_width` to reserve and check a slot. A reset resolves to no
@@ -931,7 +941,9 @@ spaces. `Pdf.Options.budgets.max_bibliography_target_bytes` defaults to
 64 UTF-8 bytes per entry or citation target. An overlong target returns
 `bibliography.target_limit` at the authored entry or citation. Entries
 also count as named destinations and must fit `max_destination_name_bytes`.
-Use meaningful visible citation and entry text.
+Use meaningful visible citation and entry text. An entry with empty or
+whitespace-only text returns `bibliography.entry` at a path such as
+`contents[2].entries[0]`.
 
 [source,roc]
 ----
