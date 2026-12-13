@@ -61,9 +61,9 @@ machine = {
 }
 
 search : Search(List(Entry), Entry)
-search = { name: "roc-pdf-model-outline", machine: machine, depth: 6 }
+search = { name: "roc-pdf-model-outline", machine, depth: 6 }
 
-## Exhaust the outline states and reach every goal.
+## Outline links and signed visible counts agree with the authored forest.
 expect search.coverage() == { states: 1587, steps: 1586, depth: 5, goals: 2 }
 
 agrees : List(Entry) -> Bool
@@ -183,11 +183,13 @@ target_value = KernelObject.ValueId.from_index
 
 at = |items, index| items.get(index) ?? crash "outline model index escaped"
 
-# The initial state of a leaf is irrelevant because its dictionary never
-# serializes a nonzero Count. A hidden open branch still supplies an open item,
-# so the outline root records the one currently visible top-level entry.
+## A single leaf needs no root count.
 expect observed_root([{ depth: 0, open: True }]) == Ok(NoCount)
+
+## A closed branch with only an open leaf needs no root count.
 expect observed_root([{ depth: 0, open: False }, { depth: 1, open: False }, { depth: 2, open: True }]) == Ok(NoCount)
+
+## A hidden open branch leaves one visible top-level entry.
 expect observed_root([{ depth: 0, open: False }, { depth: 1, open: True }, { depth: 2, open: True }]) == Ok(Count(1))
 
 observed_root : List(Entry) -> Try([NoCount, Count(U64)], [OutputFailed, StructureFailed(StructureOracle.Failure)])

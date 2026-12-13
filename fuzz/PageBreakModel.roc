@@ -256,7 +256,7 @@ at = |blocks, index| match blocks.get(index) {
 }
 
 search : Search(World, Action)
-search = { name: "roc-pdf-model-page-break", machine: machine, depth: 5 }
+search = { name: "roc-pdf-model-page-break", machine, depth: 5 }
 
-## Exhaust the page break states and reach every goal.
+## The first page ends at a legal cut selected by the independent enumeration.
 expect search.coverage() == { states: 3281, steps: 3280, depth: 4, goals: 8 }

@@ -147,7 +147,7 @@ agrees = |ranges| {
 	}
 }
 
-# The EC3 12.4.2 example restarts at physical indices 4 and 7.
+## The EC3 §12.4.2 example restarts numbering at physical indices 4 and 7.
 expect {
 	ranges = [
 		{ prefix: "", start_number: 1, start_page: 0, style: RomanLower },
@@ -160,7 +160,7 @@ expect {
 }
 
 search : Search(List(RangeChoice), RangeChoice)
-search = { name: "roc-pdf-model-page-label", machine: machine, depth: 3 }
+search = { name: "roc-pdf-model-page-label", machine, depth: 3 }
 
-## Exhaust the page label states and reach every goal.
+## Validation and visible page labels follow the authored ranges.
 expect search.coverage() == { states: 1177, steps: 1176, depth: 2, goals: 6 }

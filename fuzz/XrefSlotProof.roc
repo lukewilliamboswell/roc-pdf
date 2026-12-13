@@ -30,7 +30,7 @@ compressed_slot = {
 	budget: 1000,
 }
 
-## Prove compressed slot.
+## Compressed slots preserve the marker, stream ordinal and member index.
 expect Solve.prove_within(compressed_slot.vars, compressed_slot.claim, compressed_slot.budget) == Ok(Proved)
 
 ## Offsets in the untagged range always have the marker clear.
@@ -43,9 +43,10 @@ direct_offset = {
 	budget: 1000,
 }
 
-## Prove direct offset.
+## Every direct offset leaves the compression marker clear.
 expect Solve.prove_within(direct_offset.vars, direct_offset.claim, direct_offset.budget) == Ok(Proved)
 
+## Concrete and symbolic packing agree at the largest representable slot.
 expect {
 	stream = 0x7FFFFFFFFFFF
 	member = 0xFFFF

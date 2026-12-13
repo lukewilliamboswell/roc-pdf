@@ -144,7 +144,7 @@ store_for_roles = |roles| {
 }
 
 search : Search(World, Action)
-search = { name: "roc-pdf-model-grouping-containment", machine: machine, depth: 6 }
+search = { name: "roc-pdf-model-grouping-containment", machine, depth: 6 }
 
-## Exhaust the grouping containment states and reach every goal.
+## Grouping edges agree with the authored ancestor path.
 expect search.coverage() == { states: 1023, steps: 1022, depth: 5, goals: 4 }

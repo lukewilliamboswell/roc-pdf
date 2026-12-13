@@ -83,7 +83,7 @@ transitions = {
 transitions_search : Search(List(U64), U64)
 transitions_search = { name: "roc-pdf-model-stabilization", machine: transitions, depth: 5 }
 
-## Exhaust the stabilization states and reach every goal.
+## Anchor changes distinguish stable layouts, cycles and exhausted pass budgets.
 expect transitions_search.coverage() == { states: 341, steps: 340, depth: 4, goals: 3 }
 
 Heading : [First, Deeper, Anonymous, End]
@@ -133,7 +133,7 @@ headings = {
 headings_search : Search(List(Heading), Heading)
 headings_search = { name: "roc-pdf-model-generated-contents", machine: headings, depth: 5 }
 
-## Exhaust the generated contents states and reach every goal.
+## Contents selection respects heading order, scope and relative depth.
 expect headings_search.coverage() == { states: 65, steps: 64, depth: 4, goals: 2 }
 
 term : U64 -> Str
@@ -176,5 +176,5 @@ index_terms = {
 index_terms_search : Search(List(U64), U64)
 index_terms_search = { name: "roc-pdf-model-index-terms", machine: index_terms, depth: 4 }
 
-## Exhaust the index terms states and reach every goal.
+## Index terms sort by bytes and preserve authored positions.
 expect index_terms_search.coverage() == { states: 85, steps: 84, depth: 3, goals: 2 }

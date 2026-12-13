@@ -140,11 +140,12 @@ name_at : List(Str), U64 -> Str
 name_at = |names, index| names.get(index) ?? crash "missing heading"
 
 search : Search(World, Heading)
-search = { name: "roc-pdf-model-heading-family", machine: machine, depth: 7 }
+search = { name: "roc-pdf-model-heading-family", machine, depth: 7 }
 
-## Exhaust the heading family states and reach every goal.
+## Each document and fragment uses one heading family.
 expect search.coverage() == { states: 1093, steps: 1092, depth: 6, goals: 3 }
 
+## A fourth semantic level exceeds the configured depth of three.
 expect {
 	store = store_for_headings(["H", "H", "H1", "H", "H1", "H1"])
 	match KernelSemantics.Plan.build_text_validated(store, [], 1, 1, limits_with_depth(3)) {

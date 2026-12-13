@@ -224,7 +224,7 @@ last_reader = |sources, payload| {
 }
 
 search : Search(List(Action), Action)
-search = { name: "roc-pdf-model-stream-seal", machine: machine, depth: 6 }
+search = { name: "roc-pdf-model-stream-seal", machine, depth: 6 }
 
-## Exhaust the stream seal states and reach every goal.
+## Stream sealing agrees with the independent ledger after each command.
 expect search.coverage() == { states: 2379, steps: 2378, depth: 5, goals: 3 }

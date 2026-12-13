@@ -221,9 +221,9 @@ limits = KernelFacadeSemantics.Limits.make({
 })
 
 search : Search(World, Action)
-search = { name: "roc-pdf-model-table-header", machine: machine, depth: 5 }
+search = { name: "roc-pdf-model-table-header", machine, depth: 5 }
 
-## Exhaust the table header states and reach every goal.
+## Every header list and typed edge agrees with the authored grid.
 expect search.coverage() == { states: 1155, steps: 1154, depth: 4, goals: 7 }
 
 ## The ordinary model above rescans scope edges. The spanning model uses a
@@ -421,5 +421,5 @@ span_headers = |cells, target| {
 span_machine_search : Search(SpanWorld, SpanAction)
 span_machine_search = { name: "roc-pdf-model-table-spanning-headers", machine: span_machine, depth: 5 }
 
-## Exhaust the table spanning headers states and reach every goal.
+## Spanning header scopes agree with an independently filled grid.
 expect span_machine_search.coverage() == { states: 1201, steps: 1200, depth: 4, goals: 7 }

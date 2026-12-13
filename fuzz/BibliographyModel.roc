@@ -46,9 +46,9 @@ machine = {
 }
 
 search : Search(History, Action)
-search = { name: "roc-pdf-model-bibliography", machine: machine, depth: 5 }
+search = { name: "roc-pdf-model-bibliography", machine, depth: 5 }
 
-## Exhaust the bibliography states and reach every goal.
+## Citation lookup preserves entry order and matches exact identities.
 expect search.coverage() == { states: 81, steps: 80, depth: 4, goals: 2 }
 
 agrees : Bool, List(Label) -> Bool

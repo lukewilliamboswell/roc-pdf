@@ -31,7 +31,7 @@ dense_span = {
 	budget: 5000,
 }
 
-## Prove dense span.
+## A span fits exactly when the sum is representable and inside the store.
 expect Solve.prove_within(dense_span.vars, dense_span.claim, dense_span.budget) == Ok(Proved)
 
 ## Compare the concrete dispatcher and returned endpoint against a wider
@@ -74,7 +74,7 @@ expect match Solve.find_within(wrapped_span.vars, wrapped_span.claim, wrapped_sp
 	Ok(Found({ start: witness_start, length: witness_length })) => {
 		start = witness_start.value()
 		length = witness_length.value()
-		match (plan_page_with_paint_range(start, length), plan_page_with_paint_range(0, 0)) {
+		match (plan_page_with_paint_range({ start, length }), plan_page_with_paint_range({ start: 0, length: 0 })) {
 			(Err(SpanOutOfRange({ available: 0, kind: GroupIndex, owner: 0, start: reported_start, length: reported_length })), Ok(_)) =>
 				reported_start == start and reported_length == length
 			_ => False
@@ -83,8 +83,8 @@ expect match Solve.find_within(wrapped_span.vars, wrapped_span.claim, wrapped_sp
 	_ => False
 }
 
-plan_page_with_paint_range : U64, U64 -> Try(KernelScene.Plan, KernelScene.Error)
-plan_page_with_paint_range = |start, length| {
+plan_page_with_paint_range : { start : U64, length : U64 } -> Try(KernelScene.Plan, KernelScene.Error)
+plan_page_with_paint_range = |{ start, length }| {
 	box = Layout.rect({ x: 0, y: 0, width: 1, height: 1 })
 	KernelScene.Plan.build(
 		{

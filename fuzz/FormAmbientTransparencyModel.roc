@@ -193,5 +193,5 @@ fixture = {
 search : Search(World, Action)
 search = { name: "roc-pdf-model-form-ambient-transparency", machine: fixture, depth: 4 }
 
-## Exhaust the form ambient transparency states and reach every goal.
+## Form transparency follows each invocation path.
 expect search.coverage() == { states: 64, steps: 63, depth: 3, goals: 4 }

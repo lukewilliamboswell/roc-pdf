@@ -254,7 +254,7 @@ block = |lines, owner, break_before, minimum| {
 }
 
 search : Search(World, Action)
-search = { name: "roc-pdf-model-continuation-pagination", machine: machine, depth: 5 }
+search = { name: "roc-pdf-model-continuation-pagination", machine, depth: 5 }
 
-## Exhaust the continuation pagination states and reach every goal.
+## Continuation pages preserve the row partition of each scope.
 expect search.coverage() == { states: 94, steps: 93, depth: 4, goals: 3 }

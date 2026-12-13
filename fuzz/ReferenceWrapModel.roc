@@ -38,9 +38,9 @@ machine = {
 }
 
 search : Search(List(Item), Item)
-search = { name: "roc-pdf-model-reference-wrap", machine: machine, depth: 5 }
+search = { name: "roc-pdf-model-reference-wrap", machine, depth: 5 }
 
-## Exhaust the reference wrap states and reach every goal.
+## Reference widths follow the partitions and wrapping uses the last fitting cut.
 expect search.coverage() == { states: 781, steps: 780, depth: 4, goals: 3 }
 
 width_of : Item -> I64
@@ -170,7 +170,7 @@ first_overflow = |items, first, end, width| {
 	$cut
 }
 
-# Exercise the checked I64 boundary separately from the finite world.
+## Measurement and wrapping reject a width one unit beyond I64.highest.
 expect {
 	limits = { max_items: 2, max_lines: 2 }
 	width = Layout.Unit.from_raw(I64.highest)

@@ -455,19 +455,15 @@ tag_head = 0x68656164
 sfnt_checksum : U32
 sfnt_checksum = 0xb1b0afba
 
-# Repairing an untouched fixture reproduces it byte for byte, so the checksum
-# reimplementation above agrees with the checksums the fixture already carries.
+## Repairing an unmodified fixture reproduces every byte.
 expect repair(built_in_font, []) == Ok(built_in_font)
 
-# Edits reach the payload: the same position written with two different values
-# cannot produce the same font.
+## Distinct edits to the same byte produce different fonts.
 expect
 	repair(built_in_font, [{ byte: 0, table: 0, value: 0 }])
 		!= repair(built_in_font, [{ byte: 0, table: 0, value: 255 }])
 
-# A repaired edit clears both checksum gates. This is the property that makes
-# the target worth running: raw mutation stops at these gates, so the loca,
-# glyf, cmap, OS/2, and name parsers behind them are otherwise unreachable.
+## A repaired edit passes the table and whole-font checksum checks.
 expect match repair(built_in_font, [{ byte: 3, table: 2, value: 0x5a }]) {
 	Err(Unrepairable) => False
 	Ok(bytes) => match KernelFont.inspect(bytes, inspection_limits) {
@@ -488,8 +484,7 @@ expect {
 	plan_and_subset_invariants(source, plan, inspected) and !plan_and_subset_invariants(source, plan, changed)
 }
 
-# The tracked Han fixture maps U+4E2D to source glyph 4. Subsetting that
-# request remaps it to dense glyph 1, after .notdef, with no dependencies.
+## Subsetting U+4E2D remaps glyph 4 to glyph 1 after .notdef.
 expect {
 	source = KernelFont.inspect(cjk_font, inspection_limits)?
 	plan = KernelFontPlan.plan(source, [{ glyph: 4 }], KernelFontPlan.Limits.make({ max_retained_glyphs: 2 }))?
@@ -498,6 +493,7 @@ expect {
 	KernelFont.glyph_for_scalar(source, 0x4e2d) == Some(4) and KernelFont.glyph_for_scalar(inspected, 0x4e2d) == Some(1)
 }
 
+## Retaining a requested glyph and .notdef exceeds a one-glyph budget.
 expect {
 	source = KernelFont.inspect(cjk_font, inspection_limits)?
 	match KernelFontPlan.plan(source, [{ glyph: 4 }], KernelFontPlan.Limits.make({ max_retained_glyphs: 1 })) {
@@ -506,6 +502,5 @@ expect {
 	}
 }
 
-# The regular face contains composite edges elsewhere. They must not make
-# the two simple roots of this request exceed their exact budget.
+## Unrelated composite glyphs consume none of the two-glyph budget.
 expect FontTargets.subset_roundtrip({ font: 0, glyphs: [65], retained_limit: 2 })

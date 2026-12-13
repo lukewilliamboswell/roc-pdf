@@ -149,7 +149,7 @@ limits = KernelForm.Limits.make({
 })
 
 search : Search(World, Action)
-search = { name: "roc-pdf-model-appearance-transparency", machine: machine, depth: 5 }
+search = { name: "roc-pdf-model-appearance-transparency", machine, depth: 5 }
 
-## Exhaust the appearance transparency states and reach every goal.
+## The first page requiring a blend space follows the annotation appearances.
 expect search.coverage() == { states: 61, steps: 60, depth: 4, goals: 3 }

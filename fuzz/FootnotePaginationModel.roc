@@ -175,9 +175,9 @@ block = |index, leading, break_before| {
 }
 
 search : Search(World, Action)
-search = { name: "roc-pdf-model-footnote-pagination", machine: machine, depth: 5 }
+search = { name: "roc-pdf-model-footnote-pagination", machine, depth: 5 }
 
-## Exhaust the footnote pagination states and reach every goal.
+## Each legal page cut charges a note once at its earliest citation.
 expect search.coverage() == { states: 624, steps: 623, depth: 4, goals: 5 }
 
 footnote_fit : Solve.ProofTarget({ body : Solve.Uint, note : Solve.Uint, height : Solve.Uint })
@@ -193,5 +193,5 @@ footnote_fit = {
 	budget: 5000,
 }
 
-## Prove footnote fit.
+## A fitting note stays within the space left after the page body.
 expect Solve.prove_within(footnote_fit.vars, footnote_fit.claim, footnote_fit.budget) == Ok(Proved)

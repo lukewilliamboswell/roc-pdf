@@ -116,8 +116,8 @@ scene planning and international glyph positioning.
 
 [source,sh]
 ----
-roc test fuzz/verification_suite.roc --no-cache
-roc test fuzz/proof_suite.roc --no-cache
+roc test fuzz/verification_suite.roc --opt=dev --no-cache
+roc test fuzz/proof_suite.roc --opt=dev --no-cache
 blueprint run fuzz -- --verification-only --jobs 1
 ----
 
@@ -200,7 +200,8 @@ search time on each selected property. The 20-target inventory takes 30
 minutes of search with `blueprint run fuzz-campaign -- --seconds-per-target 90`.
 Builds and named-example checks take additional time.
 
-Read the run directory printed under `.roc-pdf-tmp/fuzz-artifacts/`. Review
+Open the run directory printed under `.roc-pdf-tmp/fuzz-artifacts/`.
+Use `lane-summary.json` to find failed targets and verified suites. Review
 the build stamp, native host and compiler, target's `report.json`, observation
 completeness and any saved original input. Use the supervisor's `show`,
 `replay`, `measure` and `retain` commands to inspect and reproduce inputs.

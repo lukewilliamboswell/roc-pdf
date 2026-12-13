@@ -1217,8 +1217,7 @@ list_at = |items, index| match items.get(index) {
 	Ok(value) => value
 }
 
-# Three registrations and two explicit policies: the policy space ends up five
-# wide, which is the implicit-policy behaviour no existing test reaches.
+## Three implicit and two explicit face policies occupy five slots.
 expect RegistryTargets.registry_boundary({
 	clusters: [{ scalars: [0], script: 0 }, { scalars: [6], script: 1 }, { scalars: [], script: 0 }],
 	facade: 0,
@@ -1232,10 +1231,7 @@ expect RegistryTargets.registry_boundary({
 	],
 })
 
-# Every registration rejection the boundary can produce, in one input: a
-# duplicated script tag, a malformed tag, a rights-restricted font, a truncated
-# font, an unsupported font program, and a byte budget too small for the font.
-# The two policy requests add `EmptyPolicy` and `UnknownPolicyFace`.
+## Registration and policy errors retain their distinct causes.
 expect RegistryTargets.registry_boundary({
 	clusters: [],
 	facade: 1,
@@ -1252,11 +1248,7 @@ expect RegistryTargets.registry_boundary({
 	],
 })
 
-# A Latin face and a Han face ordered into one explicit policy, over clusters
-# that select the first, select the second, select the first again, miss every
-# face, and carry no scalars at all. This is the multi-error accumulation case:
-# the rejection carries both failing clusters in ascending order, which no
-# hand-written assertion in the repository reaches.
+## Missing coverage and empty clusters report both errors in ascending order.
 expect RegistryTargets.registry_boundary({
 	clusters: [
 		{ scalars: [0], script: 0 },
@@ -1275,12 +1267,7 @@ expect RegistryTargets.registry_boundary({
 	],
 })
 
-# Two faces that both declare Latin but cover overlapping subsets, ordered into
-# one policy. The clusters select the first face, then the second because only
-# it covers `i`, then the first again because it comes earlier and covers `f`,
-# then a cluster the first face also covers so that the builder coalesces it
-# into the range already open. The complete plan therefore has three ranges for
-# four clusters, with no two adjacent ranges sharing an instance.
+## Overlapping Latin faces coalesce adjacent clusters using the same instance.
 expect RegistryTargets.registry_boundary({
 	clusters: [
 		{ scalars: [0], script: 0 },
@@ -1298,9 +1285,7 @@ expect RegistryTargets.registry_boundary({
 	],
 })
 
-# A Common (`Zyyy`) space cluster under a face that declares only Latin. The
-# planner selects it by coverage alone, so the oracle must too: this minimized
-# campaign input once failed because the oracle demanded a declared script.
+## A Common space selects the Latin face by coverage.
 expect RegistryTargets.registry_boundary({
 	clusters: [{ scalars: [110], script: 43 }],
 	facade: 99,

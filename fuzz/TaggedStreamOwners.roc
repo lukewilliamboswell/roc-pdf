@@ -31,9 +31,9 @@ machine = {
 }
 
 search : Search(List(U64), U64)
-search = { name: "roc-pdf-model-tagged-stream-owners", machine: machine, depth: 4 }
+search = { name: "roc-pdf-model-tagged-stream-owners", machine, depth: 4 }
 
-## Exhaust the tagged stream owners states and reach every goal.
+## All eight stream assignments preserve paint order or identify the invalid fragment.
 expect search.coverage() == { states: 15, steps: 14, depth: 3, goals: 3 }
 
 # Paint order deliberately differs from the fragment arena and logical order.
