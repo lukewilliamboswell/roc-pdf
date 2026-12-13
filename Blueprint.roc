@@ -9,7 +9,7 @@ import pf.System
 config = [
 	Name("roc-pdf"),
 	Systems(["x86_64-linux", "aarch64-darwin"]),
-	Environment("package", [Expect(["roc", "python3", "bash", "tar"])]),
+	Environment("package", [Expect(["roc", "python3", "bash", "tar", "git"])]),
 	Environment("dev", [Extend("package"), Programs([Fetch("zig", zig)])]),
 	Environment(
 		"docs",
@@ -43,6 +43,7 @@ config = [
 	Task("docs", [Use("docs"), Run(["bash", "scripts/docs.sh"])]),
 	Task("docs-path", [Use("docs"), Run(["sh", "-c", "realpath \"$(command -v roc-docs)\""])]),
 	Task("examples-archive", [Use("package"), Run(["python3", "scripts/examples_archive.py"])]),
+	Task("sbom", [Use("package"), Run(["python3", "scripts/sbom.py"])]),
 	Task("release-test", [Use("release-test"), Run(["release-package"])]),
 	Task("policy", [Use("policy"), Run(["roc-policy", "check", "--root", "."])]),
 	Workflow(
