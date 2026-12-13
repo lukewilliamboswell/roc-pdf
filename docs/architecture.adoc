@@ -1782,7 +1782,9 @@ ID before emission, and emission tracks a compact `U64` offset list. Lexical
 and resource encoders produce stream bytes incrementally. A generated stream
 payload is compressed whole through the single DEFLATE seam into one owned
 buffer, bounded by that stream, and its source payload is released at its last
-use.
+use. Each encoder owns reusable scratch space for short `Balanced` streams.
+Every stream starts with a clean DEFLATE history. The encoder releases the
+scratch space after compressing the cross-reference stream.
 
 This is a bounded-retention design, not a constant-memory claim. The compact
 sealed plan, validated live resource bytes, global font subset facts, structure

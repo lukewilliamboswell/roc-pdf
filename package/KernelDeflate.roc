@@ -61,6 +61,8 @@ KernelDeflate :: [].{
 		max_chunk_bytes : U64,
 		streams : U64,
 	}.{
+		is_eq : _
+
 		zero : Work
 		zero = Work.{
 			emitted_bytes: 0,
@@ -108,9 +110,36 @@ KernelDeflate :: [].{
 	bound_for_input : U64 -> Try(U64, Error)
 	bound_for_input = |input_bytes| compressed_output_bound(input_bytes)
 
-	## Compresses a prepared plan into one complete zlib stream.
+	## The encoder keeps one bounded workspace for short Balanced streams.
+	## roc-deflate allocates the tables on first use and clears each history.
+	Compressor :: {
+		codec : Deflate.ShortCompressor,
+		level : Level,
+		work : Work,
+	}.{
+		start : Level -> Compressor
+		start = |level| Compressor.{ codec: Deflate.short_compressor(), level, work: Work.zero }
+
+		compress : Compressor, List(U8) -> Try({ bytes : List(U8), compressor : Compressor }, Error)
+		compress = |compressor, input| {
+			bound = compressed_output_bound(input.len())?
+			compress_stream(compressor, input, bound)
+		}
+
+		## Release the tables after the cross-reference stream.
+		release : Compressor -> Compressor
+		release = |compressor| { ..compressor, codec: Deflate.short_compressor() }
+
+		work : Compressor -> Work
+		work = |compressor| compressor.work
+	}
+
+	## Compress one prepared plan without carrying scratch space across calls.
 	to_bytes : Plan -> Try({ bytes : List(U8), work : Work }, Error)
-	to_bytes = |plan| compress_plan(plan)
+	to_bytes = |plan| {
+		result = compress_stream(Compressor.start(plan.level), plan.input, plan.output_bound)?
+		Ok({ bytes: result.bytes, work: result.compressor.work })
+	}
 }
 
 ## Inputs above 2^56 bytes are refused before any arithmetic, so every sum
@@ -157,36 +186,43 @@ compressed_output_bound = |input_bytes| {
 	}
 }
 
-compress_plan : KernelDeflate.Plan -> Try({ bytes : List(U8), work : KernelDeflate.Work }, KernelDeflate.Error)
-compress_plan = |plan| {
-	input = plan.input
-	if input.is_empty() {
-		Ok({ bytes: empty_stream, work: stream_work(0, empty_stream.len()) })
-	} else {
-		raw = compress_raw(input, plan.level)
-		checksum = adler32(input)
-		var $bytes = List.with_capacity(raw.len() + 6)
-
-		## CMF 0x78 (DEFLATE, 32 KiB window) and the level's FLG byte.
-		$bytes = $bytes.append(120).append(KernelDeflate.Level.zlib_flag(plan.level))
-		$bytes = append_all($bytes, raw)
-		$bytes = $bytes
-			.append(checksum.shr_wrap(24).to_u8_wrap())
-			.append(checksum.shr_wrap(16).to_u8_wrap())
-			.append(checksum.shr_wrap(8).to_u8_wrap())
-			.append(checksum.to_u8_wrap())
-		if $bytes.len() > plan.output_bound {
-			Err(OutputBoundExceeded({ bound: plan.output_bound, attempted: $bytes.len() }))
-		} else {
-			work = stream_work(input.len(), $bytes.len())
-			Ok({ bytes: $bytes, work })
+compress_into : Deflate.ShortCompressor, List(U8), KernelDeflate.Level, U64 -> { bytes : List(U8), codec : Deflate.ShortCompressor }
+compress_into = |codec, input, level, bound| {
+	prefix = List.with_capacity(bound).append(120).append(KernelDeflate.Level.zlib_flag(level))
+	if level == KernelDeflate.Level.balanced and input.len() <= Deflate.short_input_limit {
+		match Deflate.compress_short_into(codec, input, prefix) {
+			Ok(done) => { bytes: done.output, codec: done.compressor }
+			Err(TooLarge) => crash "checked short stream exceeded its bound"
 		}
+	} else {
+		KernelDeflate.Level.(chosen) = level
+		{ bytes: Deflate.compress_into(input, chosen, prefix), codec }
 	}
 }
 
-## The single call into the DEFLATE dependency.
-compress_raw : List(U8), KernelDeflate.Level -> List(U8)
-compress_raw = |input, KernelDeflate.Level.(level)| Deflate.compress(input, level)
+compress_stream : KernelDeflate.Compressor, List(U8), U64 -> Try({ bytes : List(U8), compressor : KernelDeflate.Compressor }, KernelDeflate.Error)
+compress_stream = |{ codec, level, work }, input, bound| {
+	if input.is_empty() {
+		total = KernelDeflate.Work.add(work, stream_work(0, empty_stream.len()))?
+		return Ok({ bytes: empty_stream, compressor: KernelDeflate.Compressor.{ codec, level, work: total } })
+	}
+
+	{ bytes, codec: next } = compress_into(codec, input, level, bound)
+	checksum = adler32(input)
+	framed_bytes = bytes
+		.append(checksum.shr_wrap(24).to_u8_wrap())
+		.append(checksum.shr_wrap(16).to_u8_wrap())
+		.append(checksum.shr_wrap(8).to_u8_wrap())
+		.append(checksum.to_u8_wrap())
+	if framed_bytes.len() > bound {
+		return Err(OutputBoundExceeded({ bound, attempted: framed_bytes.len() }))
+	}
+	total = KernelDeflate.Work.add(work, stream_work(input.len(), framed_bytes.len()))?
+
+	## A retained chunk should only own the compressed bytes, even when
+	## a large, repetitive input compresses to a handful of bytes.
+	Ok({ bytes: framed_bytes.release_excess_capacity(), compressor: KernelDeflate.Compressor.{ codec: next, level, work: total } })
+}
 
 stream_work : U64, U64 -> KernelDeflate.Work
 stream_work = |input_bytes, emitted_bytes| KernelDeflate.Work.{
@@ -235,21 +271,6 @@ checked_add : U64, U64 -> Try(U64, KernelDeflate.Error)
 checked_add = |left, right| match U64.plus_try(left, right) {
 	Err(Overflow) => Err(ArithmeticOverflow)
 	Ok(total) => Ok(total)
-}
-
-## Appends every element of `source`. It deliberately does not
-## `List.reserve` first: an explicit reserve sizes the allocation exactly, so
-## a target that keeps growing was reallocated on every call, while `append`
-## grows geometrically and keeps accumulation amortized linear.
-append_all : List(U8), List(U8) -> List(U8)
-append_all = |target, source| {
-	var $out = target
-	var $index = 0
-	while $index < source.len() {
-		$out = $out.append(list_at_u8(source, $index))
-		$index = $index + 1
-	}
-	$out
 }
 
 list_at_u8 : List(U8), U64 -> U8
@@ -325,6 +346,27 @@ expect {
 	first = KernelDeflate.to_bytes(KernelDeflate.Plan.prepare(input, KernelDeflate.Level.balanced, limits)?)?
 	second = KernelDeflate.to_bytes(KernelDeflate.Plan.prepare(List.concat([], input), KernelDeflate.Level.balanced, limits)?)?
 	first.bytes == second.bytes
+}
+
+## Reusing the tables across the short-input boundary must never carry
+## history from an earlier stream. Each stream must decode on its own.
+expect {
+	short = Str.to_utf8("BT /F1 12 Tf [<0001> -3 <0002>] TJ ET\n")
+	inputs = [short, List.repeat(42, Deflate.short_input_limit), [], short, List.repeat(42, Deflate.short_input_limit + 1), short]
+	level = KernelDeflate.Level.balanced
+	var $compressor = KernelDeflate.Compressor.start(level)
+	var $total = KernelDeflate.Work.zero
+	var $same = True
+	for input in inputs {
+		bound = KernelDeflate.bound_for_input(input.len())?
+		limits = KernelDeflate.Limits.make({ max_input_bytes: input.len(), max_output_bytes: bound })
+		fresh = KernelDeflate.to_bytes(KernelDeflate.Plan.prepare(input, level, limits)?)?
+		$total = KernelDeflate.Work.add($total, fresh.work)?
+		actual = KernelDeflate.Compressor.compress($compressor, input)?
+		$compressor = actual.compressor
+		$same = $same and actual.bytes == fresh.bytes and is_round_trip(actual.bytes, input)
+	}
+	$same and KernelDeflate.Compressor.work(KernelDeflate.Compressor.release($compressor)) == $total
 }
 
 ## Adler-32 of "Wikipedia" is the RFC 1950 worked value 0x11E60398.
