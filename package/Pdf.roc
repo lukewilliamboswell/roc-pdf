@@ -9,7 +9,6 @@ import Document
 import Font
 import Image
 import KernelLex
-import KernelLatinShape
 import KernelColumnLayout
 import KernelDeflate
 import KernelEmit
@@ -485,7 +484,7 @@ Pdf :: [].{
 		max_text_units : U64 ?? 1000000,
 
 		## Maximum Unicode scalars in each eligible Inter Latin paragraph.
-		max_inter_latin_scalars : U64 ?? KernelLatinShape.default_max_scalars,
+		max_inter_latin_scalars : U64 ?? 16384,
 		max_source_script_runs : U64 ?? 2048,
 		max_table_grid_work : U64 ?? 1000000,
 		max_paint_items : U64 ?? 1000000,
