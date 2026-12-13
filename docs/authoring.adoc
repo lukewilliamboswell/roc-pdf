@@ -1104,8 +1104,8 @@ set. Invalid supplied values produce a diagnostic before output, such as
 `text.inline_scale` at `theme.inline.code.scale`. Preparation enforces the
 selected policy and profile. Use positive text sizes and give each flow style
 leading at least as large as its size. Use a positive bullet indent smaller
-than the body width after margins. These checks apply even when a style
-is unused. Paragraph spacing, page margins, cell padding, row gaps and
+than the body width after margins. Flow checks apply even when a style
+is unused. A blank sheet needs no room for list indents or row gaps. Paragraph spacing, page margins, cell padding, row gaps and
 table rule widths must be nonnegative. Keep the row gap smaller than the
 body height. A custom
 link underline's offset and thickness must fit in the space below the

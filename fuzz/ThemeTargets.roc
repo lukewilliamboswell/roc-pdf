@@ -1,3 +1,4 @@
+import OutputOracle
 import pdf.Document
 import pdf.Layout
 import pdf.Pdf
@@ -56,7 +57,7 @@ ThemeTargets :: [].{
 		match (Pdf.to_bytes_with(document, options), Pdf.to_bytes_with(document, options)) {
 
 			(Err(first), Err(second)) => match Pdf.to_chunks_with(document, options) {
-				Err(chunked) => same_rejection(first, second) and same_rejection(first, chunked)
+				Err(chunked) => OutputOracle.same_rejection(first, second) and OutputOracle.same_rejection(first, chunked)
 				Ok(_) => False
 			}
 			(Ok(first), Ok(second)) => {
@@ -68,25 +69,6 @@ ThemeTargets :: [].{
 			_ => False
 		}
 	}
-}
-
-## A deterministic package defect still fails the property. Compare the
-## full diagnostic batch, including each location and authored path.
-same_rejection : Pdf.Error, Pdf.Error -> Bool
-same_rejection = |first, second| match (first, second) {
-	(InvalidDocument(a), InvalidDocument(b)) => {
-		for diagnostic in a.diagnostics {
-			if diagnostic.code == InternalInvariant {
-				return False
-			}
-		}
-		a == b
-	}
-	(InvalidMetadata(a), InvalidMetadata(b)) => a == b
-	(InvalidFontSelection(a), InvalidFontSelection(b)) => a == b
-	(InvalidFontResource(a), InvalidFontResource(b)) => a == b
-	(InvalidNavigation(a), InvalidNavigation(b)) => a == b
-	_ => False
 }
 
 ## A ladder of interesting layout magnitudes: zero, degenerate negatives, the

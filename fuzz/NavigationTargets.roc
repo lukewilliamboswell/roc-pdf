@@ -1,3 +1,4 @@
+import OutputOracle
 import pdf.Document
 import pdf.KernelNavigation
 import pdf.Pdf
@@ -39,9 +40,8 @@ NavigationTargets :: [].{
 	}
 
 	## Seal one generated document twice and check the contracts that survive
-	## stage masking. Typed rejection is an ordinary outcome here; only an
-	## unrepeatable result, a rejection that still reaches the chunked encoder,
-	## or an accepted document with no bytes is a failure.
+	## stage masking. Typed authoring rejections must agree across both paths.
+	## An internal error or an accepted document with no bytes fails.
 	deterministic_navigation : Input -> Bool
 	deterministic_navigation = |input| {
 		document = generated_document(input)
@@ -55,8 +55,8 @@ NavigationTargets :: [].{
 			## The buffered entrypoint rejected the authoring, so the chunked
 			## entrypoint must refuse to hand out an encoder rather than emit a
 			## prefix of a file that navigation validation already refused.
-			Err(_) => match Pdf.to_chunks(document) {
-				Err(_) => True
+			Err(error) => match Pdf.to_chunks(document) {
+				Err(chunked) => OutputOracle.same_rejection(error, chunked)
 				Ok(_) => False
 			}
 			Ok(bytes) => bytes.len() > 0
@@ -292,17 +292,10 @@ ladder = |deepest| {
 	$entries.append({ depth: 0, destination: "alpha", open: False, title: "Root again" })
 }
 
-## `Pdf.Error` carries diagnostic batches that have no equality, so two
-## rejections are compared by the fact that both are rejections and, where the
-## rejection is the navigation rejection this target is about, by the exact
-## typed error and location.
 results_agree : Try(List(U8), Pdf.Error), Try(List(U8), Pdf.Error) -> Bool
 results_agree = |first, second| match (first, second) {
 	(Ok(left), Ok(right)) => left == right
-	(Err(InvalidNavigation(left)), Err(InvalidNavigation(right))) => left == right
-	(Err(InvalidNavigation(_)), Err(_)) => False
-	(Err(_), Err(InvalidNavigation(_))) => False
-	(Err(_), Err(_)) => True
+	(Err(left), Err(right)) => OutputOracle.same_rejection(left, right)
 	_ => False
 }
 

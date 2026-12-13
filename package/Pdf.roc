@@ -1451,7 +1451,7 @@ build_column_plan = |doc, columns, options, request| {
 	claims = validate_profile_request(doc, options, NoAuthoredWidgets)?
 	validate_flow_theme(options.theme)?
 	validate_page_size(options.page_size)?
-	validate_body_frame(options.page_size, options.theme)?
+	validate_body_frame(options.page_size, options.theme, Document.block_count(doc))?
 	page = layout_page_size(options.page_size)
 	margin = options.theme.page_margin
 	body = {
@@ -1496,7 +1496,7 @@ build_plan = |doc, options| {
 	claims = validate_profile_request(doc, options, NoAuthoredWidgets)?
 	validate_flow_theme(options.theme)?
 	validate_page_size(options.page_size)?
-	validate_body_frame(options.page_size, options.theme)?
+	validate_body_frame(options.page_size, options.theme, Document.block_count(doc))?
 
 	## The authored metadata facts validate once and the canonical XMP packet
 	## serializes once with exactly the requested declarations. Every later
@@ -1649,7 +1649,7 @@ measure_content = |options, contents, language, width| {
 	}
 	validate_flow_theme(options.theme)?
 	validate_page_size(options.page_size)?
-	validate_body_frame(options.page_size, options.theme)?
+	validate_body_frame(options.page_size, options.theme, Document.block_count(probe))?
 	validated = KernelMetadata.validate({ created: Document.created(probe), language: Document.language(probe), modified: Document.modified(probe), title: Document.metadata_title(probe) }, metadata_limits({ max_language_bytes: options.metadata_budgets.max_language_bytes })) ? InvalidMetadata
 	facts = WithDocumentFacts(
 		KernelMetadata.PlanDocumentFacts.{
@@ -1688,7 +1688,7 @@ build_reporting_plan = |doc, options| {
 	claims = validate_profile_request(doc, options, NoAuthoredWidgets)?
 	validate_flow_theme(options.theme)?
 	validate_page_size(options.page_size)?
-	validate_body_frame(options.page_size, options.theme)?
+	validate_body_frame(options.page_size, options.theme, Document.block_count(doc))?
 
 	## The authored metadata facts validate once and the canonical XMP packet
 	## serializes once with exactly the requested declarations. Every later
@@ -4028,8 +4028,8 @@ validate_page_size = |page_size| match page_size {
 
 ## The theme's margins must leave a body frame of positive width and
 ## height on the selected page; margins are never reduced to fit.
-validate_body_frame : Pdf.PageSize, Theme -> Try({}, Pdf.Error)
-validate_body_frame = |page_size, theme| {
+validate_body_frame : Pdf.PageSize, Theme, U64 -> Try({}, Pdf.Error)
+validate_body_frame = |page_size, theme, block_count| {
 	size = layout_page_size(page_size)
 	margin = theme.page_margin
 	width_before_right = I64.minus_try(size.width.raw(), margin.left.raw()) ? |_| body_frame_overflow({})
@@ -4037,6 +4037,10 @@ validate_body_frame = |page_size, theme| {
 	height_before_bottom = I64.minus_try(size.height.raw(), margin.top.raw()) ? |_| body_frame_overflow({})
 	height = I64.minus_try(height_before_bottom, margin.bottom.raw()) ? |_| body_frame_overflow({})
 	if width > 0 and height > 0 {
+		## A blank page has no flow frame to subdivide into rows or indents.
+		if block_count == 0 {
+			return Ok({})
+		}
 		if theme.table.row_gap.raw() >= height {
 			return Err(fixed_error(LayoutConstraintViolated, "layout.table_row_gap", "Use a row gap smaller than the body height of ${signed_points_text(height)}.", "theme.table.row_gap"))
 		}
