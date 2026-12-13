@@ -3,7 +3,7 @@
     "roc": "0.1.0",
     "host": "x86_64-linux",
     "mode": "speed --debug",
-    "source_sha256": "124c28761bf05ae04e18a9b6e368009fd47de778b8114154bf93c8659f992a77"
+    "source_sha256": "12c88e9f2b45d8881dab1356632213c5e79b334f00ce75112acd277af40b9d09"
   },
   "workloads": {
     "flow": {
