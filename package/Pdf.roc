@@ -2635,7 +2635,7 @@ table_layout_error = |doc, error, sources, units| {
 	match error {
 		Oversize({ available, block, required }) => match unit_at(block) {
 			LeafUnit(leaf) => oversize_error(doc, leaf, required, available)
-			SourceUnit(source) => source_error(doc, source, LayoutConstraintViolated, "source.oversize", "An unsplittable source block needs ${points_text(required)}, but a page body holds ${points_text(available)}; source text is never shrunk or clipped.")
+			SourceUnit(source) => source_error(doc, source, LayoutConstraintViolated, "source.oversize", "The source block needs at least ${points_text(required)}, but a page body holds ${points_text(available)}. Source text is never shrunk or clipped.")
 			RowUnit(group) => located_error(doc, LayoutConstraintViolated, "layout.oversize_row", "A table row needs ${points_text(required)}, with the repeated header rows, but a page body holds ${points_text(available)}; under KeepRows a row is never split, shrunk, or clipped. Select SplitRows for single-row cells or SplitSpans for spanning cells.", [group_path(normalized.groups, group)])
 		}
 		KeepConflict(conflict) => match conflict {
@@ -3707,7 +3707,24 @@ validate_flow_theme = |theme| {
 	if margin.left < 0 {
 		return Err(negative_margin_errors.left)
 	}
+	table = theme.table
+	if table.cell_padding < 0 {
+		return Err(fixed_error(LayoutConstraintViolated, "layout.table_cell_padding", "Cell padding must be nonnegative.", "theme.table.cell_padding"))
+	}
+	if table.row_gap < 0 {
+		return Err(fixed_error(LayoutConstraintViolated, "layout.table_row_gap", "The row gap must be nonnegative.", "theme.table.row_gap"))
+	}
+	check_table_rule_width(table.rule, "theme.table.rule.width")?
+	check_table_rule_width(table.body_rule, "theme.table.body_rule.width")?
+	check_table_rule_width(table.column_rule, "theme.table.column_rule.width")?
+	check_table_rule_width(table.frame, "theme.table.frame.width")?
 	validate_theme(theme)
+}
+
+check_table_rule_width : Theme.TableRule, Str -> Try({}, Pdf.Error)
+check_table_rule_width = |rule, path| match rule {
+	Rule({ width, .. }) if width < 0 => Err(fixed_error(LayoutConstraintViolated, "layout.table_rule", "Table rule widths must be nonnegative.", path))
+	_ => Ok({})
 }
 
 ## These diagnostics depend only on which margin is negative. Precompute
@@ -3753,8 +3770,8 @@ check_text_metrics : Layout.Unit, Layout.Unit, Str -> Try({}, Pdf.Error)
 check_text_metrics = |size, leading, path| {
 	if size <= 0 {
 		Err(fixed_error(LayoutConstraintViolated, "layout.theme_text_size", "The text size must be positive.", "${path}.size"))
-	} else if leading <= 0 {
-		Err(fixed_error(LayoutConstraintViolated, "layout.theme_text_leading", "The text leading must be positive.", "${path}.leading"))
+	} else if leading < size {
+		Err(fixed_error(LayoutConstraintViolated, "layout.theme_text_leading", "Use leading at least as large as the text size.", "${path}.leading"))
 	} else {
 		Ok({})
 	}
@@ -4016,6 +4033,9 @@ validate_body_frame = |page_size, theme| {
 	height_before_bottom = I64.minus_try(size.height.raw(), margin.top.raw()) ? |_| body_frame_overflow({})
 	height = I64.minus_try(height_before_bottom, margin.bottom.raw()) ? |_| body_frame_overflow({})
 	if width > 0 and height > 0 {
+		if theme.bullet_indent.raw() >= width {
+			return Err(fixed_error(LayoutConstraintViolated, "layout.theme_bullet_indent", "Use a bullet indent smaller than the body width of ${signed_points_text(width)}.", "theme.bullet_indent"))
+		}
 		Ok({})
 	} else {
 		Err(InvalidDocument(located_batch(LayoutConstraintViolated, "layout.page_margin", "The theme's page margins leave a body frame ${signed_points_text(width)} wide and ${signed_points_text(height)} high on a ${signed_points_text(size.width.raw())} × ${signed_points_text(size.height.raw())} page; the body frame needs a positive width and height.", ["theme.page_margin", "options.page_size"])))
@@ -7369,7 +7389,7 @@ rejects_authored_geometry = |doc, options, expected_code, expected_feature, expe
 	rejected(Pdf.prepare(doc, options)) and rejected(Pdf.prepare_with_report(doc, report_props))
 }
 
-## Identify the invalid link underline measurement.
+## Identify the invalid theme measurement before column or page layout.
 expect {
 	doc = Pdf.document({ contents: [Pdf.paragraph("Body")], language: "en-AU", title: "Theme geometry" })
 	columns = Pdf.multi_column({ first: 206, gutter: 16, second: 186, contents: [Pdf.paragraph("Body in columns")] })
@@ -7384,10 +7404,36 @@ expect {
 		and rejects_theme(doc, { body: { leading: Layout.Unit.from_raw(I64.lowest) } }, "layout.theme_text_leading", "theme.body.leading")
 		and rejects_theme(heading_doc, { headings: { all: { leading: 0 } } }, "layout.theme_text_leading", "theme.headings.all.leading")
 		and rejects_theme(heading_doc, { headings: { h1: Own({ leading: 0 }) } }, "layout.theme_text_leading", "theme.headings.h1.leading")
+		and rejects_theme(doc, { body: { leading: 8 } }, "layout.theme_text_leading", "theme.body.leading")
+		and rejects_theme(column_doc, { body: { size: 100 } }, "layout.theme_text_leading", "theme.body.leading")
+		and rejects_theme(column_doc, { title: { leading: 1 } }, "layout.theme_text_leading", "theme.title.leading")
+		and rejects_theme(heading_doc, { headings: { all: { size: 100 } } }, "layout.theme_text_leading", "theme.headings.all.leading")
+		and rejects_theme(heading_doc, { headings: { h1: Own({ leading: 3 }) } }, "layout.theme_text_leading", "theme.headings.h1.leading")
+		and rejects_theme(doc, { bullet_indent: 1000 }, "layout.theme_bullet_indent", "theme.bullet_indent")
 		and rejects_theme(doc, { bullet_indent: 0 }, "layout.theme_bullet_indent", "theme.bullet_indent")
 		and rejects_theme(doc, { paragraph_spacing: -1000000 }, "layout.theme_paragraph_spacing", "theme.paragraph_spacing")
 		and rejects_theme(doc, { page_margin: { bottom: -675555 } }, "layout.page_margin", "theme.page_margin.bottom")
 		and rejects_theme(doc, { link: { underline: Underline({ offset: 8, thickness: Layout.Unit.from_raw(I64.highest) }) } }, "text.link_underline", "theme.link.underline.thickness")
+}
+
+## Reject negative table geometry even when the document has no tables.
+expect {
+	doc = Pdf.document({ contents: [Pdf.source_block({ text: "" })], language: "en", title: "Table geometry" })
+	rejects : Theme.TableStyle, Str, Str -> Bool
+	rejects = |table, feature, path| rejects_authored_geometry(doc, { theme: { table } }, LayoutConstraintViolated, feature, path)
+	bad = Rule({ color: Color.gray16(0), width: Layout.Unit.points(-2147483648) })
+	rejects({ rule: bad }, "layout.table_rule", "theme.table.rule.width")
+		and rejects({ frame: bad }, "layout.table_rule", "theme.table.frame.width")
+		and rejects({ column_rule: bad }, "layout.table_rule", "theme.table.column_rule.width")
+		and rejects({ body_rule: bad }, "layout.table_rule", "theme.table.body_rule.width")
+		and rejects({ row_gap: -1000000 }, "layout.table_row_gap", "theme.table.row_gap")
+		and rejects({ cell_padding: Layout.Unit.points(-1887605317) }, "layout.table_cell_padding", "theme.table.cell_padding")
+}
+
+## Check one source line against the frame before multiplying by the line count.
+expect {
+	doc = Pdf.document({ contents: [Pdf.source_block({ text: "a\nb", leading: Layout.Unit.millipoints(I64.highest) })], language: "en", title: "Source" })
+	rejects_authored_geometry(doc, {}, LayoutConstraintViolated, "source.oversize", "contents[0]")
 }
 
 ## Check a fixed column width before preparing a table.

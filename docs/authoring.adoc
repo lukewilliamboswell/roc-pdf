@@ -1090,15 +1090,18 @@ The built-in values are declared on the types (`Theme`, `Theme.BodyStyle`,
 `Theme.default` and `Pdf.Options.default` are those records with nothing
 set. Invalid supplied values produce a diagnostic before output, such as
 `text.inline_scale` at `theme.inline.code.scale`. Preparation enforces the
-selected policy and profile. Use positive text sizes, leading and bullet
-indents. Paragraph spacing and page margins must be nonnegative. A custom
+selected policy and profile. Use positive text sizes and give each flow style
+leading at least as large as its size. Use a positive bullet indent smaller
+than the body width after margins. These checks apply even when a style
+is unused. Paragraph spacing, page margins, cell padding, row gaps and
+table rule widths must be nonnegative. A custom
 link underline's offset and thickness must fit in the space below the
 body text inside its leading.
 
 A style's face is `ThemeFace`, the theme's `face` (the default), or
 `Face(face)`. A heading level is `SameAsAll`, the `headings.all` style (the
 default), or `Own(style)`: `headings: { all: { size: 15 }, h1: Own({ size:
-20, face: Face(bold) }) }`. Inline colours and scales inherit unless given.
+20, leading: 24, face: Face(bold) }) }`. Inline colours and scales inherit unless given.
 Strong and emphasis request the selected family's genuine styles; code defaults
 to the built-in mono family. Exact role choices can override these selections.
 

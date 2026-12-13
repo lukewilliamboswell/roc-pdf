@@ -1366,6 +1366,12 @@ validate_input = |blocks, groups, rows, content_height| {
 		if trailing > 0 and !block.policy.keep_together {
 			return Err(InvalidBlock({ block: $block_index }))
 		}
+
+		## Even a split fragment must fit one line. Check that lower bound
+		## before an extreme authored leading can overflow the full height.
+		if leading > content_height {
+			return Err(Oversize({ available: content_height, block: $block_index, required: leading }))
+		}
 		height = checked_add(checked_add(checked_add(checked_mul(line_count, leading)?, decoration)?, trailing)?, checked_mul(fragment_padding(block)?, 2)?)?
 		lead = nonnegative_raw(block.lead) ? |_| InvalidBlock({ block: $block_index })
 		if block.policy.keep_together and checked_add(height, lead)? > content_height {

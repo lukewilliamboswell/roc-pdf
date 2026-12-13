@@ -227,7 +227,8 @@ Theme := {
 	## rows' outer boxes, so it must fit in the cell padding and in half
 	## the row gap. Both are layout decoration artifacts painted after the
 	## text, like the other rules. Their outer half-gap footprint participates
-	## in page fitting; invalid widths report `layout.table_rule`.
+	## in page fitting. Use nonnegative padding, gaps and rule widths.
+	## Invalid widths report `layout.table_rule`.
 	TableStyle := {
 		body_fills : BodyFills ?? {},
 		body_rule : TableRule ?? NoRule,
