@@ -78,10 +78,10 @@ ThemeOptions :: [].{
 	target = Fuzz.target({
 		name: "roc-pdf-theme-options",
 		examples: [
-			Fuzz.example({ name: "ordinary-theme", revision: "1", make: || ordinary_input }),
+			Fuzz.example({ name: "ordinary-theme", revision: "2", make: || ordinary_input }),
 			Fuzz.example({
 				name: "negative-half-range-margins",
-				revision: "1",
+				revision: "2",
 				make: || {
 					Input.(base) = ordinary_input
 					Input.{ ..base, blocks: [], margin_left: 15, margin_right: 15, title: "" }
@@ -99,7 +99,7 @@ ThemeOptions :: [].{
 		body_size: 6,
 		bullet_indent: 8,
 		heading_leading: 8,
-		heading_size: 9,
+		heading_size: 7,
 		margin_bottom: 10,
 		margin_left: 10,
 		margin_right: 10,

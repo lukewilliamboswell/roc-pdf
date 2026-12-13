@@ -4033,6 +4033,9 @@ validate_body_frame = |page_size, theme| {
 	height_before_bottom = I64.minus_try(size.height.raw(), margin.top.raw()) ? |_| body_frame_overflow({})
 	height = I64.minus_try(height_before_bottom, margin.bottom.raw()) ? |_| body_frame_overflow({})
 	if width > 0 and height > 0 {
+		if theme.table.row_gap.raw() >= height {
+			return Err(fixed_error(LayoutConstraintViolated, "layout.table_row_gap", "Use a row gap smaller than the body height of ${signed_points_text(height)}.", "theme.table.row_gap"))
+		}
 		if theme.bullet_indent.raw() >= width {
 			return Err(fixed_error(LayoutConstraintViolated, "layout.theme_bullet_indent", "Use a bullet indent smaller than the body width of ${signed_points_text(width)}.", "theme.bullet_indent"))
 		}
@@ -7427,6 +7430,7 @@ expect {
 		and rejects({ column_rule: bad }, "layout.table_rule", "theme.table.column_rule.width")
 		and rejects({ body_rule: bad }, "layout.table_rule", "theme.table.body_rule.width")
 		and rejects({ row_gap: -1000000 }, "layout.table_row_gap", "theme.table.row_gap")
+		and rejects({ row_gap: Layout.Unit.from_raw(I64.highest) }, "layout.table_row_gap", "theme.table.row_gap")
 		and rejects({ cell_padding: Layout.Unit.points(-1887605317) }, "layout.table_cell_padding", "theme.table.cell_padding")
 }
 

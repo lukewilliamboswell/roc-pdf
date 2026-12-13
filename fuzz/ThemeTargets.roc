@@ -1,4 +1,3 @@
-import pdf.Color
 import pdf.Document
 import pdf.Layout
 import pdf.Pdf
@@ -56,10 +55,8 @@ ThemeTargets :: [].{
 
 		match (Pdf.to_bytes_with(document, options), Pdf.to_bytes_with(document, options)) {
 
-			## Transactional failure is an ordinary outcome, but it must repeat
-			## and it must agree across both entrypoints.
-			(Err(_), Err(_)) => match Pdf.to_chunks_with(document, options) {
-				Err(_) => True
+			(Err(first), Err(second)) => match Pdf.to_chunks_with(document, options) {
+				Err(chunked) => same_rejection(first, second) and same_rejection(first, chunked)
 				Ok(_) => False
 			}
 			(Ok(first), Ok(second)) => {
@@ -71,6 +68,25 @@ ThemeTargets :: [].{
 			_ => False
 		}
 	}
+}
+
+## A deterministic package defect still fails the property. Compare the
+## full diagnostic batch, including each location and authored path.
+same_rejection : Pdf.Error, Pdf.Error -> Bool
+same_rejection = |first, second| match (first, second) {
+	(InvalidDocument(a), InvalidDocument(b)) => {
+		for diagnostic in a.diagnostics {
+			if diagnostic.code == InternalInvariant {
+				return False
+			}
+		}
+		a == b
+	}
+	(InvalidMetadata(a), InvalidMetadata(b)) => a == b
+	(InvalidFontSelection(a), InvalidFontSelection(b)) => a == b
+	(InvalidFontResource(a), InvalidFontResource(b)) => a == b
+	(InvalidNavigation(a), InvalidNavigation(b)) => a == b
+	_ => False
 }
 
 ## A ladder of interesting layout magnitudes: zero, degenerate negatives, the
@@ -106,9 +122,7 @@ unit_for = |choice| Layout.Unit.from_raw(
 ## page width.
 options_for : ThemeTargets.Input -> Pdf.Options
 options_for = |input| {
-	black = Color.srgb8({ blue: 0, green: 0, red: 0 })
-	face = Theme.body_font(Theme.default)
-	styled = Theme.{ body: { color: black, face: Face(face), leading: unit_for(input.body_leading), size: unit_for(input.body_size) }, headings: { all: { color: black, face: Face(face), leading: unit_for(input.heading_leading), size: unit_for(input.heading_size) } }, title: { color: black, face: Face(face), leading: unit_for(input.title_leading), size: unit_for(input.title_size) } }
+	styled = Theme.{ body: { leading: unit_for(input.body_leading), size: unit_for(input.body_size) }, headings: { all: { leading: unit_for(input.heading_leading), size: unit_for(input.heading_size) } }, title: { leading: unit_for(input.title_leading), size: unit_for(input.title_size) } }
 	spaced = {
 		..styled,
 		bullet_indent: unit_for(input.bullet_indent),
@@ -129,11 +143,7 @@ options_for = |input| {
 		{ ..base, page_size: Letter }
 	}
 
-	## Standard and Archive both lay out and seal; Archive additionally runs
-	## static PDF/A-4 profile and lowered-plan validation, so extreme themes
-	## exercise the whitelist as well. AccessibleArchive is still an
-	## unavailable capability that rejects before layout; the contract that it
-	## is a stable typed rejection rather than a crash is held here too.
+	## Exercise the profile checks as well as standard layout.
 	match input.profile % 3 {
 		0 => { ..sized, profile: Standard }
 		1 => { ..sized, profile: Archive }
@@ -153,19 +163,15 @@ drain : Pdf.Encode -> List(U8)
 drain = |encoder| {
 	var $encoder = encoder
 	var $bytes = []
-	var $done = False
-	while $done == False {
+	while True {
 		match Pdf.next_chunk($encoder) {
-			Done => {
-				$done = True
-			}
+			Done => return $bytes
 			Emit(chunk, next) => {
 				$bytes = append_all($bytes, chunk)
 				$encoder = next
 			}
 		}
 	}
-	$bytes
 }
 
 block_for : ThemeTargets.Block -> Document.Block
@@ -203,8 +209,8 @@ sample_blocks = [
 	{ items: ["first bullet", "second bullet"], kind: 3, level: 0, text: "" },
 ]
 
-## An ordinary theme in ladder terms: 14pt leading over 11pt body, 18/15 for
-## headings, 28-ish leading over 24pt titles, and 72pt margins.
+## An ordinary theme in ladder terms: 14pt leading over 11pt body, 18/14 for
+## headings, 24pt leading over 24pt titles, and 72pt margins.
 ordinary_input : ThemeTargets.Input
 ordinary_input = {
 	blocks: sample_blocks,
@@ -212,7 +218,7 @@ ordinary_input = {
 	body_size: 6,
 	bullet_indent: 8,
 	heading_leading: 8,
-	heading_size: 9,
+	heading_size: 7,
 	margin_bottom: 10,
 	margin_left: 10,
 	margin_right: 10,
@@ -224,6 +230,17 @@ ordinary_input = {
 	title_leading: 9,
 	title_size: 9,
 }
+
+## The ordinary theme must reach both emitters.
+expect {
+	doc = Pdf.document({ contents: sample_blocks.map(block_for), language: "en-AU", title: ordinary_input.title })
+	bytes = Pdf.to_bytes_with(doc, options_for(ordinary_input))?
+	bytes.len() > 0
+}
+
+## A short leading or oversized indent must give a stable authoring error.
+expect ThemeTargets.theme_output({ ..ordinary_input, body_leading: 5 })
+expect ThemeTargets.theme_output({ ..ordinary_input, bullet_indent: 11 })
 
 ## The ordinary theme produces a stable result.
 expect ThemeTargets.theme_output(ordinary_input)
