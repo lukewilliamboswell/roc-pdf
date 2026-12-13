@@ -21,11 +21,13 @@ document = Pdf.document({
 bytes = Pdf.to_bytes(document)?
 ----
 
-The document's navigation and furniture are fields of the same record,
-each empty unless given: `outline` (entries over destination names),
-`page_labels`, `page_templates` (`Templates({ first, continuation })`),
-and the `created` and `modified` metadata timestamps
-(`Explicit("2026-09-14T00:00:00Z")`; the package never reads a clock):
+[#authoring-document-options]
+== Navigation and metadata
+
+Set `outline` to link entries to named destinations, `page_labels` to number
+pages and `page_templates` to add running headers and footers. Supply
+`created` and `modified` if you need timestamps. roc-pdf never reads a clock.
+All five fields are optional.
 
 [source,roc]
 ----
@@ -49,6 +51,9 @@ Set `metadata_budgets` in `Pdf.Options` to adjust the language input limit
 or encoded XMP packet limit (`max_xmp_bytes`, 16,384). All three count UTF-8
 bytes. Escaping title characters such as `&` can increase the packet size.
 The language must still match the supported tag grammar.
+
+[#authoring-group-blocks]
+== Group related blocks
 
 Group related blocks with `Pdf.part`, `Pdf.section`, and `Pdf.division`. They
 become PDF 2.0 `Part`, `Sect`, and `Div` structure elements around their
@@ -77,9 +82,12 @@ block path, such as `contents[1].contents[0]`, as the diagnostic detail. Every
 tagged document also asks readers to display its metadata title
 (`/ViewerPreferences << /DisplayDocTitle true >>`).
 
-Write paragraphs with inline structure through `Pdf.rich_paragraph`. Each
-inline constructor fixes the PDF 2.0 role its content becomes, and the
-paragraph wraps as one text, breaking lines across inline boundaries:
+[#authoring-rich-paragraphs]
+== Format text within a paragraph
+
+Use `Pdf.rich_paragraph` for emphasis, language changes, code and links.
+The inline constructors set the PDF 2.0 roles. Lines wrap across inline
+boundaries.
 
 [source,roc]
 ----
@@ -203,7 +211,7 @@ Pdf.numbered_list({}, [
 `{}` numbers from 1 in `Decimal`; give `start` or `style` to change either.
 Number styles are `Decimal`, `LowerAlpha`, `UpperAlpha`, `LowerRoman`, and
 `UpperRoman`; labels read `1.`, `b.`, `iv.`. The plain-text `Pdf.bullets`
-remains and now also declares `ListNumbering /Disc`. The default list depth
+declares `ListNumbering /Disc`. The default list depth
 is 4 (`budgets.max_list_depth`). Rejections name the list, item, or block
 path, such as
 `contents[3].items[1].contents[0]`: `semantics.list_empty`,
@@ -402,11 +410,13 @@ span), `table.grid_gap` (unoccupied track), `table.span_policy`,
 occupied tracks and row tiles. Set `budgets.max_table_grid_work` in
 `Pdf.Options` to change the default of 1,000,000 per table.
 
-Give pages running headers, footers, and page numbers with page templates.
-The first page and every later page each have a template; each template
-reserves a header and a footer region of fixed height inside the body frame,
-separated from the body by its gap, and the first page may also reserve a
-lead region for semantic letterhead content:
+[#authoring-page-templates]
+== Add headers, footers and page numbers
+
+Supply one template for the first page and another for subsequent pages.
+Each template reserves fixed heights for the header and footer inside
+the body frame. A gap separates each region from the body. The first
+page can also reserve a lead region for letterhead.
 
 [source,roc]
 ----
@@ -652,9 +662,7 @@ bytes = Pdf.to_bytes_with(document, { compression: Smallest })?
 
 The choice is fixed when a document is prepared, so `Pdf.to_bytes_prepared`
 and `Pdf.to_chunks_prepared` write the same bytes. Output stays deterministic
-for each choice. Before this option existed, the package always wrote what is
-now `Smallest`. To keep those exact bytes, for example to match stored
-checksums, pass `compression: Smallest`.
+for each choice. When comparing checksums, use the same compression setting.
 
 [#authoring-output-profiles]
 == Output profiles
@@ -673,7 +681,7 @@ checksums, pass `compression: Smallest`.
 | `Standard` | PDF 2.0
 |===
 
-Both accessible profiles require semantic content and a tagged document. Give the
+All three accessible profiles require semantic content and a tagged document. Give the
 document a meaningful metadata title and a specific language tag, and supply
 text alternatives for figures. Use
 xref:authoring.adoc#authoring-preparation-reports[the preparation report] to
@@ -687,7 +695,7 @@ standard_bytes = Pdf.to_bytes_with(document, { profile: Standard })?
 ----
 
 WTPDF 1.0 accessibility is a separate declaration. Add it to
-either accessible profile by setting `wtpdf: DeclareAccessibility`. The default
+any accessible profile by setting `wtpdf: DeclareAccessibility`. The default
 `NoWtpdfDeclaration` writes only the declarations for the selected profile.
 
 [source,roc]
@@ -1466,7 +1474,7 @@ PDF. It includes a tighter report budget and an exhausted-budget example.
 | furniture text under an ordered font policy | supported
 | sequential flow of plain paragraphs through two columns | xref:authoring.adoc#authoring-column-flow[two-column guide]
 | fixed pages with text, exact-size captioned figures, and rectangle artifacts | supported; xref:authoring.adoc#authoring-fixed-pages[fixed-page guide]
-| floats and footnotes | unavailable
+| floats and footnotes split across pages | unavailable
 | output profiles | xref:authoring.adoc#authoring-output-profiles[choose declarations]
 | linked notes on their first citation page | xref:authoring.adoc#authoring-footnotes[place and reuse a footnote]
 | labelled, fillable fields | xref:authoring.adoc#authoring-fillable-fields[place fields on a fixed page]

@@ -1,9 +1,9 @@
 [#start-here-using-roc-pdf]
 = Start here
 
-Generate reports, invoices and business letters from application-owned content.
-You provide business facts, semantic structure and presentation choices. roc-pdf
-paginates the document, embeds its resources and returns deterministic PDF bytes.
+Give roc-pdf the text, tables and figures for a report, invoice or letter.
+It paginates the document, embeds the resources and returns deterministic
+PDF 2.0 bytes.
 It does not read or repair existing PDFs.
 
 == Choose a guide
@@ -23,7 +23,7 @@ for installation pins and upgrade impact.
 
 == Supported output
 
-The default `AccessibleArchive` profile claims static PDF/A-4 and PDF/UA-2.
+The default `AccessibleArchive` profile declares static PDF/A-4 and PDF/UA-2.
 Choose an xref:authoring.adoc#authoring-output-profiles[output profile] for your
 document's requirements. Check the xref:authoring.adoc#authoring-supported-features[supported features]
 for authoring limits.

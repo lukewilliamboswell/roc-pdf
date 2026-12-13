@@ -112,9 +112,9 @@ sizes, colours, spacing and per-level heading overrides. The returned `sans`,
 three OFL notices; include them when distributing font assets. Distribution
 pins and validation evidence live in xref:contributor-layout.adoc#contributor-roc-font[the integration record].
 
-Changing from the old restricted default or generated rc3 preset changes glyph
-metrics, line breaks, pagination and PDF bytes. Review existing layouts after
-upgrading. Wrap an existing explicit source handle in `Face(...)`, and add
+Changing faces can change glyph metrics, line breaks, pagination and PDF bytes.
+Review existing layouts after switching fonts. Wrap an explicit source
+handle in `Face(...)` and add
 family mappings or genuine role overrides where custom themes request styles.
 Changing a dependency URL does not replace fonts an application registers itself.
 

@@ -42,22 +42,15 @@ oracle uses HarfBuzz 14.6.0 via uharfbuzz 0.56.3 and never runs from the package
 
 `roc-deflate` 0.4.0-rc4 (fork commit `78e74dd`) is a fork of
 `niclas-ahden/roc-deflate` carrying Richard Feldman's pure-Roc port of
-libdeflate (upstream `rtfeldman/roc-deflate@1b39584`), which is
-byte-identical to libdeflate at levels 0 to 12. rc2's compressed output is
-byte-identical to rc1's; it sizes the level 10 to 12 matchfinder buffers
-to the input instead of libdeflate's fixed maximum, and works around
-roc-lang/roc#11933 and roc-lang/roc#11934. rc3 builds on Roc
-nightly-2026-10-18 without warnings, and rc4 reuses its tables across blocks
-(level 10 allocates 30 times per stream instead of 114). Both are
-byte-identical to rc2's output at every level. The package calls it from
-exactly one place, `KernelDeflate.compress_raw`, at the fixed level
-`KernelDeflate.level`.
+libdeflate (upstream `rtfeldman/roc-deflate@1b39584`).
+`KernelDeflate.compress_raw` calls the compressor at level 1 for `Fastest`,
+6 for `Balanced` and 10 for `Smallest`.
 
-Upgrade policy: move to an upstream `niclas-ahden/roc-deflate` release as soon
-as one includes the libdeflate port, and treat any version or level change as
-a byte-contract change: every snapshot, gallery PDF, and allocation baseline is
-regenerated and reviewed, and `docs/contributor-output.adoc#contributor-output-size` records the
-size and work movement.
+When an upstream `niclas-ahden/roc-deflate` release includes the port, review
+it for adoption. Version and level changes can affect the exact bytes.
+Regenerate and review PDF snapshots, gallery output and allocation baselines.
+Record the size and work changes in
+[the compression guide](../docs/contributor-output.adoc#contributor-output-size).
 
 ## Example dependencies
 

@@ -1635,14 +1635,14 @@ focus behavior, and profile rules.
 
 Validation occurs at three explicit boundaries:
 
-. **Authoring validation** checks graph identity, reachability, acyclicity,
+. *Authoring validation* checks graph identity, reachability, acyclicity,
    ordered content spines, semantic containment, namespace identity,
    structure attributes, table geometry, occurrence/fragment coverage, scene
    ownership, glyph clusters and presentation evidence, resource references,
    annotations, and author obligations.
-. **Profile validation** checks every requested PDF/A-4, PDF/UA-2, and WTPDF
+. *Profile validation* checks every requested PDF/A-4, PDF/UA-2, and WTPDF
    rule that applies to the prepared representation.
-. **Lowered-plan validation** checks exact objects, references, streams,
+. *Lowered-plan validation* checks exact objects, references, streams,
    namespaces, ParentTree relationships, metadata agreement, and forbidden
    constructs before sealing the plan for serialization.
 
@@ -2120,38 +2120,38 @@ deterministic assets.
 
 == Rejected alternatives
 
-- **PDF 1.x as the internal model:** legacy output is not a goal and must not
+- *PDF 1.x as the internal model:* legacy output is not a goal and must not
   constrain PDF 2.0 semantics.
-- **Canvas-only design with tagging added later:** semantics, reading order,
+- *Canvas-only design with tagging added later:* semantics, reading order,
   tables, Unicode relationships, and artifacts cannot be recovered reliably.
-- **Coordinate-based reading-order inference:** paint geometry is ambiguous and
+- *Coordinate-based reading-order inference:* paint geometry is ambiguous and
   can legitimately disagree with logical order.
-- **Public dictionaries or content operators:** arbitrary injection defeats
+- *Public dictionaries or content operators:* arbitrary injection defeats
   the writer’s supported profile checks.
-- **Object IDs assigned while authoring:** this makes bytes construction-order
+- *Object IDs assigned while authoring:* this makes bytes construction-order
   dependent and confuses semantic identity with serialization identity.
-- **Recursive authoring trees as normalized storage:** allocation-per-node
+- *Recursive authoring trees as normalized storage:* allocation-per-node
   values, pointer chasing, and ARC traffic prevent predictable large-document
   behavior; normalization lowers once to dense stores and flat spans.
-- **Persistent whole-stage rewrites or retained rollback scenes:** keeping
+- *Persistent whole-stage rewrites or retained rollback scenes:* keeping
   earlier lists alive defeats uniqueness and can copy growing prefixes;
   builders consume accumulators and layout commits a selected fragment once.
-- **`Iter` as a universal hot-path representation:** current per-step closure,
+- *`Iter` as a universal hot-path representation:* current per-step closure,
   dispatch, and ARC costs are not assumed away; dense byte/glyph/object loops
   use direct loops unless optimized evidence shows an `Iter` path is
   equivalent.
-- **Text shaping inside the serializer:** typography and PDF lowering have
+- *Text shaping inside the serializer:* typography and PDF lowering have
   different responsibilities; the boundary must instead carry complete shaped
   evidence.
-- **Font substitution, outlining, or rasterization:** these are observable
+- *Font substitution, outlining, or rasterization:* these are observable
   changes that can destroy extraction and accessibility.
-- **One combined validation/serialization pass:** it mixes standards policy
+- *One combined validation/serialization pass:* it mixes standards policy
   with byte writing and invites silent repairs.
-- **Floating-point syntax formatting:** platform formatting is not a canonical
+- *Floating-point syntax formatting:* platform formatting is not a canonical
   PDF representation.
-- **One validator or one renderer as truth:** tolerant readers and incomplete
+- *One validator or one renderer as truth:* tolerant readers and incomplete
   validators establish different, limited claims.
-- **Python or native production dependencies:** they would violate the pure Roc
+- *Python or native production dependencies:* they would violate the pure Roc
   package boundary; they remain external development tools.
 
 The defining architectural decision is that accessibility evidence crosses the

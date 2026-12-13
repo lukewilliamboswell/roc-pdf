@@ -1,16 +1,16 @@
 [#create-your-first-document]
 = Create your first document
 
-Use this tutorial to obtain a working PDF before choosing more layout options.
-You need a Roc compiler and a platform that can write the returned bytes to a
-file; roc-pdf itself performs no file or network operations.
+Generate an invoice from a checkout or add roc-pdf to your application.
+Your platform writes the PDF bytes to a file. roc-pdf performs no file or
+network operations.
 
 == Install a published package
 
 Open the https://github.com/lukewilliamboswell/roc-pdf/releases[release you want
 to use]. Copy its immutable `pdf` dependency URL into your application's package
 header, and use the compiler named in those release notes. The release's linked
-guides describe its API; guides in a repository checkout describe that checkout.
+guides describe the API for that version.
 Then import `pdf.Pdf` in the module that authors your document.
 
 == Run a complete example

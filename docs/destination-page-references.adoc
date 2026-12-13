@@ -92,9 +92,11 @@ footer = Pdf.region({
 ----
 
 Body references require an existing destination, a positive width, a nonempty
-resolved label, and enough width for the exact resolved glyphs. Label output
-is bounded to 128 UTF-8 bytes. Violations return located diagnostics before
-PDF emission; values are never abbreviated or scaled to make them fit.
+resolved label, and enough width for the exact resolved glyphs. The default
+limit is 128 UTF-8 bytes per resolved label. Change it with
+`budgets.max_reference_page_label_bytes` in `Pdf.Options`. If a label exceeds
+either limit, roc-pdf reports the offending reference before emitting bytes.
+It never abbreviates or scales the label to fit.
 `Pdf.page_reference` is for body rich text; furniture accepts the current-page
 field `Pdf.page_label` instead. An explicitly unnumbered page with an empty
 prefix paints no label in furniture and cannot be the value of a `PageLabel`

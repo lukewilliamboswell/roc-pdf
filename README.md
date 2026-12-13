@@ -2,15 +2,16 @@
 
 Generate searchable PDF 2.0 reports, invoices and letters from pure
 [Roc](https://www.roc-lang.org/). Author text, tables and figures with the `Pdf`
-facade; roc-pdf owns pagination, font embedding and deterministic output.
+facade. roc-pdf paginates the document, embeds the fonts and returns
+deterministic bytes.
 
 **[Read the manual](https://lukewilliamboswell.github.io/roc-pdf/manual/)** ·
 [API reference](https://lukewilliamboswell.github.io/roc-pdf/) ·
 [Latest release](https://github.com/lukewilliamboswell/roc-pdf/releases/latest)
 
 The default `AccessibleArchive` profile writes PDF/A-4 and PDF/UA-2
-declarations for supported documents. The package checks the supported
-structure, metadata, and embedded resources before it writes any bytes.
+declarations for supported documents. Before writing any bytes, roc-pdf checks the
+document structure, metadata and embedded resources.
 Standards support is best effort. See the
 [output profile guide](docs/authoring.adoc#authoring-output-profiles)
 for other profiles and the WTPDF accessibility declaration.
