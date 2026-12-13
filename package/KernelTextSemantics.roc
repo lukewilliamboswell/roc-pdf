@@ -399,22 +399,22 @@ test_store = {
 	text_sources: [{ unicode: "éA" }],
 }
 
-semantic_limits : KernelSemantics.Limits
-semantic_limits = KernelSemantics.Limits.make({ max_attributes: 0, max_content_spine: 2, max_fragments: 1, max_namespaces: 1, max_nodes: 2, max_occurrences: 1, max_semantic_depth: 2 })
+test_semantic_limits : KernelSemantics.Limits
+test_semantic_limits = KernelSemantics.Limits.make({ max_attributes: 0, max_content_spine: 2, max_fragments: 1, max_namespaces: 1, max_nodes: 2, max_occurrences: 1, max_semantic_depth: 2 })
 
 text_limits : KernelTextSemantics.Limits
 text_limits = KernelTextSemantics.Limits.make({ max_text_properties: 1, max_text_property_bytes: 2, max_text_source_bytes: 3, max_text_source_scalars: 2, max_text_sources: 1 })
 
 ## text-layout text semantics retain exact scalar-to-byte boundaries and bounded work.
 expect {
-	plan = KernelTextSemantics.Plan.build(test_store, 1, 1, semantic_limits, text_limits)?
+	plan = KernelTextSemantics.Plan.build(test_store, 1, 1, test_semantic_limits, text_limits)?
 	fact = list_at(KernelTextSemantics.Plan.source_facts(plan), 0)
 	work = KernelTextSemantics.Plan.work(plan)
 	fact.byte_count == 3 and fact.scalar_count == 2 and fact.scalar_byte_offsets == [0, 2, 3] and work.source_bytes == 3 and work.source_scalars == 2 and work.property_visits == 1 and work.property_bytes == 2
 }
 
 ## tagged-visual cannot silently accept a text semantic store.
-expect match KernelSemantics.Plan.build(test_store, 1, 1, semantic_limits) {
+expect match KernelSemantics.Plan.build(test_store, 1, 1, test_semantic_limits) {
 	Err(UnsupportedStoreContent) => True
 	_ => False
 }
@@ -424,7 +424,7 @@ expect {
 	occurrence = list_at(test_store.occurrences, 0)
 	bad_range = { ..full_range, utf8_bytes: Semantics.IndexRange.from_start_and_length({ start: 0, length: 2 }) }
 	bad = { ..test_store, occurrences: [{ ..occurrence, source: Text(Semantics.TextSourceId.from_index(0), UnicodeRange(bad_range)) }] }
-	match KernelTextSemantics.Plan.build(bad, 1, 1, semantic_limits, text_limits) {
+	match KernelTextSemantics.Plan.build(bad, 1, 1, test_semantic_limits, text_limits) {
 		Err(Semantic(UnsupportedTextOccurrence({ occurrence: 0 }))) => True
 		_ => False
 	}
@@ -435,7 +435,7 @@ expect {
 	fragment = list_at(test_store.fragments, 0)
 	bad_range = { scalars: Semantics.IndexRange.from_start_and_length({ start: 0, length: 1 }), utf8_bytes: Semantics.IndexRange.from_start_and_length({ start: 0, length: 1 }) }
 	bad = { ..test_store, fragments: [{ ..fragment, source_range: UnicodeRange(bad_range) }] }
-	match KernelTextSemantics.Plan.build(bad, 1, 1, semantic_limits, text_limits) {
+	match KernelTextSemantics.Plan.build(bad, 1, 1, test_semantic_limits, text_limits) {
 		Err(Semantic(FragmentRangeOutsideOccurrence({ fragment: 0 }))) => True
 		_ => False
 	}
@@ -445,7 +445,7 @@ expect {
 expect {
 	node = list_at(test_store.nodes, 0)
 	bad = { ..test_store, nodes: list_set(test_store.nodes, 0, { ..node, text_properties: Semantics.IndexRange.from_start_and_length({ start: 0, length: 1 }) }) }
-	match KernelTextSemantics.Plan.build(bad, 1, 1, semantic_limits, text_limits) {
+	match KernelTextSemantics.Plan.build(bad, 1, 1, test_semantic_limits, text_limits) {
 		Err(DuplicateTextPropertyOwnership({ property: 0 })) => True
 		_ => False
 	}
@@ -454,7 +454,7 @@ expect {
 ## Cumulative Unicode work is rejected at the exact configured limit.
 expect {
 	too_small = KernelTextSemantics.Limits.make({ max_text_properties: 1, max_text_property_bytes: 2, max_text_source_bytes: 3, max_text_source_scalars: 1, max_text_sources: 1 })
-	match KernelTextSemantics.Plan.build(test_store, 1, 1, semantic_limits, too_small) {
+	match KernelTextSemantics.Plan.build(test_store, 1, 1, test_semantic_limits, too_small) {
 		Err(LimitExceeded({ attempted: 2, dimension: TextSourceScalars, limit: 1 })) => True
 		_ => False
 	}
@@ -465,7 +465,7 @@ expect {
 expect {
 	node = list_at(test_store.nodes, 0)
 	bad = { ..test_store, nodes: list_set(test_store.nodes, 0, { ..node, text_properties: Semantics.IndexRange.from_start_and_length({ start: 2, length: 0 }) }) }
-	match KernelTextSemantics.Plan.build(bad, 1, 1, semantic_limits, text_limits) {
+	match KernelTextSemantics.Plan.build(bad, 1, 1, test_semantic_limits, text_limits) {
 		Err(TextPropertySpanOutOfRange({ available: 1, length: 0, owner: 0, start: 2 })) => True
 		_ => False
 	}

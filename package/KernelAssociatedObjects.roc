@@ -224,7 +224,7 @@ add_association = |builder, names, { file, specification, stream }| {
 	filename = text(description.builder, file.legacy_filename)?
 	unicode_filename = text(filename.builder, file.filename)?
 	spec_type = KernelObject.add_name_value(unicode_filename.builder, names.filespec) ? Object
-	dictionary = KernelObject.add_dictionary(
+	spec_dictionary = KernelObject.add_dictionary(
 		spec_type.builder,
 		[
 			{ key: names.af_relationship, value: relation_value.id },
@@ -235,7 +235,7 @@ add_association = |builder, names, { file, specification, stream }| {
 			{ key: names.uf, value: unicode_filename.id },
 		],
 	) ? Object
-	object = KernelObject.add_object(dictionary.builder, dictionary.id) ? Object
+	object = KernelObject.add_object(spec_dictionary.builder, spec_dictionary.id) ? Object
 	if object.id != specification {
 		return Err(InvalidAssociation)
 	}

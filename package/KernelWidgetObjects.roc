@@ -54,7 +54,7 @@ KernelWidgetObjects :: [].{
 				}
 			}
 			{ checkbox_objects, first_widget } = if fields.any(
-				|field| match field.value {
+				|widget_field| match widget_field.value {
 					Checkbox(_) => True
 					Text(_) => False
 				},
@@ -74,22 +74,22 @@ KernelWidgetObjects :: [].{
 			}
 			var $text_bytes = $text_count * default_appearance.count_utf8_bytes()
 			var $slots = List.with_capacity(fields.len())
-			for field in fields {
-				slot = match field.value {
+			for widget_field in fields {
+				slot = match widget_field.value {
 					Text(value) => {
 						appearance = object_id($next)?
 						widget = object_id($next + 2)?
-						{ plan: { appearance: TextAppearance(appearance), field, widget }, next: $next + 3, text_count: 3, value_bytes: value.count_utf8_bytes() }
+						{ plan: { appearance: TextAppearance(appearance), field: widget_field, widget }, next: $next + 3, text_count: 3, value_bytes: value.count_utf8_bytes() }
 					}
 					Checkbox(_) => {
 						widget = object_id($next)?
-						{ plan: { appearance: CheckboxAppearance, field, widget }, next: $next + 1, text_count: 2, value_bytes: 0 }
+						{ plan: { appearance: CheckboxAppearance, field: widget_field, widget }, next: $next + 1, text_count: 2, value_bytes: 0 }
 					}
 				}
 				$text_count = $text_count + slot.text_count
 				$text_bytes = add_text_bytes($text_bytes, slot.value_bytes)?
-				$text_bytes = add_text_bytes($text_bytes, field.id.count_utf8_bytes())?
-				$text_bytes = add_text_bytes($text_bytes, field.label.count_utf8_bytes())?
+				$text_bytes = add_text_bytes($text_bytes, widget_field.id.count_utf8_bytes())?
+				$text_bytes = add_text_bytes($text_bytes, widget_field.label.count_utf8_bytes())?
 				$slots = $slots.append(slot.plan)
 				$next = slot.next
 			}
@@ -442,10 +442,10 @@ entries : KernelObject.Builder, List(Entry) -> Try({ builder : KernelObject.Buil
 entries = |builder, fields| {
 	var $builder = builder
 	var $entries = List.with_capacity(fields.len())
-	for field in fields {
-		key = KernelObject.add_name($builder, Str.to_utf8(field.key)) ? Object
+	for entry in fields {
+		key = KernelObject.add_name($builder, Str.to_utf8(entry.key)) ? Object
 		$builder = key.builder
-		$entries = $entries.append({ key: key.id, value: field.value })
+		$entries = $entries.append({ key: key.id, value: entry.value })
 	}
 	Ok({ builder: $builder, entries: $entries })
 }

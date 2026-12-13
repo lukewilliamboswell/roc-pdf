@@ -330,7 +330,7 @@ build_columns_pipeline = |authoring, columns, selection, theme, descriptor, fact
 	line_limits = KernelLineLayout.BatchLimits.line(KernelFacadeLines.Limits.values(limits.lines).line)
 	column_limits = { candidates: 8000000, line: line_limits, page_count: KernelFacadeText.Limits.max_pages(limits.text), pieces: KernelFacadeText.Limits.max_placements(limits.text) }
 	{ positioned, work: placement } = KernelFacadeColumns.position($blocks, shape, sources, columns.body, columns.widths, theme.paragraph_spacing, column_limits) ? Placement
-	page_count = positioned.pages
+	positioned_pages = positioned.pages
 	text = KernelFacadeText.Plan.build_positioned(positioned, [], { decorations: [], figure_scales: [], panels: [] }, limits.text) ? |error| Pipeline(Text(error))
 	fragments = KernelFacadeFragments.Plan.build(KernelFacadeSemantics.Plan.preliminary(semantics), text, limits.fragments, limits.fragment_semantics) ? |error| Pipeline(Fragments(error))
 	scenes = KernelFacadeScenes.Plan.build_with_intent(fragments, columns.page, intent_profile(facts), limits.scenes) ? |error| Pipeline(Scenes(error))
@@ -344,7 +344,7 @@ build_columns_pipeline = |authoring, columns, selection, theme, descriptor, fact
 	final_text = KernelFacadeText.Plan.text(KernelFacadeFragments.Plan.text(fragments))
 	report_facts = match request {
 		NoCollect => NoFacts
-		Collect => Facts(KernelFacadeReport.collect({ callouts: [], panels: [], references: [], relaxations: [], repeats: [], scales: [], scope_pages: [], source_fragments: [], splits: [] }, owners, KernelFacadeSemantics.Plan.figure_labels(semantics), fragment_table, final_text, page_count))
+		Collect => Facts(KernelFacadeReport.collect({ callouts: [], panels: [], references: [], relaxations: [], repeats: [], scales: [], scope_pages: [], source_fragments: [], splits: [] }, owners, KernelFacadeSemantics.Plan.figure_labels(semantics), fragment_table, final_text, positioned_pages))
 	}
 	shaped = KernelFacadeShape.Plan.shape(shape)
 	Ok(
@@ -366,7 +366,7 @@ build_columns_pipeline = |authoring, columns, selection, theme, descriptor, fact
 				objects: KernelFacadeOutput.Plan.work(output).objects,
 				occurrences: KernelFacadeSemantics.Plan.work(semantics).occurrence_writes,
 				page_candidate_visits: placement.frame_advances,
-				pages: page_count,
+				pages: positioned_pages,
 				reference_passes: 0,
 				scene_commands: KernelFacadeScenes.Plan.work(scenes).command_writes,
 				scope_visits: 0,
