@@ -11,7 +11,7 @@ before changing package behavior.
 [#contributor-setup]
 == Set up the tools
 
-Install the Roc nightly named in
+Install the Roc compiler named in
 https://github.com/lukewilliamboswell/roc-pdf/blob/main/.roc-version[.roc-version]
 and make its executable available on your path. Use the Blueprint release
 declared in
@@ -25,6 +25,7 @@ lists host prerequisites and the available tasks.
 ----
 blueprint check
 blueprint tasks
+blueprint run policy
 blueprint run test
 ----
 
