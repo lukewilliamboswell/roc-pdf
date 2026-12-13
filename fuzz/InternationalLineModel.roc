@@ -57,9 +57,9 @@ machine = {
 }
 
 search : Search(State, Action)
-search = { name: "roc-pdf-model-international-line", machine: machine, depth: 4 }
+search = { name: "roc-pdf-model-international-line", machine, depth: 4 }
 
-## Exhaust the international line states and reach every goal.
+## Ownership splits preserve levels and each committed line reorders independently.
 expect search.coverage() == { states: 37, steps: 36, depth: 3, goals: 2 }
 
 line_matches : Sample, Bool, U64 -> Try(Bool, [Failed])

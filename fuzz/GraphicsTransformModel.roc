@@ -36,9 +36,9 @@ machine = {
 }
 
 search : Search(World, Affine)
-search = { name: "roc-pdf-model-graphics-transform", machine: machine, depth: 4 }
+search = { name: "roc-pdf-model-graphics-transform", machine, depth: 4 }
 
-## Exhaust the graphics transform states and reach every goal.
+## Form placement maps its local basis through the authored transforms.
 expect search.coverage() == { states: 15, steps: 14, depth: 3, goals: 2 }
 
 Coefficients : (I64, I64, I64, I64, I64, I64)

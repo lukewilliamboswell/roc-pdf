@@ -32,7 +32,7 @@ Input := {
 
 test : Input -> Fuzz.Outcome
 test = |Input.(input)| {
-	if !InputBounds.document({ blocks: input.blocks, title: input.title }) {
+	if !InputBounds.is_document_within_limits({ blocks: input.blocks, title: input.title }) {
 		return Fuzz.reject
 	}
 	if (FacadeTargets.facade_output(input)) Fuzz.keep else crash "facade output contracts disagreed"

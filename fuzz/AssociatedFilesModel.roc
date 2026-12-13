@@ -143,7 +143,7 @@ duplicate_index = |authored, index| match authored.get(index) {
 }
 
 search : Search(World, Action)
-search = { name: "roc-pdf-model-associated-files", machine: machine, depth: 6 }
+search = { name: "roc-pdf-model-associated-files", machine, depth: 6 }
 
-## Exhaust the associated files states and reach every goal.
+## Finalization preserves encoded file order, retained payloads and the spent budget.
 expect search.coverage() == { states: 682, steps: 681, depth: 5, goals: 6 }

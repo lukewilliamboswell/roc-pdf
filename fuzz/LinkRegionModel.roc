@@ -56,9 +56,9 @@ machine = {
 }
 
 search : Search(World, Action)
-search = { name: "roc-pdf-model-link-region", machine: machine, depth: 4 }
+search = { name: "roc-pdf-model-link-region", machine, depth: 4 }
 
-## Exhaust the link region states and reach every goal.
+## Each link fragment owns its annotation region and object reference.
 expect search.coverage() == { states: 6, steps: 7, depth: 3, goals: 2 }
 
 # A, B and C belong to one Link. B has its own Strong element and paint.

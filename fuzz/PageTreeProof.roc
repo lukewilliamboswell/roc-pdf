@@ -40,7 +40,7 @@ page_group_count = {
 	budget: 5000,
 }
 
-## Prove page group count.
+## Each nonempty level uses at most one group per child and covers the final child.
 expect Solve.prove_within(page_group_count.vars, page_group_count.claim, page_group_count.budget) == Ok(Proved)
 
 ## The checked node index reaches a nonempty child span. Adjacent spans
@@ -70,7 +70,7 @@ page_child_spans = {
 	budget: 5000,
 }
 
-## Prove page child spans.
+## Adjacent groups have nonempty child spans that meet without overlap.
 expect Solve.prove_within(page_child_spans.vars, page_child_spans.claim, page_child_spans.budget) == Ok(Proved)
 
 symbolic_minimum : Solve.Uint, Solve.Uint -> Solve.Uint
@@ -109,4 +109,5 @@ covers_children = |pages| {
 	True
 }
 
+## The page tree covers all children at fanout boundaries and the page limit.
 expect [1, 31, 32, 33, 1024, 1025, KernelStructure.max_pages].all(covers_children)

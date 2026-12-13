@@ -49,9 +49,9 @@ machine = {
 }
 
 search : Search(State, Action)
-search = { name: "roc-pdf-model-international-coverage", machine: machine, depth: 3 }
+search = { name: "roc-pdf-model-international-coverage", machine, depth: 3 }
 
-## Exhaust the international coverage states and reach every goal.
+## The first eligible face must cover the entire grapheme.
 expect search.coverage() == { states: 16, steps: 15, depth: 2, goals: 2 }
 
 matches : Content, List(Candidate) -> Try(Bool, [Setup])

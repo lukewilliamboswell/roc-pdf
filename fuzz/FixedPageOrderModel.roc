@@ -126,7 +126,7 @@ build_page = |indices, world, content| {
 }
 
 search : Search(World, Action)
-search = { name: "roc-pdf-model-fixed-page-order", machine: machine, depth: 7 }
+search = { name: "roc-pdf-model-fixed-page-order", machine, depth: 7 }
 
-## Exhaust the fixed page order states and reach every goal.
+## Sheet placement preserves logical order independently of paint order.
 expect search.coverage() == { states: 7057, steps: 7056, depth: 6, goals: 4 }

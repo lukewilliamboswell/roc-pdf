@@ -179,9 +179,9 @@ planned_values_agree = |doc, codes| {
 }
 
 search : Search(World, Action)
-search = { name: "roc-pdf-model-widget-forms", machine: machine, depth: 5 }
+search = { name: "roc-pdf-model-widget-forms", machine, depth: 5 }
 
-## Exhaust the widget forms states and reach every goal.
+## Public preparation preserves valid widgets in authored page order.
 expect search.coverage() == { states: 518, steps: 517, depth: 4, goals: 4 }
 
 ## The widest admitted page bounds checked coordinates. The label occupies
@@ -207,7 +207,7 @@ text_widget_fit = {
 	budget: 5000,
 }
 
-## Prove text widget fit.
+## A fitting text widget reserves its full label above the field.
 expect Solve.prove_within(text_widget_fit.vars, text_widget_fit.claim, text_widget_fit.budget) == Ok(Proved)
 
 ## A live checkbox reserves the widget, its gap and the complete label.
@@ -224,5 +224,5 @@ checkbox_fit = {
 	budget: 5000,
 }
 
-## Prove checkbox fit.
+## A fitting checkbox leaves space for its gap and complete label.
 expect Solve.prove_within(checkbox_fit.vars, checkbox_fit.claim, checkbox_fit.budget) == Ok(Proved)

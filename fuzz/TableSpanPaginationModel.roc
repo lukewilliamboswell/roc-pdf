@@ -157,7 +157,7 @@ range : U64, U64 -> Semantics.IndexRange
 range = |start, length| Semantics.IndexRange.from_start_and_length({ start, length })
 
 search : Search(World, Action)
-search = { name: "roc-pdf-model-table-span-pagination", machine: machine, depth: 6 }
+search = { name: "roc-pdf-model-table-span-pagination", machine, depth: 6 }
 
-## Exhaust the table span pagination states and reach every goal.
+## Row cuts preserve spanning cells and keep each note line in its original cell.
 expect search.coverage() == { states: 129, steps: 128, depth: 5, goals: 3 }

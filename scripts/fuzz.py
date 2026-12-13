@@ -768,11 +768,7 @@ def self_test() -> None:
 
 
 def default_build_jobs() -> int:
-    """Parallel `roc build --fuzz` processes the machine's memory allows.
-
-    An LLVM fuzz build of a facade target peaks at about 5.6 GB resident on
-    nightly-2026-10-23, so each build is budgeted 6 GB with 2 GB held back.
-    """
+    """Budget 6 GiB per concurrent build and leave 2 GiB for the host."""
     cpus = max(1, os.cpu_count() or 1)
     try:
         memory = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
@@ -918,15 +914,20 @@ def main() -> None:
             failures.append(target.name)
         else:
             print(f"PASS {target.name} ({command}, {args.mode}, workload {elapsed:.1f}s)", flush=True)
+    verified = {}
     if check_suites:
         for suite, binary in binaries.items():
             try:
                 run_suite_report(suite, binary, report_root, args.linux_x64_container)
+                verified[suite] = list(suite_members(suite))
             except (LaneFailure, sqlite3.Error, subprocess.SubprocessError, OSError, ValueError, KeyError) as error:
                 print(f"FAIL {suite}: {error}", flush=True)
                 failures.append(suite)
-    (report_root / "lane-summary.json").write_text(json.dumps({"failed_targets": failures,
-        "passed_targets": [target.name for target in selected if target.name not in failures]}, indent=2) + "\n")
+    (report_root / "lane-summary.json").write_text(json.dumps({
+        "failed_targets": failures,
+        "passed_targets": [target.name for target in selected if target.name not in failures],
+        "verified_suites": verified,
+    }, indent=2) + "\n")
     if failures:
         raise SystemExit(
             f"fuzz {args.mode} failed for {', '.join(failures)}; inputs are under {ARTIFACTS.relative_to(ROOT)}/"

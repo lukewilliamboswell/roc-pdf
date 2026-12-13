@@ -110,7 +110,7 @@ article = |block, first| Pdf.document({
 })
 
 search : Search(State, Action)
-search = { name: "roc-pdf-model-column-flow", machine: machine, depth: 2 }
+search = { name: "roc-pdf-model-column-flow", machine, depth: 2 }
 
-## Exhaust the column flow states and reach every goal.
+## Every accepted column cut preserves source coverage and page count.
 expect search.coverage() == { states: 73, steps: 72, depth: 1, goals: 4 }

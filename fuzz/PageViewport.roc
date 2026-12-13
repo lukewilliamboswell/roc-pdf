@@ -14,9 +14,7 @@ import StructureOracle
 
 PageViewport := [].{}
 
-# Table 31 specifies clockwise quarter-turns and the page's viewport in
-# unrotated default user space. Each literal below is a pair of opposite
-# corners independently calculated from the authored origins and sizes.
+## Table 31 keeps viewport corners in unrotated user space at 270 degrees.
 expect {
 	bytes = scene_pdf(distinct_boxes, Rotate270)?
 	StructureOracle.single_page_viewport(bytes) == Ok({
@@ -29,8 +27,7 @@ expect {
 	})
 }
 
-# The three production boxes have the crop box as default even when a
-# separate crop box is present. Emission elides those three authored values.
+## Art, bleed and trim boxes equal to the crop box use their defaults.
 expect {
 	crop = distinct_boxes.crop
 	boxes = { ..distinct_boxes, art: crop, bleed: crop, trim: crop }
@@ -49,7 +46,7 @@ expect {
 	)
 }
 
-# A blank Archive page exercises both inclusive custom-size bounds.
+## A blank Archive page accepts both inclusive custom-size bounds.
 expect {
 	document = Pdf.document({ contents: [], language: "en", title: "Viewport bounds" })
 	theme = Theme.{ page_margin: { bottom: 0, left: 0, right: 0, top: 0 } }

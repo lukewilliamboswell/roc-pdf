@@ -78,7 +78,7 @@ Input := {
 ## while the single-fault table is the one entitled to name a variant.
 test : Input -> Fuzz.Outcome
 test = |Input.(input)| {
-	if input.arm > 34 or input.bulk > 15 or input.labels.len() > 6 or input.outline.len() > 8 or input.sections.len() > 8 or input.labels.any(|label| label.start_number > 3) or !InputBounds.navigation({ text: input.text, sections: input.sections }) {
+	if input.arm > 34 or input.bulk > 15 or input.labels.len() > 6 or input.outline.len() > 8 or input.sections.len() > 8 or input.labels.any(|label| label.start_number > 3) or !InputBounds.is_navigation_within_limits({ text: input.text, sections: input.sections }) {
 		return Fuzz.reject
 	}
 	if !NavigationTargets.deterministic_navigation(input) {

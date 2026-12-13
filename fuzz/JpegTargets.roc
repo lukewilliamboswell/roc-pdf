@@ -253,31 +253,16 @@ accepted_jpeg = |bytes, space| match inspect_encoded_jpeg(bytes, space) {
 	}
 }
 
-# Replay the greyscale baseline seed. This is the exact input the property
-# rejected before the JFIF exemption was written down: like every real JPEG it
-# opens with a JFIF APP0 that `KernelImage` copies through, and the blanket
-# rejection of every application segment failed on it immediately. Its
-# single-component frame reaches the accept path through the calibrated-grey
-# space. Without this expect the whole invariant block only runs under the
-# fuzzer.
+## A greyscale JPEG may retain the JFIF application segment.
 expect JpegTargets.jpeg_mutation(gray_jpeg)
 
-# Replay a seed carrying an already-upright Exif APP1 orientation. Its
-# three-component frame reaches the accept path through the sRGB space, so this
-# replays the APP1-stripping half of the retention rule: the inspector reads
-# the orientation, resolves it before placement, and must not leave the segment
-# in the emitted stream.
+## The inspector resolves upright Exif orientation and removes the APP1 record.
 expect JpegTargets.jpeg_mutation(exif_jpeg)
 
-# Replay a seed whose Exif orientation would need the pixels rotated.
-# `resolve_orientation` admits only `TopLeft`, because rotating pixels is
-# rasterization and the package refuses it rather than recovering silently, so
-# this source must be rejected outright under either space.
+## An orientation requiring pixel rotation fails inspection.
 expect JpegTargets.jpeg_mutation(rotated_jpeg)
 
-# Replay a seed carrying a COM segment, which the retention rule forbids in the
-# output. It reaches the accept path through the same sRGB space, so it pins
-# the comment-stripping half of the rule.
+## JPEG comments stay out of the retained image stream.
 expect JpegTargets.jpeg_mutation(comment_jpeg)
 
 # The corpus builder places these authored APP1 and COM records after the
@@ -296,23 +281,26 @@ seed_retains = |source, space, stripped, orientation| match accepted_jpeg(source
 	}
 }
 
+## Greyscale JFIF bytes survive inspection unchanged.
 expect seed_retains(gray_jpeg, gray_space, 0, NoExifOrientation)
+
+## Progressive sRGB bytes survive inspection unchanged.
 expect seed_retains(progressive_jpeg, srgb_space, 0, NoExifOrientation)
+
+## Removing 36 Exif bytes preserves every other byte and records TopLeft.
 expect seed_retains(exif_jpeg, srgb_space, 36, Applied(TopLeft))
+
+## Removing the 29-byte comment preserves every other byte.
 expect seed_retains(comment_jpeg, srgb_space, 29, NoExifOrientation)
 
-# A three-component frame is admitted only by the sRGB space and a
-# single-component frame only by the calibrated-grey one, which is the reason
-# the store carries both. If this ever inverts, the seeds above would silently
-# stop exercising the accept path while their expects kept passing.
+## Calibrated grey rejects a three-component JPEG.
 expect accepted_jpeg(exif_jpeg, gray_space) == None
 
+## sRGB rejects a single-component JPEG.
 expect accepted_jpeg(gray_jpeg, srgb_space) == None
 
-# The rotation-requiring seed is rejected for its orientation rather than its
-# components, so neither space admits it. Pinning both directions keeps the
-# refusal attributable: a future change that started accepting it would fail
-# here instead of quietly widening what reaches the store.
+## sRGB rejects an image requiring rotation.
 expect accepted_jpeg(rotated_jpeg, srgb_space) == None
 
+## Calibrated grey rejects the rotated seed.
 expect accepted_jpeg(rotated_jpeg, gray_space) == None

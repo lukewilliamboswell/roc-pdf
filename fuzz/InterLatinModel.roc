@@ -39,9 +39,9 @@ machine = {
 }
 
 search : Search(List(Piece), Piece)
-search = { name: "roc-pdf-model-inter-latin", machine: machine, depth: 4 }
+search = { name: "roc-pdf-model-inter-latin", machine, depth: 4 }
 
-## Exhaust the inter latin states and reach every goal.
+## Latin shaping preserves cluster boundaries and advances within the scalar budget.
 expect search.coverage() == { states: 85, steps: 84, depth: 3, goals: 2 }
 
 has_expected_shape : List(Piece) -> Bool
@@ -71,8 +71,16 @@ has_expected_shape = |pieces| {
 	match KernelLatinShape.input(text, { analysis, max_run_scalars: count }) {
 		Ok(Eligible(scalars)) if scalars.len() == count => match KernelLatinShape.shape(plan, { inspection: font, scalars, analysis }) {
 			Err(_) => False
-			Ok(result) => result.glyphs == expected_glyphs(pieces) and
-				(result.scalar_visits == 2 * count or (!pieces.contains(UnsafeCut) and result.scalar_visits == count))
+			Ok(result) => {
+				# In Inter Regular, AV on both sides of either arrow also
+				# requires isolation. The ligature itself stays intact.
+				visits = match pieces {
+					[KernedPair, AsciiArrow, KernedPair] | [KernedPair, LiteralArrow, KernedPair] => 2 * count
+					_ if pieces.contains(UnsafeCut) => 2 * count
+					_ => count
+				}
+				result.glyphs == expected_glyphs(pieces) and result.scalar_visits == visits
+			}
 		}
 		_ => False
 	}
@@ -163,5 +171,5 @@ latin_span = {
 	budget: 5000,
 }
 
-## Prove latin span.
+## Ordered endpoints yield a length that recovers the end from the start.
 expect Solve.prove_within(latin_span.vars, latin_span.claim, latin_span.budget) == Ok(Proved)

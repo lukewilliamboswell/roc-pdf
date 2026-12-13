@@ -155,7 +155,7 @@ observe = |block| {
 }
 
 search : Search(List(Action), Action)
-search = { name: "roc-pdf-model-document-builder", machine: machine, depth: 4 }
+search = { name: "roc-pdf-model-document-builder", machine, depth: 4 }
 
-## Exhaust the document builder states and reach every goal.
+## Every builder history preserves authored leaf order, identity and compact counts.
 expect search.coverage() == { states: 2380, steps: 2379, depth: 3, goals: 3 }

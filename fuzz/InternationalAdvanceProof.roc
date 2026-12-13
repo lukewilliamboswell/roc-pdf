@@ -34,7 +34,7 @@ advance_limit = {
 	budget: 5000,
 }
 
-## Prove advance limit.
+## The remaining advance test detects exactly the sums beyond the signed limit.
 expect Solve.prove_within(advance_limit.vars, advance_limit.claim, advance_limit.budget) == Ok(Proved)
 
 advance_overflow : Solve.FindTarget({ used : Solve.Uint, next : Solve.Uint })
@@ -53,9 +53,9 @@ advance_overflow = {
 ## Replay the solver witness for advance overflow.
 expect match Solve.find_within(advance_overflow.vars, advance_overflow.claim, advance_overflow.budget) {
 	Ok(Found({ used: used_model, next: next_model })) => {
-		u = used_model.value().to_i64_wrap()
-		n = next_model.value().to_i64_wrap()
-		match (position(u, n), position(u, I64.highest - u)) {
+		first = used_model.value().to_i64_wrap()
+		next = next_model.value().to_i64_wrap()
+		match (position({ first, next }), position({ first, next: I64.highest - first })) {
 			(Err(ArithmeticOverflow), Ok(accepted)) => accepted.pieces.len() == 1 and accepted.work.glyphs == 2
 			_ => False
 		}
@@ -63,19 +63,20 @@ expect match Solve.find_within(advance_overflow.vars, advance_overflow.claim, ad
 	_ => False
 }
 
-position : I64, I64 -> Try(KernelInternationalLine.Positioned, KernelInternationalLine.Error)
-position = |first, next| {
+position : { first : I64, next : I64 } -> Try(KernelInternationalLine.Positioned, KernelInternationalLine.Error)
+position = |{ first, next }| {
 	source = "AB"
 	limits = KernelBidiBoundary.Limits.make({ max_scalars: 2, max_clusters: 2, max_visual_order: 2 })
 	analysis = KernelUnicode.analyze(source, KernelUnicode.default_limits) ? |_| InvalidStore
 	bidi = KernelBidiBoundary.analyze_paragraph(source, analysis, Auto, limits) ? Bidi
-	source_range = { scalars: span(0, 2), utf8_bytes: span(0, 2) }
+	whole = Semantics.IndexRange.from_start_and_length({ start: 0, length: 2 })
+	empty = Semantics.IndexRange.from_start_and_length({ start: 0, length: 0 })
+	source_range = { scalars: whole, utf8_bytes: whole }
 	clusters : List(Text.Cluster)
 	clusters = [0, 1].map(
 		|index| {
-			glyphs: span(index, 1),
-			kind: OneToOne,
-			source: { scalars: span(index, 1), utf8_bytes: span(index, 1) },
+			one = Semantics.IndexRange.from_start_and_length({ start: index, length: 1 })
+			{ glyphs: one, kind: OneToOne, source: { scalars: one, utf8_bytes: one } }
 		},
 	)
 	store : Text.Store
@@ -94,17 +95,17 @@ position = |first, next| {
 		runs: [
 			{
 				actual_text: FromOccurrence,
-				clusters: span(0, 2),
+				clusters: whole,
 				direction: LeftToRight,
-				glyphs: span(0, 2),
+				glyphs: whole,
 				id: Text.RunId.from_index(0),
 				instance: Font.InstanceId.from_index(0),
 				language: Language("en"),
 				script: Font.Script.from_iso15924("Latn"),
 				size: 11,
 				source: source_range,
-				substitutions: span(0, 0),
-				transformations: span(0, 0),
+				substitutions: empty,
+				transformations: empty,
 				unicode: OccurrenceText(Semantics.OccurrenceId.from_index(0)),
 				writing_mode: Horizontal,
 			},
@@ -113,8 +114,5 @@ position = |first, next| {
 		transformations: [],
 	}
 	owners = KernelInternationalLine.cluster_owners(store)?
-	KernelInternationalLine.position(bidi, store, owners, { advance: Layout.Unit.from_raw(I64.highest), clusters: span(0, 2), source: source_range }, limits)
+	KernelInternationalLine.position(bidi, store, owners, { advance: Layout.Unit.from_raw(I64.highest), clusters: whole, source: source_range }, limits)
 }
-
-span : U64, U64 -> Semantics.IndexRange
-span = |start, length| Semantics.IndexRange.from_start_and_length({ start, length })

@@ -38,7 +38,7 @@ test = |input| {
 		1 | 3 => required
 		_ => required - 1
 	}
-	if AnchoredFigureModel.check({ capacity, drawing, lines, spacer, force_break: mode >= 3, emit: True }) {
+	if AnchoredFigureModel.is_placed_as_expected({ capacity, drawing, lines, placement: if (mode >= 3) ForcedBreak else AfterSpacer(spacer), check: Emit }) {
 		Fuzz.keep
 	} else {
 		crash "Anchored figure disagrees with the frame and order oracle: ${Str.inspect(input)}"
