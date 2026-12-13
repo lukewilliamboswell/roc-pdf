@@ -61,7 +61,7 @@ KernelEmit :: [].{
 
 	Encoder :: {
 		copied_resource_bytes : U64,
-		deflate_work : KernelDeflate.Work,
+		compressor : KernelDeflate.Compressor,
 		file_id : List(U8),
 		object_streams : ObjectStreams,
 		offsets : List(U64),
@@ -76,7 +76,7 @@ KernelEmit :: [].{
 		copied_resource_bytes = |encoder| encoder.copied_resource_bytes
 
 		deflate_work : Encoder -> KernelDeflate.Work
-		deflate_work = |encoder| encoder.deflate_work
+		deflate_work = |encoder| KernelDeflate.Compressor.work(encoder.compressor)
 
 		next : Encoder -> Try(Step, Error)
 		next = |encoder| next_segment(encoder)
@@ -127,7 +127,7 @@ KernelEmit :: [].{
 		Ok(
 			Encoder.{
 				copied_resource_bytes: 0,
-				deflate_work: KernelDeflate.Work.zero,
+				compressor: KernelDeflate.Compressor.start(KernelStructure.Plan.compression(plan)),
 				file_id,
 				object_streams: {
 					batch: [],
@@ -316,14 +316,14 @@ flush_due = |streams| streams.members.len() >= KernelFileLayout.max_objects_per_
 ## apart before any list grows, so every list stays unique.
 encoder_with_member : KernelEmit.Encoder, U64, KernelObject.Store, [Length(U64), Value(KernelObject.ValueId)] -> KernelEmit.Encoder
 encoder_with_member = |encoder, number, store, body| {
-	{ copied_resource_bytes, deflate_work, file_id, object_streams, offsets, output_bound, phase, plan, position, retention, stream_lengths } = encoder
+	{ copied_resource_bytes, compressor, file_id, object_streams, offsets, output_bound, phase, plan, position, retention, stream_lengths } = encoder
 	{ batch, members, offsets: stream_offsets, seen, total } = object_streams
 	member = U64.div_by(members.len(), 2)
 	entry = KernelFileLayout.compressed_entry(stream_offsets.len(), member)
 	offset = batch.len()
 	KernelEmit.Encoder.{
 		copied_resource_bytes,
-		deflate_work,
+		compressor,
 		file_id,
 		object_streams: {
 			batch: match body {
@@ -349,7 +349,7 @@ encoder_with_member = |encoder, number, store, body| {
 ## length, then continues with object `next_object`.
 emit_object_stream : KernelEmit.Encoder, U64 -> Try(KernelEmit.Step, KernelEmit.Error)
 emit_object_stream = |encoder, next_object| {
-	{ copied_resource_bytes, deflate_work, file_id, object_streams, offsets, output_bound, phase: _, plan, position, retention, stream_lengths } = encoder
+	{ copied_resource_bytes, compressor, file_id, object_streams, offsets, output_bound, phase: _, plan, position, retention, stream_lengths } = encoder
 	{ batch, members, offsets: stream_offsets, seen, total } = object_streams
 	var $header = []
 	var $member = 0
@@ -364,9 +364,7 @@ emit_object_stream = |encoder, next_object| {
 	first = $header.len()
 	count = U64.div_by(members.len(), 2)
 	content = append_all($header, batch)
-	deflate_plan = prepare_deflate(content, KernelStructure.Plan.compression(plan)) ? Deflate
-	compressed = KernelDeflate.to_bytes(deflate_plan) ? Deflate
-	total_work = KernelDeflate.Work.add(deflate_work, compressed.work) ? Deflate
+	compressed = KernelDeflate.Compressor.compress(compressor, content) ? Deflate
 	number = checked_add(KernelObject.ObjectId.number(KernelStructure.Plan.xref_object(plan)), stream_offsets.len())?
 	var $prefix = KernelLex.append_unsigned([], number)
 	$prefix = append_ascii($prefix, " 0 obj\n<< /Filter /FlateDecode /First ")
@@ -379,7 +377,7 @@ emit_object_stream = |encoder, next_object| {
 	$prefix = append_stream_keyword($prefix)
 	next = KernelEmit.Encoder.{
 		copied_resource_bytes,
-		deflate_work: total_work,
+		compressor: compressed.compressor,
 		file_id,
 		object_streams: {
 			batch: [],
@@ -457,18 +455,13 @@ emit_deflate_stream_prefix = |encoder, object_id, stream, payload, next_object| 
 			next = encoder_with_phase(with_work, Payload({ bytes: [120, 156, 3, 0, 0, 0, 0, 1], next_object, ownership: Generated, release: KeepPayload }))
 			emit_bytes(next, $prefix, Generated)
 		} else {
-			## The payload is compressed whole into one owned buffer: the
-			## compressor seam takes the complete input, and the compressed
-			## length it returns becomes the stream's length.
-			plan = prepare_deflate(payload.bytes, KernelStructure.Plan.compression(encoder.plan)) ? Deflate
-			compressed = KernelDeflate.to_bytes(plan) ? Deflate
-			deflate_work = KernelDeflate.Work.add(encoder.deflate_work, compressed.work) ? Deflate
-			release = payload_release(encoder.plan, stream)
+			compressed = compress_payload(encoder, payload.bytes, MoreStreams)?
+			release = payload_release(compressed.encoder.plan, stream)
 			next_plan = match release {
-				KeepPayload => encoder.plan
-				ReleasePayload(payload_id) => KernelStructure.Plan.release_payload_bytes(encoder.plan, payload_id)
+				KeepPayload => compressed.encoder.plan
+				ReleasePayload(payload_id) => KernelStructure.Plan.release_payload_bytes(compressed.encoder.plan, payload_id)
 			}
-			with_length = encoder_with_stream_length(encoder_with_deflate_work(encoder, deflate_work), compressed.bytes.len())
+			with_length = encoder_with_stream_length(compressed.encoder, compressed.bytes.len())
 			next = encoder_with_plan_and_phase(with_length, next_plan, Payload({ bytes: compressed.bytes, next_object, ownership: Generated, release: KeepPayload }))
 			emit_bytes(next, $prefix, Generated)
 		}
@@ -528,15 +521,14 @@ emit_xref_prefix = |encoder| {
 	if planned + 1 != base {
 		return Err(IndexInvariant)
 	}
-	deflate_plan = prepare_deflate($rows, KernelStructure.Plan.compression(encoder.plan)) ? Deflate
-	compressed = KernelDeflate.to_bytes(deflate_plan) ? Deflate
-	deflate_work = KernelDeflate.Work.add(encoder.deflate_work, compressed.work) ? Deflate
 	root = KernelStructure.Plan.root(encoder.plan)
+	file_id = encoder.file_id
+	compressed = compress_payload(encoder, $rows, LastStream)?
 
 	var $prefix = append_object_header([], xref_object)
-	$prefix = append_xref_dictionary($prefix, { columns, file_id: encoder.file_id, length: compressed.bytes.len(), root, size, width })
+	$prefix = append_xref_dictionary($prefix, { columns, file_id, length: compressed.bytes.len(), root, size, width })
 	$prefix = append_stream_keyword($prefix)
-	with_offset = encoder_with_offset(encoder_with_deflate_work(encoder, deflate_work), xref_offset)
+	with_offset = encoder_with_offset(compressed.encoder, xref_offset)
 	next = encoder_with_phase(with_offset, XrefPayload({ bytes: compressed.bytes, xref_offset }))
 	emit_bytes(next, $prefix, Generated)
 }
@@ -588,7 +580,7 @@ emit_bytes = |next, bytes, ownership| {
 encoder_with_phase : KernelEmit.Encoder, Phase -> KernelEmit.Encoder
 encoder_with_phase = |encoder, phase| KernelEmit.Encoder.{
 	copied_resource_bytes: encoder.copied_resource_bytes,
-	deflate_work: encoder.deflate_work,
+	compressor: encoder.compressor,
 	file_id: encoder.file_id,
 	object_streams: encoder.object_streams,
 	offsets: encoder.offsets,
@@ -603,7 +595,7 @@ encoder_with_phase = |encoder, phase| KernelEmit.Encoder.{
 encoder_with_plan_and_phase : KernelEmit.Encoder, KernelStructure.Plan, Phase -> KernelEmit.Encoder
 encoder_with_plan_and_phase = |encoder, plan, phase| KernelEmit.Encoder.{
 	copied_resource_bytes: encoder.copied_resource_bytes,
-	deflate_work: encoder.deflate_work,
+	compressor: encoder.compressor,
 	file_id: encoder.file_id,
 	object_streams: encoder.object_streams,
 	offsets: encoder.offsets,
@@ -618,7 +610,7 @@ encoder_with_plan_and_phase = |encoder, plan, phase| KernelEmit.Encoder.{
 encoder_with_copied_resource_bytes : KernelEmit.Encoder, U64 -> KernelEmit.Encoder
 encoder_with_copied_resource_bytes = |encoder, copied_resource_bytes| KernelEmit.Encoder.{
 	copied_resource_bytes,
-	deflate_work: encoder.deflate_work,
+	compressor: encoder.compressor,
 	file_id: encoder.file_id,
 	object_streams: encoder.object_streams,
 	offsets: encoder.offsets,
@@ -636,10 +628,10 @@ encoder_with_copied_resource_bytes = |encoder, copied_resource_bytes| KernelEmit
 ## (docs/contributor-output.adoc#contributor-emission-linearity).
 encoder_with_offset : KernelEmit.Encoder, U64 -> KernelEmit.Encoder
 encoder_with_offset = |encoder, offset| {
-	{ copied_resource_bytes, deflate_work, file_id, object_streams, offsets, output_bound, phase, plan, position, retention, stream_lengths } = encoder
+	{ copied_resource_bytes, compressor, file_id, object_streams, offsets, output_bound, phase, plan, position, retention, stream_lengths } = encoder
 	KernelEmit.Encoder.{
 		copied_resource_bytes,
-		deflate_work,
+		compressor,
 		file_id,
 		object_streams,
 		offsets: offsets.append(offset),
@@ -655,7 +647,7 @@ encoder_with_offset = |encoder, offset| {
 encoder_with_position : KernelEmit.Encoder, U64 -> KernelEmit.Encoder
 encoder_with_position = |encoder, position| KernelEmit.Encoder.{
 	copied_resource_bytes: encoder.copied_resource_bytes,
-	deflate_work: encoder.deflate_work,
+	compressor: encoder.compressor,
 	file_id: encoder.file_id,
 	object_streams: encoder.object_streams,
 	offsets: encoder.offsets,
@@ -671,10 +663,10 @@ encoder_with_position = |encoder, position| KernelEmit.Encoder.{
 ## `encoder_with_offset` does.
 encoder_with_stream_length : KernelEmit.Encoder, U64 -> KernelEmit.Encoder
 encoder_with_stream_length = |encoder, length| {
-	{ copied_resource_bytes, deflate_work, file_id, object_streams, offsets, output_bound, phase, plan, position, retention, stream_lengths } = encoder
+	{ copied_resource_bytes, compressor, file_id, object_streams, offsets, output_bound, phase, plan, position, retention, stream_lengths } = encoder
 	KernelEmit.Encoder.{
 		copied_resource_bytes,
-		deflate_work,
+		compressor,
 		file_id,
 		object_streams,
 		offsets,
@@ -687,19 +679,29 @@ encoder_with_stream_length = |encoder, length| {
 	}
 }
 
-encoder_with_deflate_work : KernelEmit.Encoder, KernelDeflate.Work -> KernelEmit.Encoder
-encoder_with_deflate_work = |encoder, deflate_work| KernelEmit.Encoder.{
-	copied_resource_bytes: encoder.copied_resource_bytes,
-	deflate_work,
-	file_id: encoder.file_id,
-	object_streams: encoder.object_streams,
-	offsets: encoder.offsets,
-	output_bound: encoder.output_bound,
-	phase: encoder.phase,
-	plan: encoder.plan,
-	position: encoder.position,
-	retention: encoder.retention,
-	stream_lengths: encoder.stream_lengths,
+## Consume the encoder before reusing its tables. Reading any field of the
+## old encoder after compression would keep a second reference alive.
+compress_payload : KernelEmit.Encoder, List(U8), [MoreStreams, LastStream] -> Try({ bytes : List(U8), encoder : KernelEmit.Encoder }, KernelEmit.Error)
+compress_payload = |encoder, input, remaining| {
+	{ copied_resource_bytes, compressor, file_id, object_streams, offsets, output_bound, phase, plan, position, retention, stream_lengths } = encoder
+	compressed = KernelDeflate.Compressor.compress(compressor, input) ? Deflate
+	next = KernelEmit.Encoder.{
+		copied_resource_bytes,
+		compressor: match remaining {
+			MoreStreams => compressed.compressor
+			LastStream => KernelDeflate.Compressor.release(compressed.compressor)
+		},
+		file_id,
+		object_streams,
+		offsets,
+		output_bound,
+		phase,
+		plan,
+		position,
+		retention,
+		stream_lengths,
+	}
+	Ok({ bytes: compressed.bytes, encoder: next })
 }
 
 next_object_phase : KernelStructure.Plan, U64 -> Phase
