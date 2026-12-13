@@ -220,8 +220,10 @@ expect {
 	bytes.len() > 0
 }
 
-## A short leading or oversized indent must give a stable authoring error.
+## A short leading must give a stable authoring error.
 expect ThemeTargets.theme_output({ ..ordinary_input, body_leading: 5 })
+
+## A bullet indent wider than the body must give a stable authoring error.
 expect ThemeTargets.theme_output({ ..ordinary_input, bullet_indent: 11 })
 
 ## The ordinary theme produces a stable result.
