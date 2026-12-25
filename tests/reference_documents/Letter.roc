@@ -5,6 +5,7 @@ import pdf.Layout
 import pdf.Pdf
 import pdf.Scene
 import pdf.Theme
+import pdf.RocFont
 import "../../examples/warranty-letter/fonts/Literata-Regular.ttf" as regular_bytes : List(U8)
 import "../../examples/warranty-letter/fonts/Literata-Bold.ttf" as bold_bytes : List(U8)
 import "../../examples/warranty-letter/fonts/Literata-Italic.ttf" as italic_bytes : List(U8)
@@ -58,7 +59,7 @@ Letter :: [].{
 	theme = letter_theme
 
 	options : Faces -> Pdf.Options
-	options = |faces| { theme: letter_theme(faces), fonts: Registered(faces.registry) }
+	options = |faces| { theme: letter_theme(faces), fonts: RegisteredWith({ registry: faces.registry, families: RocFont.families }) }
 
 	document : Config -> Document
 	document = |config| {

@@ -10,6 +10,7 @@ import pdf.KernelLineLayout
 import pdf.KernelUnicode
 import pdf.Layout
 import pdf.Semantics
+import pdf.RocFont
 import "../examples/bilingual-invoice/fonts/IBMPlexSansHebrew-Regular.ttf" as hebrew : List(U8)
 import "../examples/arabic-invoice/fonts/IBMPlexSansArabic-Regular.ttf" as arabic : List(U8)
 import "../examples/hindi-statement/fonts/IBMPlexSansDevanagari-Regular.ttf" as hindi : List(U8)
@@ -97,7 +98,7 @@ test = |Input.(input)| {
 
 make_policy : U8 -> Try(KernelInternationalSelection.Policy, [Setup])
 make_policy = |sample| {
-	latin = Font.Registry.register_built_in(Font.Registry.empty, Font.ValidationLimits.default) ? |_| Setup
+	latin = Font.Registry.empty.register({ bytes: RocFont.inter_regular.bytes(), registration: { provision: BuiltIn, scripts: ["Latn"] }, limits: Font.ValidationLimits.default }) ? |_| Setup
 	if sample == 5 {
 		policy = KernelInternationalSelection.for_repertoire(latin.registry, latin.policy, UnpointedHebrewLatin) ? |_| Setup
 		return Ok(policy)

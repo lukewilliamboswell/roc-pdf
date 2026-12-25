@@ -5,6 +5,7 @@ import pdf.Document
 import pdf.Layout
 import pdf.Pdf
 import pdf.Scene
+import pdf.RocFont
 
 FixedFigureProperty :: [].{
 	target : Target
@@ -73,7 +74,7 @@ test = |input| {
 			("pages[0].placements[2]", "Figure"),
 			("pages[0].placements[2].caption", "Caption"),
 		]
-		match Pdf.prepare_with_report(doc, {}) {
+		match Pdf.prepare_with_report(doc, { options: { fonts: Families(RocFont.families) } }) {
 			Ok(value) if value.report.facts.blocks.map(|block| (block.path, block.role)) == expected => Fuzz.keep
 			_ => crash "a valid fixed figure lost its authored report paths"
 		}
@@ -83,7 +84,7 @@ test = |input| {
 			2 | 3 => { feature: "layout.fixed.figure_frame", path: "pages[0].placements[2]" }
 			_ => { feature: "layout.fixed.paint_order", path: "pages[0].paint_order[2]" }
 		}
-		if matches(Pdf.to_bytes(doc), feature, path) and matches(Pdf.to_chunks(doc), feature, path) {
+		if matches(Pdf.to_bytes(doc, Families(RocFont.families)), feature, path) and matches(Pdf.to_chunks(doc, Families(RocFont.families)), feature, path) {
 			Fuzz.keep
 		} else {
 			crash "an invalid fixed figure escaped before its located rejection"

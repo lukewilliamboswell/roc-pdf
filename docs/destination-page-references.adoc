@@ -47,7 +47,7 @@ contents = [
 ]
 
 document = Pdf.document({ title: "Guide", language: "en", contents })
-bytes = Pdf.to_bytes(document)?
+bytes = Pdf.to_bytes(document, Families(RocFont.families))?
 ----
 
 A reference prints the physical page number by default, starting at 1.

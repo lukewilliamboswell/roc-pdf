@@ -5,6 +5,7 @@ app [main!] {
 
 import pdf.Document
 import pdf.Pdf
+import pdf.RocFont
 
 ## The public compact builder chains through its nested opaque Builder type.
 expect {
@@ -19,7 +20,7 @@ expect {
 }
 
 has_heading_error : Document -> Bool
-has_heading_error = |document| match Pdf.to_bytes_with(document, { profile: Standard }) {
+has_heading_error = |document| match Pdf.to_bytes_with(document, { fonts: Families(RocFont.families), profile: Standard }) {
 	Err(InvalidDocument({ diagnostics: [{ feature: Feature("semantics.heading_level"), details: ["contents[0]"], .. }], .. })) => True
 	_ => False
 }

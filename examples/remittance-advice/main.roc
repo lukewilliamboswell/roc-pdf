@@ -4,6 +4,7 @@ app [main!] {
 }
 
 import pdf.Pdf
+import pdf.RocFont
 import pf.OsStr
 import pf.Path
 import pf.Stdout
@@ -11,7 +12,7 @@ import Remittance
 
 main! : List(OsStr) => Try({}, _)
 main! = |_args| {
-	bytes = Pdf.to_bytes(Remittance.document(2)) ? PdfFailed
+	bytes = Pdf.to_bytes(Remittance.document(2), Families(RocFont.families)) ? PdfFailed
 	output : Path
 	output = "remittance-advice.pdf"
 	output.write_bytes!(bytes) ? WriteFailed

@@ -11,6 +11,7 @@ import pf.Stdout
 import weaver.Cli
 import weaver.Param
 import pdf.Pdf
+import pdf.RocFont
 import Invoice
 
 main! : List(OsStr) => Try({}, _)
@@ -27,7 +28,7 @@ main! = |args| {
 		Ok(Ok(_)) => return Err(Usage("Use archive-only, reject-static, or no argument."))
 	}
 	document = Invoice.document
-	prepared = Pdf.prepare(document, { profile: selection.profile }) ? PdfFailed
+	prepared = Pdf.prepare(document, { fonts: Families(RocFont.families), profile: selection.profile }) ? PdfFailed
 	bytes = Pdf.to_bytes_prepared(prepared) ? EmitFailed
 	output : Path
 	output = Path.utf8(selection.output)

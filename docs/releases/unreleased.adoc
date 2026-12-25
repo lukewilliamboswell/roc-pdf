@@ -1,8 +1,34 @@
 [#unreleased]
 = Unreleased
 
+An application now names its fonts, and contains only the fonts that it names.
 The package and its examples check without errors or warnings on Roc 0.1.0
-and on current Roc nightlies. Authoring calls and PDF output are unchanged.
+and on current Roc nightlies. PDF output is unchanged for the same fonts.
+
+[#unreleased-migrate-fonts]
+== Migrate font selection
+
+This change breaks the API. Earlier versions put all ten packaged faces in
+each application, also when it registered its own fonts. `fonts` is now
+required, and an application without it does not compile.
+
+[cols="1,1",options="header"]
+|===
+|Before |After
+|`Pdf.to_bytes(document)` |`Pdf.to_bytes(document, Families(RocFont.families))`
+|`Pdf.to_chunks(document)` |`Pdf.to_chunks(document, Families(RocFont.families))`
+|`Pdf.Options.default` or `{}` |`{ fonts: Families(RocFont.families) }`
+|`fonts: BuiltIn` |`fonts: Families(RocFont.families)`
+|`fonts: Registered(registry)` with a family name or the default code font |`fonts: RegisteredWith({ registry, families: RocFont.families })`
+|`Pdf.prepare_with_report(document, {})` |`Pdf.prepare_with_report(document, { options: { fonts } })`
+|`BuiltIn(Serif)`, `BuiltIn({ family, style })` |`Named(Serif)`, `Named({ family, style })`
+|`registry.register_built_in(limits)` |`registry.register_asset(RocFont.inter_regular, registration)`
+|An editable text field |Also set `form_font: RocFont.form_sans`
+|===
+
+`RocFont.families` keeps the previous fonts and the previous PDF bytes. To make
+the application smaller, name only the necessary faces. See
+link:https://lukewilliamboswell.github.io/roc-pdf/manual/#roc-font-choose-built-in-and-caller-fonts[the font guide].
 
 [#unreleased-compiler-compatibility]
 == Compiler compatibility

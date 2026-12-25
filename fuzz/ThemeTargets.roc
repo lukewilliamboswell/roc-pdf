@@ -3,6 +3,7 @@ import pdf.Document
 import pdf.Layout
 import pdf.Pdf
 import pdf.Theme
+import pdf.RocFont
 
 ThemeTargets :: [].{
 	Block : { items : List(Str), kind : U8, level : U8, text : Str }
@@ -118,7 +119,7 @@ options_for = |input| {
 
 	}
 
-	base = Pdf.Options.{ theme: spaced }
+	base = Pdf.Options.{ fonts: Families(RocFont.families), theme: spaced }
 	sized = if input.page_size % 2 == 0 {
 		{ ..base, page_size: A4 }
 	} else {

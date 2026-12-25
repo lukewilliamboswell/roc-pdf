@@ -1,6 +1,7 @@
 import star.Fuzz
 import pdf.Pdf
 import pdf.Layout
+import pdf.RocFont
 
 WidgetFormsProperty := [].{
 	target = Fuzz.target({
@@ -55,7 +56,7 @@ test = |input| {
 		first.finish()
 	}
 	document = Pdf.fixed_document({ pages: [page], language: "en", title: "Editable field fuzz witness" })
-	options = Pdf.Options.{ profile: AccessibleForm }
+	options = Pdf.Options.{ fonts: Families(RocFont.families), form_font: RocFont.form_sans, profile: AccessibleForm }
 	result = Pdf.prepare_with_report(document, { options: options })
 	if variant == 0 {
 		match result {

@@ -10,6 +10,7 @@ import Harness
 import weaver.Cli
 import weaver.Opt
 import pdf.Pdf
+import pdf.RocFont
 
 main! : List(OsStr) => Try({}, _)
 main! = |args| {
@@ -26,7 +27,7 @@ main! = |args| {
 			name: "pdf-scoped-wrapper-bench",
 			description: "Prepare identical paragraphs below a configurable chain of inherited scopes.",
 			builder,
-			defaults: Pdf.Options.{ profile: Standard },
+			defaults: Pdf.Options.{ fonts: Families(RocFont.families), profile: Standard },
 			max_units: 4096,
 			build: Documents.scoped_wrapper,
 		},

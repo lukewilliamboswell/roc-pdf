@@ -7,11 +7,12 @@ import pf.OsStr
 import pf.Path
 import pf.Stdout
 import pdf.Pdf
+import pdf.RocFont
 import Brief
 
 main! : List(OsStr) => Try({}, _)
 main! = |_args| {
-	bytes = Pdf.to_bytes_with(Brief.document(1), { theme: Brief.theme, wtpdf: DeclareAccessibility }) ? PdfFailed
+	bytes = Pdf.to_bytes_with(Brief.document(1), { fonts: Families(RocFont.families), theme: Brief.theme, wtpdf: DeclareAccessibility }) ? PdfFailed
 	output : Path
 	output = "designed-brief.pdf"
 	output.write_bytes!(bytes) ? WriteFailed

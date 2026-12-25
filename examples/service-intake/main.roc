@@ -11,6 +11,7 @@ import pf.Stdout
 import weaver.Cli
 import weaver.Param
 import pdf.Pdf
+import pdf.RocFont
 import Intake
 
 main! : List(OsStr) => Try({}, _)
@@ -25,7 +26,7 @@ main! = |args| {
 		Ok(Ok("duplicate-id")) => True
 		Ok(Ok(_)) => return Err(Usage("Run with no argument or with duplicate-id."))
 	}
-	prepared = Pdf.prepare(Intake.mixed_document(duplicate), { profile: AccessibleForm }) ? PrepareFailed
+	prepared = Pdf.prepare(Intake.mixed_document(duplicate), { fonts: Families(RocFont.families), form_font: RocFont.form_sans, profile: AccessibleForm }) ? PrepareFailed
 	bytes = Pdf.to_bytes_prepared(prepared) ? EmitFailed
 	output : Path
 	output = if (duplicate) "service-intake-invalid.pdf" else "service-intake.pdf"

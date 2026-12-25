@@ -744,8 +744,8 @@
       ],
       "expectations": {
         "arm64mac": {
-          "allocations": 2416,
-          "allocated_bytes": 6640331,
+          "allocations": 2418,
+          "allocated_bytes": 6641173,
           "work": {
             "pages_shown": 1,
             "widget_labels": 2,
@@ -755,8 +755,8 @@
           }
         },
         "x64musl": {
-          "allocations": 2416,
-          "allocated_bytes": 6640331,
+          "allocations": 2418,
+          "allocated_bytes": 6641173,
           "work": {
             "pages_shown": 1,
             "widget_labels": 2,
@@ -793,8 +793,8 @@
       ],
       "expectations": {
         "arm64mac": {
-          "allocations": 5185,
-          "allocated_bytes": 13620915,
+          "allocations": 5191,
+          "allocated_bytes": 13623441,
           "work": {
             "pages_shown": 1,
             "widget_labels": 1,
@@ -804,8 +804,8 @@
           }
         },
         "x64musl": {
-          "allocations": 5185,
-          "allocated_bytes": 13620915,
+          "allocations": 5191,
+          "allocated_bytes": 13623441,
           "work": {
             "pages_shown": 1,
             "widget_labels": 1,
@@ -842,8 +842,8 @@
       ],
       "expectations": {
         "arm64mac": {
-          "allocations": 2812,
-          "allocated_bytes": 6770287,
+          "allocations": 2814,
+          "allocated_bytes": 6771129,
           "work": {
             "pages_shown": 1,
             "widget_labels": 4,
@@ -853,8 +853,8 @@
           }
         },
         "x64musl": {
-          "allocations": 2812,
-          "allocated_bytes": 6770287,
+          "allocations": 2814,
+          "allocated_bytes": 6771129,
           "work": {
             "pages_shown": 1,
             "widget_labels": 4,
@@ -891,8 +891,8 @@
       ],
       "expectations": {
         "arm64mac": {
-          "allocations": 11138,
-          "allocated_bytes": 11889323,
+          "allocations": 11140,
+          "allocated_bytes": 11890165,
           "work": {
             "pages_shown": 7,
             "widget_labels": 42,
@@ -902,8 +902,8 @@
           }
         },
         "x64musl": {
-          "allocations": 11138,
-          "allocated_bytes": 11889323,
+          "allocations": 11140,
+          "allocated_bytes": 11890165,
           "work": {
             "pages_shown": 7,
             "widget_labels": 42,
@@ -940,8 +940,8 @@
       ],
       "expectations": {
         "arm64mac": {
-          "allocations": 23948,
-          "allocated_bytes": 14109218,
+          "allocations": 24026,
+          "allocated_bytes": 14196944,
           "work": {
             "pages_shown": 1,
             "widget_labels": 2,
@@ -951,8 +951,8 @@
           }
         },
         "x64musl": {
-          "allocations": 23948,
-          "allocated_bytes": 14109218,
+          "allocations": 24026,
+          "allocated_bytes": 14196944,
           "work": {
             "pages_shown": 1,
             "widget_labels": 2,
@@ -989,8 +989,8 @@
       ],
       "expectations": {
         "arm64mac": {
-          "allocations": 2417,
-          "allocated_bytes": 6642123,
+          "allocations": 2419,
+          "allocated_bytes": 6642965,
           "work": {
             "pages_shown": 1,
             "widget_labels": 2,
@@ -1000,8 +1000,8 @@
           }
         },
         "x64musl": {
-          "allocations": 2417,
-          "allocated_bytes": 6642123,
+          "allocations": 2419,
+          "allocated_bytes": 6642965,
           "work": {
             "pages_shown": 1,
             "widget_labels": 2,
@@ -1037,8 +1037,8 @@
       ],
       "expectations": {
         "arm64mac": {
-          "allocations": 2802,
-          "allocated_bytes": 6847079,
+          "allocations": 2804,
+          "allocated_bytes": 6847921,
           "work": {
             "pages_shown": 1,
             "widget_labels": 4,
@@ -1048,8 +1048,8 @@
           }
         },
         "x64musl": {
-          "allocations": 2802,
-          "allocated_bytes": 6847079,
+          "allocations": 2804,
+          "allocated_bytes": 6847921,
           "work": {
             "pages_shown": 1,
             "widget_labels": 4,
@@ -1133,8 +1133,8 @@
       ],
       "expectations": {
         "arm64mac": {
-          "allocations": 2760,
-          "allocated_bytes": 6699114,
+          "allocations": 2762,
+          "allocated_bytes": 6699956,
           "work": {
             "pages_shown": 1,
             "widget_labels": 4,
@@ -1144,8 +1144,8 @@
           }
         },
         "x64musl": {
-          "allocations": 2760,
-          "allocated_bytes": 6699114,
+          "allocations": 2762,
+          "allocated_bytes": 6699956,
           "work": {
             "pages_shown": 1,
             "widget_labels": 4,
@@ -1181,8 +1181,8 @@
       ],
       "expectations": {
         "arm64mac": {
-          "allocations": 9205,
-          "allocated_bytes": 10317337,
+          "allocations": 9207,
+          "allocated_bytes": 10318179,
           "work": {
             "pages_shown": 7,
             "widget_labels": 42,
@@ -1192,8 +1192,8 @@
           }
         },
         "x64musl": {
-          "allocations": 9205,
-          "allocated_bytes": 10317337,
+          "allocations": 9207,
+          "allocated_bytes": 10318179,
           "work": {
             "pages_shown": 7,
             "widget_labels": 42,
@@ -1229,8 +1229,8 @@
       ],
       "expectations": {
         "arm64mac": {
-          "allocations": 21364,
-          "allocated_bytes": 13808355,
+          "allocations": 21377,
+          "allocated_bytes": 13856031,
           "work": {
             "pages_shown": 1,
             "widget_labels": 4,
@@ -1240,8 +1240,8 @@
           }
         },
         "x64musl": {
-          "allocations": 21364,
-          "allocated_bytes": 13808355,
+          "allocations": 21377,
+          "allocated_bytes": 13856031,
           "work": {
             "pages_shown": 1,
             "widget_labels": 4,
@@ -1277,8 +1277,8 @@
       ],
       "expectations": {
         "arm64mac": {
-          "allocations": 2803,
-          "allocated_bytes": 6848885,
+          "allocations": 2805,
+          "allocated_bytes": 6849727,
           "work": {
             "pages_shown": 1,
             "widget_labels": 4,
@@ -1288,8 +1288,8 @@
           }
         },
         "x64musl": {
-          "allocations": 2803,
-          "allocated_bytes": 6848885,
+          "allocations": 2805,
+          "allocated_bytes": 6849727,
           "work": {
             "pages_shown": 1,
             "widget_labels": 4,
@@ -5307,8 +5307,8 @@
       ],
       "expectations": {
         "arm64mac": {
-          "allocations": 2302,
-          "allocated_bytes": 2591622,
+          "allocations": 2303,
+          "allocated_bytes": 2591696,
           "work": {
             "body_face": 0,
             "code_face": 1,
@@ -5319,8 +5319,8 @@
           }
         },
         "x64musl": {
-          "allocations": 2302,
-          "allocated_bytes": 2591622,
+          "allocations": 2303,
+          "allocated_bytes": 2591696,
           "work": {
             "body_face": 0,
             "code_face": 1,
@@ -26330,8 +26330,8 @@
       ],
       "expectations": {
         "arm64mac": {
-          "allocations": 5743,
-          "allocated_bytes": 8581614,
+          "allocations": 5744,
+          "allocated_bytes": 8581892,
           "work": {
             "lines": 69,
             "pages": 5,
@@ -26344,8 +26344,8 @@
           }
         },
         "x64musl": {
-          "allocations": 5743,
-          "allocated_bytes": 8581614,
+          "allocations": 5744,
+          "allocated_bytes": 8581892,
           "work": {
             "lines": 69,
             "pages": 5,
@@ -26387,8 +26387,8 @@
       ],
       "expectations": {
         "arm64mac": {
-          "allocations": 14792,
-          "allocated_bytes": 34404537,
+          "allocations": 14793,
+          "allocated_bytes": 34404815,
           "work": {
             "lines": 329,
             "pages": 19,
@@ -26401,8 +26401,8 @@
           }
         },
         "x64musl": {
-          "allocations": 14792,
-          "allocated_bytes": 34404537,
+          "allocations": 14793,
+          "allocated_bytes": 34404815,
           "work": {
             "lines": 329,
             "pages": 19,
@@ -26445,8 +26445,8 @@
       ],
       "expectations": {
         "arm64mac": {
-          "allocations": 4280,
-          "allocated_bytes": 8010363,
+          "allocations": 4281,
+          "allocated_bytes": 8010403,
           "work": {
             "lines": 56,
             "pages": 4,
@@ -26460,8 +26460,8 @@
           }
         },
         "x64musl": {
-          "allocations": 4280,
-          "allocated_bytes": 8010363,
+          "allocations": 4281,
+          "allocated_bytes": 8010403,
           "work": {
             "lines": 56,
             "pages": 4,
@@ -26505,8 +26505,8 @@
       ],
       "expectations": {
         "arm64mac": {
-          "allocations": 12699,
-          "allocated_bytes": 33321532,
+          "allocations": 12700,
+          "allocated_bytes": 33321572,
           "work": {
             "lines": 276,
             "pages": 17,
@@ -26520,8 +26520,8 @@
           }
         },
         "x64musl": {
-          "allocations": 12699,
-          "allocated_bytes": 33321532,
+          "allocations": 12700,
+          "allocated_bytes": 33321572,
           "work": {
             "lines": 276,
             "pages": 17,
@@ -29048,8 +29048,8 @@
       ],
       "expectations": {
         "arm64mac": {
-          "allocations": 9963,
-          "allocated_bytes": 9526680,
+          "allocations": 9964,
+          "allocated_bytes": 9526720,
           "work": {
             "node_writes": 261,
             "inline_elements": 120,
@@ -29071,8 +29071,8 @@
           }
         },
         "x64musl": {
-          "allocations": 9963,
-          "allocated_bytes": 9526680,
+          "allocations": 9964,
+          "allocated_bytes": 9526720,
           "work": {
             "node_writes": 261,
             "inline_elements": 120,
@@ -29133,8 +29133,8 @@
       ],
       "expectations": {
         "arm64mac": {
-          "allocations": 36131,
-          "allocated_bytes": 44989097,
+          "allocations": 36132,
+          "allocated_bytes": 44989137,
           "work": {
             "node_writes": 1301,
             "inline_elements": 600,
@@ -29156,8 +29156,8 @@
           }
         },
         "x64musl": {
-          "allocations": 36131,
-          "allocated_bytes": 44989097,
+          "allocations": 36132,
+          "allocated_bytes": 44989137,
           "work": {
             "node_writes": 1301,
             "inline_elements": 600,

@@ -24,6 +24,7 @@ import pdf.Metadata
 import pdf.Pdf
 import pdf.Scene
 import pdf.Semantics
+import pdf.RocFont
 
 ## production-visual metadata, document-language, and output-intent evidence.
 ##
@@ -722,7 +723,7 @@ run_negatives = |runtime_context| {
 	## bytes; the typed error carries the exact validation fact.
 	facade_title = if (guard == 0) "Facade negative" else "guarded"
 	facade_document = Pdf.document({ contents: [Pdf.paragraph("Facade negative")], language: "en-au", title: facade_title })
-	match Pdf.to_bytes_with(facade_document, { profile: Archive }) {
+	match Pdf.to_bytes_with(facade_document, { fonts: Families(RocFont.families), profile: Archive }) {
 		Err(InvalidMetadata(LanguageNotCanonicalCase({ offset: 3 }))) => {}
 		_ => return Err(MissingRejection(18))
 	}

@@ -12,7 +12,6 @@ import KernelLex
 import KernelColumnLayout
 import KernelDeflate
 import KernelEmit
-import KernelBuiltInFonts
 import KernelFacadePipeline
 import KernelFont
 import KernelFontPlan
@@ -25,6 +24,7 @@ import KernelXmp
 import Metadata
 import Semantics
 import KernelFacadeFonts
+import RocFont
 import KernelFacadeFragments
 import KernelFacadeFailure
 import KernelFacadeFurniture
@@ -72,11 +72,14 @@ Pdf :: [].{
 		is_eq : _
 	}
 
-	## The facade records whether its selected theme face is the small packaged
-	## face or one of the opaque faces retained by a caller font registry. Both
-	## cases resolve to one validated inspection before the shared pipeline; no
-	## later stage branches on font provenance.
-	FontSource := [BuiltIn, Registered(Font.Registry)]
+	## The fonts of a document. The package selects no font by itself.
+	##
+	## - `Families` gives the fonts behind the family names of the theme.
+	##   `RocFont.families` holds Inter, Merriweather and Fira Code. The
+	##   application contains only the assets that it names.
+	## - `Registered` gives a registry, and the theme selects its faces.
+	## - `RegisteredWith` gives both, for a theme that uses the two forms.
+	FontSource := [Families(Font.Families), Registered(Font.Registry), RegisteredWith({ families : Font.Families, registry : Font.Registry })]
 
 	## The size of every page. `A4` is 595 × 842 pt and `Letter` 612 × 792 pt;
 	## `A4Landscape` and `LetterLandscape` swap their width and height.
@@ -428,7 +431,7 @@ Pdf :: [].{
 	ReportBudget := { max_entries : U64 ?? 65536, max_text_bytes : U64 ?? 4194304 }
 
 	## The document's ordinary preparation options and independent report budget.
-	ReportProps := { options : Options ?? {}, budget : ReportBudget ?? {} }
+	ReportProps := { options : Options, budget : ReportBudget ?? {} }
 
 	## Every facade failure is typed. `InvalidDocument` is a bounded diagnostic
 	## batch and preparation emits no partial bytes on any error.
@@ -561,7 +564,7 @@ Pdf :: [].{
 	## Request WTPDF accessibility with `wtpdf: DeclareAccessibility`
 	## on either accessible profile.
 	## These options select the package's best-effort checks and declarations.
-	## The `fonts` option selects the document typography. A
+	## The `fonts` option is required. It selects the document typography. A
 	## `Registered` registry carries the original immutable font bytes and
 	## the once-produced inspection facts, and the theme selects only the
 	## registry's opaque faces. `compression` trades file size against
@@ -576,14 +579,16 @@ Pdf :: [].{
 	## `artifact_text_budgets` controls furniture and drawing-label text.
 	## `metadata_budgets` controls authored metadata and its XMP packet.
 	## `attachment_budgets` controls the associated-file registry.
-	## `form_budgets` controls the editable field registry.
+	## `form_budgets` controls the editable field registry. `form_font` is the
+	## face of editable text. The PDF contains the whole face.
 	Options := {
 		artifact_text_budgets : ArtifactTextBudgets ?? {},
 		attachment_budgets : AttachmentBudgets ?? {},
 		budgets : Budgets ?? {},
 		chunk_retention : ChunkRetention ?? ShareUnchangedResources,
 		compression : Compression ?? Balanced,
-		fonts : FontSource ?? BuiltIn,
+		fonts : FontSource,
+		form_font ?: Font.Asset,
 		form_budgets : FormBudgets ?? {},
 		image_budgets : Image.Budgets ?? {},
 		max_pages : U64 ?? 1024,
@@ -593,11 +598,6 @@ Pdf :: [].{
 		source_budgets : SourceBudgets ?? {},
 		theme : Theme ?? {},
 		wtpdf : WtpdfDeclaration ?? NoWtpdfDeclaration,
-	}.{
-
-		## Every option at its default.
-		default : Options
-		default = Options.{}
 	}
 
 	## An opaque, fully validated document plan. Preparation performs all
@@ -1123,11 +1123,11 @@ Pdf :: [].{
 	reserved_width : { width : Layout.Unit, align : Align, contents : List(Inline) } -> Inline
 	reserved_width = |{ width, align, contents }| Document.reserved_width({ width: width, align: align, contents: contents })
 
-	## Generate combined PDF/A-4 and PDF/UA-2 with `Options.default`.
+	## Generate combined PDF/A-4 and PDF/UA-2 with the default options.
 	## Use `to_bytes_with` to select another profile explicitly.
 	## A document that cannot meet its requested claim returns an error.
-	to_bytes : Document -> Try(List(U8), Error)
-	to_bytes = |doc| to_bytes_with(doc, Options.default)
+	to_bytes : Document, FontSource -> Try(List(U8), Error)
+	to_bytes = |doc, fonts| to_bytes_with(doc, Options.{ fonts })
 
 	to_bytes_with : Document, Options -> Try(List(U8), Error)
 	to_bytes_with = |doc, options| {
@@ -1206,8 +1206,8 @@ Pdf :: [].{
 		Ok(bytes)
 	}
 
-	to_chunks : Document -> Try(Encode, Error)
-	to_chunks = |doc| to_chunks_with(doc, Options.default)
+	to_chunks : Document, FontSource -> Try(Encode, Error)
+	to_chunks = |doc, fonts| to_chunks_with(doc, Options.{ fonts })
 
 	## Chunked delivery drives the same emission transition as `to_bytes_with`
 	## over the same sealed plan, so the concatenated chunks are byte-identical
@@ -1316,7 +1316,11 @@ build_fixed_plan = |doc, fixed, options, request| {
 			budgets = options.form_budgets
 			annotation_limited = options.budgets.max_annotations < budgets.max_fields
 			limits = { ..budgets, max_fields: U64.min(budgets.max_fields, options.budgets.max_annotations) }
-			prepared = KernelWidgetFields.prepare(view.widget_fields, limits) ? |error| widget_error(error, annotation_limited)
+			form_font = match options.?form_font {
+				Ok(asset) => FormFont(asset.inspection())
+				Err(_) => NoFormFont
+			}
+			prepared = KernelWidgetFields.prepare(view.widget_fields, form_font, limits) ? |error| widget_error(error, annotation_limited)
 			WithPreparedWidgets(prepared)
 		}
 	}
@@ -1933,12 +1937,12 @@ profile_batch = |violation, stage| {
 font_style_message : KernelFacadeFonts.StyleFailure -> Str
 font_style_message = |{ style, family }| {
 	name = match family {
-		Packaged(Sans) => "Inter family"
-		Packaged(Serif) => "Merriweather family"
-		Packaged(Mono) => "Fira Code family"
+		NamedFamily(Sans) => "sans family"
+		NamedFamily(Serif) => "serif family"
+		NamedFamily(Mono) => "mono family"
 		CallerFace(face) => "caller family (regular face ${face.index().to_str()})"
 	}
-	"The selected ${name} has no genuine ${Str.inspect(style)} face; no face is substituted or synthesised."
+	"The selected ${name} has no genuine ${Str.inspect(style)} face in Pdf.Options.fonts; no face is substituted or synthesised."
 }
 
 ## Font intent resolves once, before any shaping or page-reference measurement.
@@ -1957,11 +1961,12 @@ resolve_font_plan_at = |authoring, { options, doc }, paths| {
 			Ok({ authoring, fonts, theme: options.theme })
 		}
 		StyleFaces => {
-			(origin, registry) = match options.fonts {
-				BuiltIn => (Packaged, Font.Registry.empty)
-				Registered(value) => (Caller, value)
+			(origin, registry, families) = match options.fonts {
+				Families(value) => (NamedFamilies, Font.Registry.empty, value)
+				Registered(value) => (Caller, value, {})
+				RegisteredWith(value) => (Caller, value.registry, value.families)
 			}
-			resolved = KernelFacadeFonts.resolve(authoring, { origin, registry, theme: options.theme }) ? |error| match error {
+			resolved = KernelFacadeFonts.resolve(authoring, { origin, families, registry, theme: options.theme }) ? |error| match error {
 				Resource(resource) => InvalidFontResource(resource)
 				UnknownSourceFace({ group, face }) => InvalidDocument(located_batch(FeatureUnavailable, "source.face", "Source face ${face.index().to_str()} is not present in Pdf.Options.fonts; register it and pass that registry. No face is substituted.", [group_path(authoring.groups, group)]))
 				StyleUnavailable({ block, inline, style, family }) => {
@@ -1994,8 +1999,8 @@ selected_fonts = |options| match options.theme.font_selection {
 	StyleFaces => if (!has_role_face(options.theme) and !has_block_face(options.theme)) Ok(Single(selected_font(options)?)) else selected_styled_fonts(options)
 	Policy(_) if has_block_face(options.theme) => Err(InvalidDocument(located_batch(FeatureUnavailable, "text.block_font_policy", "A furniture, title, or heading face applies to style faces only; under an ordered font policy every cluster takes the first policy face that covers it. Give furniture, titles, and headings the body face or use style faces.", [])))
 	Policy(policy) => if (has_role_face(options.theme)) Err(InvalidDocument(located_batch(FeatureUnavailable, "text.inline_font_policy", "An inline role face applies to style faces only; under an ordered font policy every cluster takes the first policy face that covers it. Remove the inline role faces or use style faces.", []))) else match options.fonts {
-		BuiltIn => Err(InvalidFontSelection([InvalidPolicy(policy)]))
-		Registered(registry) => {
+		Families(_) => Err(InvalidFontSelection([InvalidPolicy(policy)]))
+		Registered(registry) | RegisteredWith({ registry, .. }) => {
 			_faces = registry.policy_faces(policy) ? |_| InvalidFontSelection([InvalidPolicy(policy)])
 			Ok(Ordered({ policy, registry }))
 		}
@@ -2016,8 +2021,8 @@ enrich_source_fonts = |base, options, authoring| {
 		Styled(value) => value
 	}
 	registry = match options.fonts {
-		Registered(value) => value
-		BuiltIn => return Err(InvalidDocument(located_batch(FeatureUnavailable, "source.face", "Register the source block's face and pass that registry in Pdf.Options.fonts.", [group_path(authoring.groups, source_at(authoring.sources, 0).group)])))
+		Registered(value) | RegisteredWith({ registry: value, .. }) => value
+		Families(_) => return Err(InvalidDocument(located_batch(FeatureUnavailable, "source.face", "Register the source block's face and pass that registry in Pdf.Options.fonts.", [group_path(authoring.groups, source_at(authoring.sources, 0).group)])))
 	}
 	append_source_fonts(styled, registry, authoring)
 }
@@ -2036,7 +2041,7 @@ append_source_fonts = |{ faces, fonts, inline_faces, face_indexes, roles }, regi
 	for source in authoring.sources {
 		face = match source.face {
 			Face(value) => value
-			ThemeCode | BuiltIn(_) => return Err(InvalidDocument(located_batch(FeatureUnavailable, "source.face", "Resolve the source face through style-family selection.", [group_path(authoring.groups, source.group)])))
+			ThemeCode | Named(_) => return Err(InvalidDocument(located_batch(FeatureUnavailable, "source.face", "Resolve the source face through style-family selection.", [group_path(authoring.groups, source.group)])))
 		}
 		index = face.index()
 		if index >= $seen.len() {
@@ -3457,6 +3462,10 @@ group_path_segment = |groups, record| match record.kind {
 }
 
 ## Deep group paths preserve authored ordinals beyond the shallow lane.
+## The expectations of this module use every family of `RocFont`.
+test_fonts : Pdf.FontSource
+test_fonts = Families(RocFont.families)
+
 expect {
 	var $block = Pdf.paragraph("Deep scope")
 	var $count = 0
@@ -3605,8 +3614,8 @@ selected_styled_fonts = |options| {
 		role_faces(options.theme)
 	}
 	registry = match options.fonts {
-		Registered(value) => value
-		BuiltIn => return Err(InvalidFontResource(UnknownFace(list_first_or(other_faces, body_face))))
+		Registered(value) | RegisteredWith({ registry: value, .. }) => value
+		Families(_) => return Err(InvalidFontResource(UnknownFace(list_first_or(other_faces, body_face))))
 	}
 	var $faces = [body_face]
 	var $fonts = [body]
@@ -3653,23 +3662,20 @@ list_at_face = |faces, index| match faces.get(index) {
 
 selected_font : Pdf.Options -> Try(KernelFont.Inspection, Pdf.Error)
 selected_font = |options| match options.fonts {
-	BuiltIn => {
-		# The packaged face has the same dense facade identity as the initial
+	Families(families) => {
+		# The sans face has the same dense facade identity as the initial
 		# caller registry face. The shaping stage consumes only the validated
 		# inspection and typed Theme face, never a provenance flag.
 		if Theme.body_font(options.theme).index() != 0 {
 			Err(InvalidFontResource(UnknownFace(Theme.body_font(options.theme))))
 		} else {
-			selected_built_in_font({})
+			match Font.family_asset(families, { family: Sans, style: Regular }) {
+				Available(asset) => Ok(asset.inspection())
+				Unavailable => Err(InvalidFontResource(UnknownFace(Theme.body_font(options.theme))))
+			}
 		}
 	}
-	Registered(registry) => selected_registered_font(registry, Theme.body_font(options.theme))
-}
-
-selected_built_in_font : {} -> Try(KernelFont.Inspection, Pdf.Error)
-selected_built_in_font = |_| {
-	font = KernelFont.inspect(KernelBuiltInFonts.sans_regular, standard_font_limits) ? |_| InternalGenerationFailure
-	Ok(font)
+	Registered(registry) | RegisteredWith({ registry, .. }) => selected_registered_font(registry, Theme.body_font(options.theme))
 }
 
 selected_registered_font : Font.Registry, Font.FaceId -> Try(KernelFont.Inspection, Pdf.Error)
@@ -3859,7 +3865,8 @@ widget_feature = |kind, suffix| {
 
 widget_error : KernelWidgetFields.Error, Bool -> Pdf.Error
 widget_error = |error, annotation_limited| match error {
-	FontUnavailable => fixed_error(InternalInvariant, "form.text.font", "The packaged editable font is unavailable.", "pages")
+	FontMissing(location) => fixed_error(FeatureUnavailable, "form.text.font", "An editable text field needs a font. Set Pdf.Options.form_font, for example to RocFont.form_sans.", widget_path(location))
+	FontUnsuitable => fixed_error(FeatureUnavailable, "form.text.font", "The font in Pdf.Options.form_font must be upright, permit editing and cover printable ASCII.", "options.form_font")
 	CountLimit({ actual, maximum, has_checkbox }) => {
 		setting = if (annotation_limited) "budgets.max_annotations" else "form_budgets.max_fields"
 		fixed_error(BudgetExceeded, if (has_checkbox) "form.count" else "form.text.count", "The document uses ${actual.to_str()} fields and the limit is ${maximum.to_str()} (${setting}).", "pages")
@@ -4289,20 +4296,20 @@ expect {
 		language: "en-AU",
 		title: "Document capacity",
 	})
-	content_rejected = match Pdf.to_chunks_with(doc, { budgets: { max_content_items: 1 } }) {
+	content_rejected = match Pdf.to_chunks_with(doc, { fonts: test_fonts, budgets: { max_content_items: 1 } }) {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, feature: Feature("document.content_limit"), .. }], .. })) => True
 		_ => False
 	}
-	objects_rejected = match Pdf.to_chunks_with(doc, { budgets: { max_objects: 1 } }) {
+	objects_rejected = match Pdf.to_chunks_with(doc, { fonts: test_fonts, budgets: { max_objects: 1 } }) {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, .. }], .. })) => True
 		_ => False
 	}
-	navigation_rejected = match Pdf.to_chunks_with(doc, { budgets: { max_destinations: 0 } }) {
+	navigation_rejected = match Pdf.to_chunks_with(doc, { fonts: test_fonts, budgets: { max_destinations: 0 } }) {
 		Err(InvalidNavigation(DestinationLimitExceeded({ attempted: 1, limit: 0 }))) => True
 		_ => False
 	}
-	expanded = Pdf.to_bytes_with(doc, { budgets: { max_content_items: 250000, max_text_units: 16000000, max_objects: 300000 } })?
-	content_rejected and objects_rejected and navigation_rejected and expanded == Pdf.to_bytes(doc)?
+	expanded = Pdf.to_bytes_with(doc, { fonts: test_fonts, budgets: { max_content_items: 250000, max_text_units: 16000000, max_objects: 300000 } })?
+	content_rejected and objects_rejected and navigation_rejected and expanded == Pdf.to_bytes(doc, test_fonts)?
 }
 
 ## Separate image identity work from the number of distinct resources.
@@ -4314,16 +4321,16 @@ expect {
 		caption: Pdf.no_caption,
 	})
 	doc = Pdf.document({ contents: [figure, figure], language: "en-AU", title: "Image capacity" })
-	identity_rejected = match Pdf.to_chunks_with(doc, { image_budgets: { max_identity_comparison_bytes: 2 } }) {
+	identity_rejected = match Pdf.to_chunks_with(doc, { fonts: test_fonts, image_budgets: { max_identity_comparison_bytes: 2 } }) {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, .. }], .. })) => True
 		_ => False
 	}
-	physical_rejected = match Pdf.to_chunks_with(doc, { image_budgets: { max_resources: 0 } }) {
+	physical_rejected = match Pdf.to_chunks_with(doc, { fonts: test_fonts, image_budgets: { max_resources: 0 } }) {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, .. }], .. })) => True
 		_ => False
 	}
-	expanded = Pdf.to_bytes_with(doc, { image_budgets: { max_identity_comparison_bytes: 3, max_resources: 1 } })?
-	identity_rejected and physical_rejected and expanded == Pdf.to_bytes(doc)?
+	expanded = Pdf.to_bytes_with(doc, { fonts: test_fonts, image_budgets: { max_identity_comparison_bytes: 3, max_resources: 1 } })?
+	identity_rejected and physical_rejected and expanded == Pdf.to_bytes(doc, test_fonts)?
 }
 
 ## Generated contents consume one budget entry per selected heading.
@@ -4338,11 +4345,11 @@ expect {
 		language: "en-AU",
 		title: "Generated contents capacity",
 	})
-	rejected = match Pdf.to_chunks_with(doc, { budgets: { max_contents_entries: 1 } }) {
+	rejected = match Pdf.to_chunks_with(doc, { fonts: test_fonts, budgets: { max_contents_entries: 1 } }) {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, feature: Feature("document.generated_contents"), .. }], .. })) => True
 		_ => False
 	}
-	rejected and Pdf.to_bytes_with(doc, { budgets: { max_contents_entries: 2 } })? == Pdf.to_bytes(doc)?
+	rejected and Pdf.to_bytes_with(doc, { fonts: test_fonts, budgets: { max_contents_entries: 2 } })? == Pdf.to_bytes(doc, test_fonts)?
 }
 
 ## An index term with seventeen destinations needs an explicit override.
@@ -4358,11 +4365,11 @@ expect {
 	}
 	index = Pdf.index({ entries: [{ term: "Index term", destinations: $targets }], numbering: Physical })
 	doc = Pdf.document({ contents: $headings.append(index), language: "en-AU", title: "Index capacity" })
-	rejected = match Pdf.to_chunks_with(doc, {}) {
+	rejected = match Pdf.to_chunks_with(doc, { fonts: test_fonts }) {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, feature: Feature("document.index"), message, .. }], .. })) => message.contains("The limit is 16 targets per term.")
 		_ => False
 	}
-	chunks = Pdf.to_chunks_with(doc, { budgets: { max_index_targets_per_term: 17 } })?
+	chunks = Pdf.to_chunks_with(doc, { fonts: test_fonts, budgets: { max_index_targets_per_term: 17 } })?
 	match Pdf.next_chunk(chunks) {
 		Emit(bytes, _) => rejected and !bytes.is_empty()
 		Done => False
@@ -4380,55 +4387,55 @@ expect {
 		{ budgets: { ..defaults, max_font_to_unicode_bytes: 0 }, reason: "UnicodeMappingLimitExceeded" },
 	]
 	rejected = bounded.all(
-		|{ budgets: selected, reason }| match Pdf.to_chunks_with(doc, { budgets: selected }) {
+		|{ budgets: selected, reason }| match Pdf.to_chunks_with(doc, { fonts: test_fonts, budgets: selected }) {
 			Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, message, .. }], .. })) => message.contains(reason)
 			_ => False
 		},
 	)
-	rejected and Pdf.to_bytes_with(doc, { budgets: { max_font_glyphs: 4, max_font_mappings: 3, max_font_mapping_scalars: 3 } })? == Pdf.to_bytes(doc)?
+	rejected and Pdf.to_bytes_with(doc, { fonts: test_fonts, budgets: { max_font_glyphs: 4, max_font_mappings: 3, max_font_mapping_scalars: 3 } })? == Pdf.to_bytes(doc, test_fonts)?
 }
 
 ## Apply language and title byte overrides before metadata validation.
 expect {
 	doc = Pdf.document({ contents: [Pdf.paragraph("Body")], language: "en-AU", title: Str.repeat("x", 2049) })
-	language_rejected = match Pdf.prepare(doc, { metadata_budgets: { max_language_bytes: 4 } }) {
+	language_rejected = match Pdf.prepare(doc, { fonts: test_fonts, metadata_budgets: { max_language_bytes: 4 } }) {
 		Err(InvalidMetadata(LanguageTooLong({ attempted: 5, limit: 4 }))) => True
 		_ => False
 	}
-	title_rejected = match Pdf.to_chunks_with(doc, {}) {
+	title_rejected = match Pdf.to_chunks_with(doc, { fonts: test_fonts }) {
 		Err(InvalidMetadata(TitleTooLong({ attempted: 2049, limit: 2048 }))) => True
 		_ => False
 	}
-	language_rejected and title_rejected and Pdf.prepare(doc, { metadata_budgets: { max_language_bytes: 5, max_title_bytes: 2049 } }).is_ok()
+	language_rejected and title_rejected and Pdf.prepare(doc, { fonts: test_fonts, metadata_budgets: { max_language_bytes: 5, max_title_bytes: 2049 } }).is_ok()
 }
 
 ## Account for XML escaping when limiting the encoded metadata packet.
 expect {
 	doc = Pdf.document({ contents: [Pdf.paragraph("Body")], language: "en-AU", title: Str.repeat("&", 4096) })
-	options = Pdf.Options.{ metadata_budgets: { max_title_bytes: 4096 } }
+	options = Pdf.Options.{ fonts: test_fonts, metadata_budgets: { max_title_bytes: 4096 } }
 	rejected = match Pdf.to_chunks_with(doc, options) {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, feature: Feature("metadata.xmp_budget"), message, .. }], .. })) => message.contains("The configured limit is 16384.")
 		_ => False
 	}
-	rejected and Pdf.prepare(doc, { metadata_budgets: { max_title_bytes: 4096, max_xmp_bytes: 22000 } }).is_ok()
+	rejected and Pdf.prepare(doc, { fonts: test_fonts, metadata_budgets: { max_title_bytes: 4096, max_xmp_bytes: 22000 } }).is_ok()
 }
 
 ## A successful preparation override preserves the default output.
 expect {
 	doc = Pdf.document({ contents: [], language: "en-AU", title: "Blank output budget" })
-	default = Pdf.prepare(doc, { profile: Archive })?
+	default = Pdf.prepare(doc, { fonts: test_fonts, profile: Archive })?
 	Pdf.Prepared.(plan) = default
 	max_objects = KernelStructure.Plan.object_count(plan)
 	max_payload_bytes = KernelSeal.Plan.source_bytes(KernelStructure.Plan.sealed(plan)).payloads
-	objects_rejected = match Pdf.to_chunks_with(doc, { profile: Archive, budgets: { max_objects: max_objects - 1 } }) {
+	objects_rejected = match Pdf.to_chunks_with(doc, { fonts: test_fonts, profile: Archive, budgets: { max_objects: max_objects - 1 } }) {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, message, .. }], .. })) => message.contains("dimension: Objects")
 		_ => False
 	}
-	payload_rejected = match Pdf.prepare_with_report(doc, { options: { profile: Archive, budgets: { max_payload_bytes: max_payload_bytes - 1 } } }) {
+	payload_rejected = match Pdf.prepare_with_report(doc, { options: { fonts: test_fonts, profile: Archive, budgets: { max_payload_bytes: max_payload_bytes - 1 } } }) {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, message, .. }], .. })) => message.contains("dimension: PayloadBytes")
 		_ => False
 	}
-	accepted = Pdf.prepare(doc, { profile: Archive, budgets: { max_objects, max_payload_bytes } })?
+	accepted = Pdf.prepare(doc, { fonts: test_fonts, profile: Archive, budgets: { max_objects, max_payload_bytes } })?
 	objects_rejected and payload_rejected and Pdf.to_bytes_prepared(accepted)? == Pdf.to_bytes_prepared(default)?
 }
 
@@ -4510,7 +4517,7 @@ expect {
 		title: "Report",
 	})
 
-	bytes = Pdf.to_bytes(document)?
+	bytes = Pdf.to_bytes(document, test_fonts)?
 	bytes.sublist({ start: 0, len: 9 }) == Str.to_utf8("%PDF-2.0\n") and bytes.len() > 667
 }
 
@@ -4518,7 +4525,7 @@ expect {
 ## the same sealed plan.
 expect {
 	document = Pdf.document({ contents: [Pdf.paragraph("Prepared once")], language: "en-AU", title: "Prepared" })
-	prepared = Pdf.prepare(document, Pdf.Options.default)?
+	prepared = Pdf.prepare(document, Pdf.Options.{ fonts: test_fonts })?
 	buffered = Pdf.to_bytes_prepared(prepared)?
 	chunked = collect_chunks(Pdf.to_chunks_prepared(prepared, ShareUnchangedResources)?)
 
@@ -4544,7 +4551,7 @@ expect {
 	fastest = Pdf.to_bytes_prepared(fastest_prepared?)?
 	balanced = Pdf.to_bytes_prepared(balanced_prepared?)?
 	smallest = Pdf.to_bytes_prepared(smallest_prepared?)?
-	default = Pdf.to_bytes(compression_document)?
+	default = Pdf.to_bytes(compression_document, test_fonts)?
 	smallest != [] and
 		balanced == default and
 			fastest != balanced and
@@ -4563,7 +4570,7 @@ expect {
 	blue : Color.SourceValue
 	blue = Srgb(Rgb({ blue: 65535, green: 16000, red: 4000 }))
 	theme = Theme.{ body: { color: blue } }
-	options = Pdf.Options.{ theme: theme }
+	options = Pdf.Options.{ fonts: test_fonts, theme: theme }
 	document = Pdf.document({ contents: [Pdf.paragraph("Blue body text")], language: "en-AU", title: "Color" })
 	bytes = Pdf.to_bytes_with(document, options)?
 
@@ -4577,19 +4584,19 @@ expect {
 		drawing = Scene.Drawing.empty.rectangle({ bounds: Layout.rect({ x: 0, y: 0, width: 10, height: 10 }), color })
 		Pdf.document({ contents: [Pdf.figure({ drawing, alt: "A square", caption: Pdf.no_caption })], language: "en", title: "Neutral drawing paint" })
 	}
-	prepared = Pdf.prepare(document(Color.gray8(128)), {})?
+	prepared = Pdf.prepare(document(Color.gray8(128)), { fonts: test_fonts })?
 	gray = Pdf.to_bytes_prepared(prepared)?
-	rgb = Pdf.to_bytes(document(Color.srgb8({ red: 128, green: 128, blue: 128 })))?
-	black = Pdf.to_bytes(document(Color.gray8(0)))?
-	gray == rgb and gray != black and black == Pdf.to_bytes(document("#000000"))?
+	rgb = Pdf.to_bytes(document(Color.srgb8({ red: 128, green: 128, blue: 128 })), test_fonts)?
+	black = Pdf.to_bytes(document(Color.gray8(0)), test_fonts)?
+	gray == rgb and gray != black and black == Pdf.to_bytes(document("#000000"), test_fonts)?
 }
 
 ## Equivalent text greys produce identical output.
 expect {
 	document = Pdf.document({ contents: [Pdf.paragraph("Neutral text paint")], language: "en", title: "Neutral text paint" })
-	gray = Pdf.to_bytes_with(document, { profile: Standard, theme: { body: { color: Color.gray16(12345) } } })?
-	rgb = Pdf.to_bytes_with(document, { profile: Standard, theme: { body: { color: Color.srgb16({ red: 12345, green: 12345, blue: 12345 }) } } })?
-	black = Pdf.to_bytes_with(document, { profile: Standard })?
+	gray = Pdf.to_bytes_with(document, { fonts: test_fonts, profile: Standard, theme: { body: { color: Color.gray16(12345) } } })?
+	rgb = Pdf.to_bytes_with(document, { fonts: test_fonts, profile: Standard, theme: { body: { color: Color.srgb16({ red: 12345, green: 12345, blue: 12345 }) } } })?
+	black = Pdf.to_bytes_with(document, { fonts: test_fonts, profile: Standard })?
 	gray == rgb and gray != black
 }
 
@@ -4603,9 +4610,9 @@ expect {
 		templates = Templates({ first, continuation: Pdf.page_template({}) })
 		Pdf.document({ contents: [Pdf.paragraph("Page body")], language: "en", title: "Neutral backdrop paint", page_templates: templates })
 	}
-	gray = Pdf.to_bytes(document(Color.gray16(30219)))?
-	rgb = Pdf.to_bytes(document(Color.srgb16({ red: 30219, green: 30219, blue: 30219 })))?
-	gray == rgb and gray != Pdf.to_bytes(document("#000000"))?
+	gray = Pdf.to_bytes(document(Color.gray16(30219)), test_fonts)?
+	rgb = Pdf.to_bytes(document(Color.srgb16({ red: 30219, green: 30219, blue: 30219 })), test_fonts)?
+	gray == rgb and gray != Pdf.to_bytes(document("#000000"), test_fonts)?
 }
 
 ## The unsupported footnote shortcut points to the working pair of constructors.
@@ -4616,7 +4623,7 @@ expect {
 		title: "Unavailable rejection",
 	})
 
-	match Pdf.to_bytes(document) {
+	match Pdf.to_bytes(document, test_fonts) {
 		Err(InvalidDocument({ diagnostics: [{ code: FeatureUnavailable, feature: Feature("document.footnote"), message, .. }], .. })) => message == "Use Pdf.footnote_marker and Pdf.footnote_definition to place a note on the citation page. No PDF bytes were emitted."
 		_ => False
 	}
@@ -4625,7 +4632,7 @@ expect {
 ## Report the script-run limit before requesting a font for a second script.
 expect {
 	doc = Pdf.document({ contents: [Pdf.paragraph("A仓")], language: "en-AU", title: "Script run limit" })
-	match Pdf.to_chunks_with(doc, { budgets: { max_source_script_runs: 1 } }) {
+	match Pdf.to_chunks_with(doc, { fonts: test_fonts, budgets: { max_source_script_runs: 1 } }) {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, feature: Feature("pipeline.semantics.source.unicode.script_run_limit_exceeded"), details: ["Semantics.Source.Unicode.ScriptRunLimitExceeded"], .. }], .. })) => True
 		_ => False
 	}
@@ -4640,7 +4647,7 @@ template_header = {
 ## Locate source output exhaustion in both byte and chunk delivery.
 expect {
 	doc = Pdf.document({ contents: [Pdf.paragraph("Intro"), Pdf.source_block({ text: "a\nb" })], language: "en-AU", title: "Source output budget" })
-	options = Pdf.Options.{ profile: Standard, source_budgets: { max_output_bytes: 2 } }
+	options = Pdf.Options.{ fonts: test_fonts, profile: Standard, source_budgets: { max_output_bytes: 2 } }
 	rejected = match Pdf.to_chunks_with(doc, options) {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, feature: Feature("source.budget"), details: ["contents[1]"], .. }], .. })) => True
 		_ => False
@@ -4649,15 +4656,15 @@ expect {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, feature: Feature("source.budget"), details: ["contents[1]"], .. }], .. })) => True
 		_ => False
 	}
-	at_limit = Pdf.to_bytes_with(doc, { profile: Standard, source_budgets: { max_input_bytes: 3, max_output_bytes: 3, max_lines: 2 } })?
-	rejected and report_rejected and at_limit == Pdf.to_bytes_with(doc, { profile: Standard })?
+	at_limit = Pdf.to_bytes_with(doc, { fonts: test_fonts, profile: Standard, source_budgets: { max_input_bytes: 3, max_output_bytes: 3, max_lines: 2 } })?
+	rejected and report_rejected and at_limit == Pdf.to_bytes_with(doc, { fonts: test_fonts, profile: Standard })?
 }
 
 ## Source line counts can change the normalized heading indices used in an
 ## earlier semantics error. Diagnostic replay uses the preparation budgets.
 expect {
 	doc = Pdf.document({ contents: [Pdf.source_block({ text: "a\nb" }), Pdf.heading(1, "Start"), Pdf.heading(3, "Skipped")], language: "en-AU", title: "Source path replay" })
-	match Pdf.prepare(doc, { profile: Standard, source_budgets: { max_input_bytes: 1 } }) {
+	match Pdf.prepare(doc, { fonts: test_fonts, profile: Standard, source_budgets: { max_input_bytes: 1 } }) {
 		Err(InvalidDocument({ diagnostics: [{ feature: Feature("semantics.heading_skip"), details: ["contents[1]", "contents[2]"], .. }], .. })) => True
 		_ => False
 	}
@@ -4676,19 +4683,19 @@ template_document = |contents, lead_height| Pdf.document({
 
 ## Page templates: furniture, a lead region, and page fields prepare
 ## through the public facade.
-expect match Pdf.to_bytes(template_document([Pdf.paragraph("First"), Pdf.page_break, Pdf.paragraph("Second")], Layout.Unit.points(40))) {
+expect match Pdf.to_bytes(template_document([Pdf.paragraph("First"), Pdf.page_break, Pdf.paragraph("Second")], Layout.Unit.points(40)), test_fonts) {
 	Ok(bytes) => bytes.len() > 1000
 	Err(_) => False
 }
 
 ## A template that leaves no body line rejects with its stable code and path.
-expect match Pdf.to_bytes(template_document([Pdf.paragraph("Body")], Layout.Unit.points(690))) {
+expect match Pdf.to_bytes(template_document([Pdf.paragraph("Body")], Layout.Unit.points(690)), test_fonts) {
 	Err(InvalidDocument({ diagnostics: [{ code: LayoutConstraintViolated, details: ["templates.first"], feature: Feature(feature), .. }], .. })) => feature == "layout.template_body_space"
 	_ => False
 }
 
 ## A page field in body text rejects with its stable code and path.
-expect match Pdf.to_bytes(Pdf.document({ contents: [Pdf.paragraph("Lead"), Pdf.rich_paragraph([Pdf.text("Page "), Pdf.page_number(Decimal)])], language: "en-AU", title: "Field" })) {
+expect match Pdf.to_bytes(Pdf.document({ contents: [Pdf.paragraph("Lead"), Pdf.rich_paragraph([Pdf.text("Page "), Pdf.page_number(Decimal)])], language: "en-AU", title: "Field" }), test_fonts) {
 	Err(InvalidDocument({ diagnostics: [{ code: FeatureUnavailable, details: ["contents[1].inlines[1]"], feature: Feature(feature), .. }], .. })) => feature == "document.generated_reference"
 	_ => False
 }
@@ -4700,7 +4707,7 @@ expect {
 		language: "en-AU",
 		title: "Explicit Standard",
 	})
-	options = Pdf.Options.{ profile: Pdf.Profile.Standard }
+	options = Pdf.Options.{ fonts: test_fonts, profile: Pdf.Profile.Standard }
 	bytes = Pdf.to_bytes_with(document, options)?
 
 	bytes.sublist({ start: 0, len: 9 }) == Str.to_utf8("%PDF-2.0\n") and bytes.len() > 667
@@ -4709,10 +4716,10 @@ expect {
 ## The default and a partial options record select the exact combined profile.
 expect {
 	document = Pdf.document({ contents: [Pdf.paragraph("Default")], language: "en-AU", title: "Default" })
-	implicit = Pdf.to_bytes(document)?
-	default = Pdf.to_bytes_with(document, Pdf.Options.default)?
-	empty_options = Pdf.to_bytes_with(document, {})?
-	combined = Pdf.to_bytes_with(document, { profile: AccessibleArchive })?
+	implicit = Pdf.to_bytes(document, test_fonts)?
+	default = Pdf.to_bytes_with(document, Pdf.Options.{ fonts: test_fonts })?
+	empty_options = Pdf.to_bytes_with(document, { fonts: test_fonts })?
+	combined = Pdf.to_bytes_with(document, { fonts: test_fonts, profile: AccessibleArchive })?
 
 	implicit == default and implicit == empty_options and implicit == combined and
 		contains_bytes(implicit, Str.to_utf8("<pdfaid:part>4</pdfaid:part>")) and
@@ -4734,19 +4741,19 @@ chunk_report_document = Pdf.document({
 })
 
 chunk_report_bytes : Try(List(U8), Pdf.Error)
-chunk_report_bytes = Pdf.to_bytes(chunk_report_document)
+chunk_report_bytes = Pdf.to_bytes(chunk_report_document, test_fonts)
 
 ## Archive emits the same document with exactly the PDF/A identification
 ## added to its canonical metadata.
 expect {
-	archive = Pdf.to_bytes_with(profile_document, Pdf.Options.{ profile: Pdf.Profile.Archive })?
+	archive = Pdf.to_bytes_with(profile_document, Pdf.Options.{ fonts: test_fonts, profile: Pdf.Profile.Archive })?
 
 	archive.sublist({ start: 0, len: 9 }) == Str.to_utf8("%PDF-2.0\n") and contains_bytes(archive, profile_marker)
 }
 
 ## Standard never declares the PDF/A identification.
 expect {
-	standard = Pdf.to_bytes_with(profile_document, Pdf.Options.{ profile: Pdf.Profile.Standard })?
+	standard = Pdf.to_bytes_with(profile_document, Pdf.Options.{ fonts: test_fonts, profile: Pdf.Profile.Standard })?
 
 	!contains_bytes(standard, profile_marker)
 }
@@ -4754,8 +4761,8 @@ expect {
 ## A blank Archive document is validated on the same lowered-plan path.
 expect {
 	document = Pdf.document({ contents: [], language: "en-AU", title: "Archive" })
-	bytes = Pdf.to_bytes_with(document, Pdf.Options.{ profile: Pdf.Profile.Archive })?
-	default_rejected = match Pdf.to_bytes(document) {
+	bytes = Pdf.to_bytes_with(document, Pdf.Options.{ fonts: test_fonts, profile: Pdf.Profile.Archive })?
+	default_rejected = match Pdf.to_bytes(document, test_fonts) {
 		Err(InvalidDocument({ diagnostics: [{ feature: Feature("profile.accessible_archive.empty_structure"), .. }], .. })) => True
 		_ => False
 	}
@@ -4766,8 +4773,8 @@ expect {
 ## The combined profile supports a metadata title without a visible title
 ## and declares WTPDF accessibility only on explicit request.
 expect {
-	combined = Pdf.to_bytes(profile_document)?
-	declared = Pdf.to_bytes_with(profile_document, { wtpdf: DeclareAccessibility })?
+	combined = Pdf.to_bytes(profile_document, test_fonts)?
+	declared = Pdf.to_bytes_with(profile_document, { fonts: test_fonts, wtpdf: DeclareAccessibility })?
 	ua = Str.to_utf8("<pdfuaid:part>2</pdfuaid:part>")
 	wtpdf = Str.to_utf8("<pdfd:conformsTo>http://pdfa.org/declarations/wtpdf#accessibility1.0</pdfd:conformsTo>")
 
@@ -4778,7 +4785,7 @@ expect {
 ## An incompatible WTPDF request fails both buffered and chunked entry points.
 expect [Pdf.Profile.Archive, Pdf.Profile.Standard].all(
 	|profile| {
-		options = Pdf.Options.{ profile, wtpdf: DeclareAccessibility }
+		options = Pdf.Options.{ fonts: test_fonts, profile, wtpdf: DeclareAccessibility }
 		match (Pdf.to_bytes_with(profile_document, options), Pdf.to_chunks_with(profile_document, options)) {
 			(Err(InvalidDocument({ diagnostics: [{ code: ProfileRequirementViolated, feature: Feature("profile.wtpdf_accessibility"), .. }], .. })), Err(InvalidDocument({ diagnostics: [{ code: ProfileRequirementViolated, feature: Feature("profile.wtpdf_accessibility"), .. }], .. }))) => True
 			_ => False
@@ -4791,8 +4798,8 @@ expect [Pdf.Profile.Archive, Pdf.Profile.Standard].all(
 expect {
 	drawing = Scene.Drawing.empty.rectangle({ bounds: Layout.rect({ x: 0, y: 0, width: 20, height: 20 }), color: Color.srgb8({ red: 0, green: 0, blue: 0 }) })
 	doc = Pdf.document({ contents: [Pdf.figure({ drawing, alt: "Mark \u(E000)", caption: Pdf.no_caption })], language: "en", title: "Private use witness" })
-	archive = Pdf.to_bytes_with(doc, { profile: Archive })?
-	combined = Pdf.to_chunks_with(doc, { profile: AccessibleArchive })
+	archive = Pdf.to_bytes_with(doc, { fonts: test_fonts, profile: Archive })?
+	combined = Pdf.to_chunks_with(doc, { fonts: test_fonts, profile: AccessibleArchive })
 	!archive.is_empty() and match combined {
 		Err(InvalidDocument({ diagnostics: [{ code: ProfileRequirementViolated, stage: AuthoringValidation, details: ["contents[0]"], requirement_ids: ["ROC-PDF-PDFUA2-8-6-TEXT-STRINGS"], .. }], .. })) => True
 		_ => False
@@ -4802,8 +4809,8 @@ expect {
 ## Blank Archive chunked output is byte-identical with buffered output.
 expect {
 	document = Pdf.document({ contents: [], language: "en-AU", title: "Blank" })
-	expected = Pdf.to_bytes_with(document, { profile: Archive })?
-	encoder = Pdf.to_chunks_with(document, { profile: Archive })?
+	expected = Pdf.to_bytes_with(document, { fonts: test_fonts, profile: Archive })?
+	encoder = Pdf.to_chunks_with(document, { fonts: test_fonts, profile: Archive })?
 	collect_chunks(encoder).bytes == expected
 }
 
@@ -4811,7 +4818,7 @@ expect {
 ## in more than one plan-derived chunk.
 expect {
 	expected = chunk_report_bytes?
-	collected = collect_chunks(Pdf.to_chunks(chunk_report_document)?)
+	collected = collect_chunks(Pdf.to_chunks(chunk_report_document, test_fonts)?)
 
 	collected.chunks >= 2 and collected.bytes == expected
 }
@@ -4824,7 +4831,7 @@ expect {
 		title: "Chunk rejection",
 	})
 
-	match Pdf.to_chunks(document) {
+	match Pdf.to_chunks(document, test_fonts) {
 		Err(InvalidDocument({ diagnostics: [{ code: FeatureUnavailable, .. }], .. })) => True
 		_ => False
 	}
@@ -4833,7 +4840,7 @@ expect {
 ## The owned-chunk retention mode concatenates to the identical authored bytes.
 expect {
 	expected = chunk_report_bytes?
-	options = Pdf.Options.{ chunk_retention: Pdf.ChunkRetention.OwnChunks }
+	options = Pdf.Options.{ fonts: test_fonts, chunk_retention: Pdf.ChunkRetention.OwnChunks }
 	collected = collect_chunks(Pdf.to_chunks_with(chunk_report_document, options)?)
 
 	collected.bytes == expected
@@ -4855,8 +4862,8 @@ expect {
 			relationship: Data,
 		},
 	])
-	Pdf.Prepared.(baseline) = Pdf.prepare(base, { profile: Archive })?
-	Pdf.Prepared.(attached) = Pdf.prepare(document, { profile: ArchiveWithFiles })?
+	Pdf.Prepared.(baseline) = Pdf.prepare(base, { fonts: test_fonts, profile: Archive })?
+	Pdf.Prepared.(attached) = Pdf.prepare(document, { fonts: test_fonts, profile: ArchiveWithFiles })?
 	shared = observe_attachment(KernelEmit.start(attached, ShareResourceChunks)?, payload)
 	owned = observe_attachment(KernelEmit.start(attached, OwnResourceChunks)?, payload)
 	ordinary = observe_attachment(KernelEmit.start(baseline, OwnResourceChunks)?, payload)
@@ -4890,10 +4897,10 @@ expect {
 	base = Pdf.document({ contents: [], language: "en", title: "Attachment budgets" })
 	document = base.with_associated_files([file, second])
 	duplicates = base.with_associated_files([file, file])
-	count_rejected = attachment_budget_rejected(Pdf.prepare(duplicates, { profile: ArchiveWithFiles, attachment_budgets: { max_files: 1, max_file_bytes: 0 } }), "attachment.count_limit", "associated_files")
-	file_rejected = attachment_budget_rejected(Pdf.prepare(duplicates, { profile: ArchiveWithFiles, attachment_budgets: { max_files: 2, max_file_bytes: 2, max_total_bytes: 1 } }), "attachment.file_limit", "associated_files[0].bytes")
-	total_rejected = attachment_budget_rejected(Pdf.prepare(duplicates, { profile: ArchiveWithFiles, attachment_budgets: { max_files: 2, max_file_bytes: 3, max_total_bytes: 5 } }), "attachment.total_limit", "associated_files[1].bytes")
-	Pdf.Prepared.(plan) = Pdf.prepare(document, { profile: ArchiveWithFiles, attachment_budgets: { max_files: 2, max_file_bytes: 3, max_total_bytes: 6 } })?
+	count_rejected = attachment_budget_rejected(Pdf.prepare(duplicates, { fonts: test_fonts, profile: ArchiveWithFiles, attachment_budgets: { max_files: 1, max_file_bytes: 0 } }), "attachment.count_limit", "associated_files")
+	file_rejected = attachment_budget_rejected(Pdf.prepare(duplicates, { fonts: test_fonts, profile: ArchiveWithFiles, attachment_budgets: { max_files: 2, max_file_bytes: 2, max_total_bytes: 1 } }), "attachment.file_limit", "associated_files[0].bytes")
+	total_rejected = attachment_budget_rejected(Pdf.prepare(duplicates, { fonts: test_fonts, profile: ArchiveWithFiles, attachment_budgets: { max_files: 2, max_file_bytes: 3, max_total_bytes: 5 } }), "attachment.total_limit", "associated_files[1].bytes")
+	Pdf.Prepared.(plan) = Pdf.prepare(document, { fonts: test_fonts, profile: ArchiveWithFiles, attachment_budgets: { max_files: 2, max_file_bytes: 3, max_total_bytes: 6 } })?
 	owns_files = match KernelStructure.Plan.association_ownership(plan) {
 		AssociationOwnership(_) => True
 		NoAssociationOwnership => False
@@ -4907,13 +4914,13 @@ expect {
 	file = attachment_budget_file("sample.bin", [1], description)
 	blank = Pdf.document({ contents: [], title: "Attachment description", language: "en" }).with_associated_files([file])
 	tagged = Pdf.document({ contents: [Pdf.paragraph("The report stands on its own.")], title: "Attachment description", language: "en" }).with_associated_files([file])
-	rejected = match Pdf.to_chunks_with(blank, { profile: ArchiveWithFiles }) {
+	rejected = match Pdf.to_chunks_with(blank, { fonts: test_fonts, profile: ArchiveWithFiles }) {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, feature: Feature("attachment.description_limit"), details: ["associated_files[0].description"], message, .. }], .. })) => message.contains("2064 UTF-8 bytes") and message.contains("limit is 1024")
 		_ => False
 	}
-	tight = Pdf.prepare(tagged, { profile: AccessibleArchiveWithFiles, attachment_budgets: { max_description_bytes: 2063 } })
-	blank_bytes = Pdf.to_bytes_with(blank, { profile: ArchiveWithFiles, attachment_budgets: { max_description_bytes: 2064 } })?
-	tagged_bytes = Pdf.to_bytes_with(tagged, { profile: AccessibleArchiveWithFiles, attachment_budgets: { max_description_bytes: 2064 } })?
+	tight = Pdf.prepare(tagged, { fonts: test_fonts, profile: AccessibleArchiveWithFiles, attachment_budgets: { max_description_bytes: 2063 } })
+	blank_bytes = Pdf.to_bytes_with(blank, { fonts: test_fonts, profile: ArchiveWithFiles, attachment_budgets: { max_description_bytes: 2064 } })?
+	tagged_bytes = Pdf.to_bytes_with(tagged, { fonts: test_fonts, profile: AccessibleArchiveWithFiles, attachment_budgets: { max_description_bytes: 2064 } })?
 	rejected and attachment_budget_rejected(tight, "attachment.description_limit", "associated_files[0].description") and !blank_bytes.is_empty() and !tagged_bytes.is_empty()
 }
 
@@ -4923,13 +4930,13 @@ expect {
 	file = Pdf.AssociatedFile.{ bytes: [1], description: "Attachment purpose", filename: "sample.bin", media_type, modified: "2024-02-29T12:00:00Z", necessity: Supplemental, relationship: Data }
 	blank = Pdf.document({ contents: [], title: "Attachment media type", language: "en" }).with_associated_files([file])
 	tagged = Pdf.document({ contents: [Pdf.paragraph("The report stands on its own.")], title: "Attachment media type", language: "en" }).with_associated_files([file])
-	rejected = match Pdf.to_chunks_with(blank, { profile: ArchiveWithFiles }) {
+	rejected = match Pdf.to_chunks_with(blank, { fonts: test_fonts, profile: ArchiveWithFiles }) {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, feature: Feature("attachment.media_type_limit"), details: ["associated_files[0].media_type"], message, .. }], .. })) => message.contains("139 bytes") and message.contains("limit is 127")
 		_ => False
 	}
-	tight = Pdf.prepare(tagged, { profile: AccessibleArchiveWithFiles, attachment_budgets: { max_media_type_bytes: 138 } })
-	blank_bytes = Pdf.to_bytes_with(blank, { profile: ArchiveWithFiles, attachment_budgets: { max_media_type_bytes: 139 } })?
-	tagged_bytes = Pdf.to_bytes_with(tagged, { profile: AccessibleArchiveWithFiles, attachment_budgets: { max_media_type_bytes: 139 } })?
+	tight = Pdf.prepare(tagged, { fonts: test_fonts, profile: AccessibleArchiveWithFiles, attachment_budgets: { max_media_type_bytes: 138 } })
+	blank_bytes = Pdf.to_bytes_with(blank, { fonts: test_fonts, profile: ArchiveWithFiles, attachment_budgets: { max_media_type_bytes: 139 } })?
+	tagged_bytes = Pdf.to_bytes_with(tagged, { fonts: test_fonts, profile: AccessibleArchiveWithFiles, attachment_budgets: { max_media_type_bytes: 139 } })?
 	rejected and attachment_budget_rejected(tight, "attachment.media_type_limit", "associated_files[0].media_type") and !blank_bytes.is_empty() and !tagged_bytes.is_empty()
 }
 
@@ -4948,10 +4955,10 @@ expect {
 	}
 	blank = Pdf.document({ contents: [], language: "en", title: "Attachment budgets" }).with_associated_files($files.sublist({ start: 0, len: 129 }))
 	tagged = Pdf.document({ contents: [Pdf.title("Attachment budgets")], language: "en", title: "Attachment budgets" }).with_associated_files($files)
-	blank_default_rejected = attachment_budget_rejected(Pdf.prepare(blank, { profile: ArchiveWithFiles }), "attachment.count_limit", "associated_files")
+	blank_default_rejected = attachment_budget_rejected(Pdf.prepare(blank, { fonts: test_fonts, profile: ArchiveWithFiles }), "attachment.count_limit", "associated_files")
 	blank_limits = Pdf.AttachmentBudgets.{ max_files: 129, max_description_bytes: 1100 }
-	Pdf.Prepared.(blank_plan) = Pdf.prepare(blank, { profile: ArchiveWithFiles, attachment_budgets: blank_limits })?
-	{ prepared, report } = Pdf.prepare_with_report(tagged, { options: { profile: AccessibleArchiveWithFiles, attachment_budgets: { max_files: count, max_description_bytes: 1100 } } })?
+	Pdf.Prepared.(blank_plan) = Pdf.prepare(blank, { fonts: test_fonts, profile: ArchiveWithFiles, attachment_budgets: blank_limits })?
+	{ prepared, report } = Pdf.prepare_with_report(tagged, { options: { fonts: test_fonts, profile: AccessibleArchiveWithFiles, attachment_budgets: { max_files: count, max_description_bytes: 1100 } } })?
 	Pdf.Prepared.(tagged_plan) = prepared
 	reviews = report.obligations.count_if(
 		|entry| match entry.obligation {
@@ -5029,7 +5036,7 @@ depth_test_furniture = |drawing| {
 expect {
 	nested = depth_test_drawing(9, 0)
 	flat = depth_test_drawing(0, 9)
-	options = Pdf.Options.{ profile: Archive, budgets: { max_drawing_group_depth: 9 } }
+	options = Pdf.Options.{ fonts: test_fonts, profile: Archive, budgets: { max_drawing_group_depth: 9 } }
 	surfaces = [
 		(depth_test_flow, "contents[0].drawing.commands[8]"),
 		(depth_test_fixed, "pages[0].placements[0].drawing.commands[8]"),
@@ -5040,11 +5047,11 @@ expect {
 	var $passed = True
 	for (build, path) in surfaces {
 		doc = build(nested)
-		rejected = drawing_depth_rejection(Pdf.prepare(doc, { profile: Archive }), path)
-		rejected_report = drawing_depth_rejection(Pdf.prepare_with_report(doc, { options: { profile: Archive } }), path)
+		rejected = drawing_depth_rejection(Pdf.prepare(doc, { fonts: test_fonts, profile: Archive }), path)
+		rejected_report = drawing_depth_rejection(Pdf.prepare_with_report(doc, { options: { fonts: test_fonts, profile: Archive } }), path)
 		report = Pdf.prepare_with_report(doc, { options: options })?
 		nested_bytes = Pdf.to_bytes_prepared(report.prepared)?
-		flat_bytes = Pdf.to_bytes_with(build(flat), { profile: Archive, budgets: { max_drawing_group_depth: 0 } })?
+		flat_bytes = Pdf.to_bytes_with(build(flat), { fonts: test_fonts, profile: Archive, budgets: { max_drawing_group_depth: 0 } })?
 		$passed = $passed and rejected and rejected_report and nested_bytes == flat_bytes
 	}
 	$passed
@@ -5085,8 +5092,8 @@ form_budget_rejected = |result, feature, path, message_part| match result {
 expect {
 	count = 129
 	doc = form_budget_document(count, False)
-	options = Pdf.Options.{ profile: AccessibleForm, form_budgets: { max_fields: count } }
-	default_rejected = form_budget_rejected(Pdf.prepare(doc, { profile: AccessibleForm }), "form.count", "pages", "128 (form_budgets.max_fields)")
+	options = Pdf.Options.{ fonts: test_fonts, form_font: RocFont.form_sans, profile: AccessibleForm, form_budgets: { max_fields: count } }
+	default_rejected = form_budget_rejected(Pdf.prepare(doc, { fonts: test_fonts, form_font: RocFont.form_sans, profile: AccessibleForm }), "form.count", "pages", "128 (form_budgets.max_fields)")
 	annotations_rejected = form_budget_rejected(Pdf.prepare(doc, { ..options, budgets: { max_annotations: 128 } }), "form.count", "pages", "128 (budgets.max_annotations)")
 	duplicate_rejected = match Pdf.prepare(form_budget_document(count, True), options) {
 		Err(InvalidDocument({ diagnostics: [{ code: DuplicateIdentity, feature: Feature("form.checkbox.duplicate_id"), details: ["pages[16].placements[0].field.id"], .. }], .. })) => True
@@ -5109,9 +5116,42 @@ expect {
 		.place_text_field({ origin: { x: 56, y: 650 }, field: { id, label, width: 1024 } })
 		.finish()
 	doc = Pdf.fixed_document({ pages: [page], language: "en", title: "Field text budgets" })
-	id_rejected = form_budget_rejected(Pdf.prepare(doc, { profile: AccessibleForm }), "form.text.id", "pages[0].placements[0].field.id", "the limit is 64")
-	label_rejected = form_budget_rejected(Pdf.prepare(doc, { profile: AccessibleForm, form_budgets: { max_field_id_bytes: 65 } }), "form.text.label", "pages[0].placements[0].field.label", "the limit is 256")
-	id_rejected and label_rejected and Pdf.prepare(doc, { profile: AccessibleForm, form_budgets: { max_field_id_bytes: 65, max_field_label_bytes: 257 } }).is_ok()
+	id_rejected = form_budget_rejected(Pdf.prepare(doc, { fonts: test_fonts, form_font: RocFont.form_sans, profile: AccessibleForm }), "form.text.id", "pages[0].placements[0].field.id", "the limit is 64")
+	label_rejected = form_budget_rejected(Pdf.prepare(doc, { fonts: test_fonts, form_font: RocFont.form_sans, profile: AccessibleForm, form_budgets: { max_field_id_bytes: 65 } }), "form.text.label", "pages[0].placements[0].field.label", "the limit is 256")
+	id_rejected and label_rejected and Pdf.prepare(doc, { fonts: test_fonts, form_font: RocFont.form_sans, profile: AccessibleForm, form_budgets: { max_field_id_bytes: 65, max_field_label_bytes: 257 } }).is_ok()
+}
+
+font_rejection : Try(a, Pdf.Error) -> { feature : Str, path : Str }
+font_rejection = |result| match result {
+	Err(InvalidDocument({ diagnostics: [{ code: FeatureUnavailable, feature: Feature(feature), details: [path], .. }], .. })) => { feature, path }
+	_ => { feature: "", path: "" }
+}
+
+## An editable field needs a form font, and the font must be upright. A
+## checkbox needs no form font.
+expect {
+	page = Pdf.fixed_page({ width: 595, height: 842 })
+		.place_text_field({ origin: { x: 56, y: 650 }, field: { id: "name", label: "Name", width: 200 } })
+		.finish()
+	doc = Pdf.fixed_document({ pages: [page], language: "en", title: "Form font" })
+	missing = font_rejection(Pdf.prepare(doc, { fonts: test_fonts, profile: AccessibleForm }))
+	slanted = font_rejection(Pdf.prepare(doc, { fonts: test_fonts, form_font: RocFont.inter_italic, profile: AccessibleForm }))
+	checkbox_page = Pdf.fixed_page({ width: 595, height: 842 })
+		.place_checkbox({ origin: { x: 56, y: 650 }, field: { id: "agree", label: "Agree" } })
+		.finish()
+	checkbox = Pdf.prepare(Pdf.fixed_document({ pages: [checkbox_page], language: "en", title: "Form font" }), { fonts: test_fonts, profile: AccessibleForm })
+	missing.feature == "form.text.font" and missing.path != "options.form_font" and slanted == { feature: "form.text.font", path: "options.form_font" } and checkbox.is_ok()
+}
+
+## A document can use only the faces that its options name.
+expect {
+	regular_only : Pdf.FontSource
+	regular_only = Families({ sans: { regular: RocFont.inter_regular } })
+	document_of = |block| Pdf.document({ contents: [block], language: "en", title: "Named faces" })
+	plain = document_of(Pdf.paragraph("Plain"))
+	heading = font_rejection(Pdf.to_bytes(document_of(Pdf.title("Bold")), regular_only))
+	source = font_rejection(Pdf.to_bytes(document_of(Pdf.source_block({ text: "x = 1" })), regular_only))
+	Pdf.to_bytes(plain, regular_only)? == Pdf.to_bytes(plain, test_fonts)? and heading.feature == "text.style_unavailable" and source.feature == "text.style_unavailable"
 }
 
 observe_attachment : KernelEmit.Encoder, List(U8) -> { copied : U64, owned : U64, shared : U64 }
@@ -5145,20 +5185,20 @@ compression_document : Document
 compression_document = Pdf.document({ contents: [Pdf.title("Compression"), Pdf.paragraph("Smaller files or faster generation, with identical content.")], language: "en-AU", title: "Compression" })
 
 fastest_prepared : Try(Pdf.Prepared, Pdf.Error)
-fastest_prepared = Pdf.prepare(compression_document, Pdf.Options.{ compression: Fastest })
+fastest_prepared = Pdf.prepare(compression_document, Pdf.Options.{ fonts: test_fonts, compression: Fastest })
 
 balanced_prepared : Try(Pdf.Prepared, Pdf.Error)
-balanced_prepared = Pdf.prepare(compression_document, Pdf.Options.{ compression: Balanced })
+balanced_prepared = Pdf.prepare(compression_document, Pdf.Options.{ fonts: test_fonts, compression: Balanced })
 
 smallest_prepared : Try(Pdf.Prepared, Pdf.Error)
-smallest_prepared = Pdf.prepare(compression_document, Pdf.Options.{ compression: Smallest })
+smallest_prepared = Pdf.prepare(compression_document, Pdf.Options.{ fonts: test_fonts, compression: Smallest })
 
 default_prepared : Try(Pdf.Prepared, Pdf.Error)
-default_prepared = Pdf.prepare(compression_document, Pdf.Options.default)
+default_prepared = Pdf.prepare(compression_document, Pdf.Options.{ fonts: test_fonts })
 
 compression_agrees : Pdf.Prepared, Pdf.Compression -> Try(Bool, Pdf.Error)
 compression_agrees = |prepared, compression| {
-	options = Pdf.Options.{ compression }
+	options = Pdf.Options.{ fonts: test_fonts, compression }
 	buffered = Pdf.to_bytes_prepared(prepared)?
 	shared = collect_chunks(Pdf.to_chunks_prepared(prepared, ShareUnchangedResources)?)
 	owned = collect_chunks(Pdf.to_chunks_with(compression_document, { ..options, chunk_retention: OwnChunks })?)
@@ -5235,7 +5275,7 @@ expect {
 	navigated = document
 		.with_outline([{ depth: 0, destination: "intro", open: True, title: "Introduction" }])
 		.with_page_labels([{ prefix: "", start_number: 1, start_page: 0, style: DecimalArabic }])
-	bytes = Pdf.to_bytes(navigated)?
+	bytes = Pdf.to_bytes(navigated, test_fonts)?
 
 	bytes.len() > 4717
 }
@@ -5247,7 +5287,7 @@ expect {
 	links.all(
 		|link| {
 			doc = Pdf.document({ contents: [Pdf.section([Pdf.paragraph("Lead"), link])], language: "en", title: "Empty link" })
-			match Pdf.to_bytes(doc) {
+			match Pdf.to_bytes(doc, test_fonts) {
 				Err(InvalidDocument({ diagnostics: [{ code: InvalidRelationship, details: [path], feature: Feature(feature), .. }], .. })) => feature == "semantics.link_text_empty" and path == "contents[0].contents[1]"
 				_ => False
 			}
@@ -5263,7 +5303,7 @@ expect {
 	caption = Pdf.figure({ alt: "Mark", caption: Pdf.caption(token), drawing })
 	rejects = |block, expected| {
 		doc = Pdf.document({ contents: [Pdf.section([Pdf.paragraph("Lead"), block])], language: "en", title: "Unbreakable text" })
-		match Pdf.to_bytes(doc) {
+		match Pdf.to_bytes(doc, test_fonts) {
 			Err(InvalidDocument({ diagnostics: [{ code: LayoutConstraintViolated, details: [path], feature: Feature(feature), .. }], .. })) => feature == "layout.unbreakable_token" and path == expected
 			_ => False
 		}
@@ -5284,7 +5324,7 @@ expect {
 			continuation: Pdf.page_template({}),
 		}),
 	})
-	options = Pdf.Options.{ theme: Theme.{ furniture: Own({ size: 8, leading: 10 }) } }
+	options = Pdf.Options.{ fonts: test_fonts, theme: Theme.{ furniture: Own({ size: 8, leading: 10 }) } }
 	combining = match Pdf.to_bytes_with(document("e\u(0301)"), options) {
 		Err(InvalidDocument({ diagnostics: [{ code: FontCoverageMissing, details: [path], feature: Feature(feature), .. }], .. })) => feature == "text.unsupported_cluster" and path == "templates.first.footer.end[0]"
 		_ => False
@@ -5304,7 +5344,7 @@ expect {
 		language: "en-AU",
 		title: "URI byte preservation",
 	})
-	Pdf.Prepared.(plan) = Pdf.prepare(doc, { profile: Standard })?
+	Pdf.Prepared.(plan) = Pdf.prepare(doc, { fonts: test_fonts, profile: Standard })?
 	objects = Str.from_utf8(KernelEmit.object_text(plan)?)?
 	objects.contains("/A << /S /URI /Type /Action /URI (https://example.org/report\\(v2\\)?file=%2freports&caption=caf%C3%A9&sign=%25#summary) >>")
 }
@@ -5322,9 +5362,9 @@ expect {
 		title: "Chunked navigation",
 		outline: [{ depth: 0, destination: "start", open: True, title: "Start" }],
 	})
-	expected = Pdf.to_bytes(document)?
-	shared = collect_chunks(Pdf.to_chunks(document)?)
-	owned_options = Pdf.Options.{ chunk_retention: OwnChunks }
+	expected = Pdf.to_bytes(document, test_fonts)?
+	shared = collect_chunks(Pdf.to_chunks(document, test_fonts)?)
+	owned_options = Pdf.Options.{ fonts: test_fonts, chunk_retention: OwnChunks }
 	owned = collect_chunks(Pdf.to_chunks_with(document, owned_options)?)
 
 	shared.bytes == expected and owned.bytes == expected
@@ -5339,7 +5379,7 @@ expect {
 		title: "Broken",
 	})
 
-	match Pdf.to_bytes(document) {
+	match Pdf.to_bytes(document, test_fonts) {
 		Err(InvalidNavigation(UnknownDestinationName({ annotation: 0 }))) => True
 		_ => False
 	}
@@ -5372,7 +5412,7 @@ archive_twin_document = {
 }
 
 archive_twin_options : Pdf.Options
-archive_twin_options = Pdf.Options.{ profile: Pdf.Profile.Archive }
+archive_twin_options = Pdf.Options.{ fonts: test_fonts, profile: Pdf.Profile.Archive }
 
 archive_twin_packet : Str -> KernelXmp.Packet
 archive_twin_packet = |title| match KernelMetadata.validate({ created: Omitted, language: "en-AU", modified: Omitted, title }, metadata_limits(Pdf.MetadataBudgets.default)) {
@@ -5404,7 +5444,7 @@ archive_twin_pipeline = {
 			xmp: KernelXmp.Packet.bytes(archive_twin_packet("Archive twins")),
 		},
 	)
-	match KernelFacadePipeline.Plan.build_with_facts(Document.normalize(archive_twin_document), font, archive_twin_options.theme, layout_page_size(A4), standard_font_descriptor, facts, pipeline_limits(Pdf.Options.default)) {
+	match KernelFacadePipeline.Plan.build_with_facts(Document.normalize(archive_twin_document), font, archive_twin_options.theme, layout_page_size(A4), standard_font_descriptor, facts, pipeline_limits(Pdf.Options.{ fonts: test_fonts })) {
 		Ok(pipeline) => KernelFacadePipeline.Plan.output(pipeline)
 		Err(_) => {
 			crash "archive twin pipeline failed"
@@ -5505,7 +5545,7 @@ accessible_twin_lowered = |plan, mutate| {
 ## The lowered checks discriminate atomic mutations from the same accepted
 ## public accessibility plan, independently of archive validation.
 expect {
-	Pdf.Prepared.(plan) = Pdf.prepare(archive_twin_document, { profile: AccessibleArchive })?
+	Pdf.Prepared.(plan) = Pdf.prepare(archive_twin_document, { fonts: test_fonts, profile: AccessibleArchive })?
 	violates = |change, wanted| match accessible_twin_lowered(plan, change) {
 		Err({ requirement, .. }) => requirement == wanted
 		Ok(_) => False
@@ -5614,7 +5654,7 @@ expect {
 	})
 
 	## Inspect the object bodies the object streams carry.
-	bytes = KernelEmit.object_text(build_plan(document, Pdf.Options.default)?)?
+	bytes = KernelEmit.object_text(build_plan(document, Pdf.Options.{ fonts: test_fonts })?)?
 	text = Str.from_utf8_lossy(bytes)
 
 	text.contains("/S /Part ") and text.contains("/S /Sect ") and text.contains("/S /Div ") and text.contains("/S /H1 ") and text.contains("/ViewerPreferences << /DisplayDocTitle true >>")
@@ -5631,15 +5671,15 @@ expect {
 	}
 	deep = Pdf.document({ contents: [Pdf.title("Deep"), $block], language: "en-AU", title: "Deep" })
 	empty = Pdf.document({ contents: [Pdf.paragraph("Lead"), Pdf.section([Pdf.paragraph("Kept"), Pdf.division([])])], language: "en-AU", title: "Empty" })
-	deep_rejected = match Pdf.to_bytes(deep) {
+	deep_rejected = match Pdf.to_bytes(deep, test_fonts) {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, details: [path], feature: Feature(code), stage: AuthoringValidation, .. }], .. })) => code == "semantics.container_depth" and path == "contents[1]${Str.repeat(".contents[0]", 16)}"
 		_ => False
 	}
-	empty_rejected = match Pdf.to_bytes(empty) {
+	empty_rejected = match Pdf.to_bytes(empty, test_fonts) {
 		Err(InvalidDocument({ diagnostics: [{ code: InvalidRelationship, details: [path], feature: Feature(code), .. }], .. })) => code == "semantics.empty_container" and path == "contents[1].contents[1]"
 		_ => False
 	}
-	deep_rejected and empty_rejected and Pdf.prepare(deep, { profile: Standard, budgets: { max_container_depth: 17 } }).is_ok()
+	deep_rejected and empty_rejected and Pdf.prepare(deep, { fonts: test_fonts, profile: Standard, budgets: { max_container_depth: 17 } }).is_ok()
 }
 
 ## Each authored limit accepts its exact boundary and rejects one below it.
@@ -5648,16 +5688,16 @@ expect {
 	container = doc(Pdf.division([Pdf.paragraph("Body")]))
 	inline = doc(Pdf.rich_paragraph([Pdf.strong([Pdf.text("Body")])]))
 	list = doc(Pdf.bullet_list([Pdf.list_item([Pdf.paragraph("Item")])]))
-	rejects = |styled, budgets, feature| match Pdf.to_chunks_with(styled, { profile: Standard, budgets }) {
+	rejects = |styled, budgets, feature| match Pdf.to_chunks_with(styled, { fonts: test_fonts, profile: Standard, budgets }) {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, feature: Feature(actual), message, .. }], .. })) => actual == feature and message.contains("at most 0")
 		_ => False
 	}
 	rejects(container, Pdf.Budgets.{ max_container_depth: 0 }, "semantics.container_depth")
 		and rejects(inline, Pdf.Budgets.{ max_inline_depth: 0 }, "semantics.inline_depth")
 		and rejects(list, Pdf.Budgets.{ max_list_depth: 0 }, "semantics.list_depth")
-		and Pdf.prepare(container, { profile: Standard, budgets: { max_container_depth: 1 } }).is_ok()
-		and Pdf.prepare(inline, { profile: Standard, budgets: { max_inline_depth: 1 } }).is_ok()
-		and Pdf.prepare(list, { profile: Standard, budgets: { max_list_depth: 1 } }).is_ok()
+		and Pdf.prepare(container, { fonts: test_fonts, profile: Standard, budgets: { max_container_depth: 1 } }).is_ok()
+		and Pdf.prepare(inline, { fonts: test_fonts, profile: Standard, budgets: { max_inline_depth: 1 } }).is_ok()
+		and Pdf.prepare(list, { fonts: test_fonts, profile: Standard, budgets: { max_list_depth: 1 } }).is_ok()
 }
 
 ## Override inline and list depth limits independently.
@@ -5674,14 +5714,14 @@ expect {
 	}
 	inline = Pdf.document({ contents: [Pdf.rich_paragraph([$inline])], language: "en-AU", title: "Deep inline" })
 	list = Pdf.document({ contents: [$list], language: "en-AU", title: "Deep list" })
-	rejects = |authored, feature| match Pdf.to_chunks_with(authored, { profile: Standard }) {
+	rejects = |authored, feature| match Pdf.to_chunks_with(authored, { fonts: test_fonts, profile: Standard }) {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, feature: Feature(actual), .. }], .. })) => actual == feature
 		_ => False
 	}
 	rejects(inline, "semantics.inline_depth")
 		and rejects(list, "semantics.list_depth")
-		and Pdf.prepare(inline, { profile: Standard, budgets: { max_inline_depth: 9 } }).is_ok()
-		and Pdf.prepare(list, { profile: Standard, budgets: { max_list_depth: 5 } }).is_ok()
+		and Pdf.prepare(inline, { fonts: test_fonts, profile: Standard, budgets: { max_inline_depth: 9 } }).is_ok()
+		and Pdf.prepare(list, { fonts: test_fonts, profile: Standard, budgets: { max_list_depth: 5 } }).is_ok()
 }
 
 ## Count the document root, 48 Div nodes, and the paragraph. Report
@@ -5696,14 +5736,14 @@ expect {
 	deep = Pdf.document({ contents: [$block], language: "en-AU", title: "Semantic tree depth" })
 	shallow = Pdf.document({ contents: [Pdf.paragraph("Body")], language: "en-AU", title: "Shallow semantic depth" })
 	rejects : Document, Pdf.Budgets, U64 -> Bool
-	rejects = |authored, budgets, attempted| match Pdf.to_chunks_with(authored, { profile: Standard, budgets }) {
+	rejects = |authored, budgets, attempted| match Pdf.to_chunks_with(authored, { fonts: test_fonts, profile: Standard, budgets }) {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, feature: Feature("pipeline.semantics.text_semantics.semantic.limit_exceeded"), message, .. }], .. })) =>
 			message.contains("SemanticDepth") and message.contains("attempted: ${attempted.to_str()}") and message.contains("limit: ${budgets.max_semantic_depth.to_str()}")
 		_ => False
 	}
-	at_bound = Pdf.Options.{ profile: Standard, budgets: { max_container_depth: 48, max_semantic_depth: 50 } }
+	at_bound = Pdf.Options.{ fonts: test_fonts, profile: Standard, budgets: { max_container_depth: 48, max_semantic_depth: 50 } }
 	rejects(shallow, Pdf.Budgets.{ max_semantic_depth: 1 }, 2)
-		and Pdf.prepare(shallow, { profile: Standard, budgets: { max_semantic_depth: 2 } }).is_ok()
+		and Pdf.prepare(shallow, { fonts: test_fonts, profile: Standard, budgets: { max_semantic_depth: 2 } }).is_ok()
 		and rejects(deep, Pdf.Budgets.{ max_container_depth: 48 }, 49)
 		and rejects(deep, Pdf.Budgets.{ max_container_depth: 48, max_semantic_depth: 49 }, 50)
 		and Pdf.prepare_with_report(deep, Pdf.ReportProps.{ options: at_bound }).is_ok()
@@ -5738,7 +5778,7 @@ expect {
 	})
 
 	## Inspect the object bodies the object streams carry.
-	bytes = KernelEmit.object_text(build_plan(document, Pdf.Options.default)?)?
+	bytes = KernelEmit.object_text(build_plan(document, Pdf.Options.{ fonts: test_fonts })?)?
 	text = Str.from_utf8_lossy(bytes)
 
 	text.contains("/S /Sect ") and text.contains("/S /Strong ") and text.contains("/S /Em ") and text.contains("/S /Code ") and text.contains("/S /Quote ") and text.contains("/S /Link ") and text.contains("/Lang (fr)") and text.contains("/E (") and text.contains("/Subtype /Link")
@@ -5753,11 +5793,11 @@ expect {
 		title: "Nested link",
 	})
 	empty = Pdf.document({ contents: [Pdf.rich_paragraph([Pdf.text("Lead "), Pdf.strong([])])], language: "en-AU", title: "Empty inline" })
-	nested_rejected = match Pdf.to_bytes(nested) {
+	nested_rejected = match Pdf.to_bytes(nested, test_fonts) {
 		Err(InvalidDocument({ diagnostics: [{ code: InvalidRelationship, details: [path], feature: Feature(feature), .. }], .. })) => feature == "semantics.nested_link" and path == "contents[1].contents[0].inlines[0].inlines[1]"
 		_ => False
 	}
-	empty_rejected = match Pdf.to_bytes(empty) {
+	empty_rejected = match Pdf.to_bytes(empty, test_fonts) {
 		Err(InvalidDocument({ diagnostics: [{ code: InvalidRelationship, details: [path], feature: Feature(feature), .. }], .. })) => feature == "semantics.inline_empty" and path == "contents[0].inlines[1]"
 		_ => False
 	}
@@ -5790,7 +5830,7 @@ expect {
 	})
 
 	## Inspect the object bodies the object streams carry.
-	bytes = KernelEmit.object_text(build_plan(document, Pdf.Options.default)?)?
+	bytes = KernelEmit.object_text(build_plan(document, Pdf.Options.{ fonts: test_fonts })?)?
 	text = Str.from_utf8_lossy(bytes)
 
 	text.contains("/A << /ListNumbering /Disc /O /List >>") and text.contains("/A << /ListNumbering /LowerRoman /O /List >>") and text.contains("/S /LBody ") and text.contains("/Count 2")
@@ -5798,7 +5838,7 @@ expect {
 
 ## List, break, and keep rejections carry stable codes and authored paths.
 expect {
-	check = |contents, expected_feature, expected_path| match Pdf.to_bytes(Pdf.document({ contents, language: "en-AU", title: "Rejected" })) {
+	check = |contents, expected_feature, expected_path| match Pdf.to_bytes(Pdf.document({ contents, language: "en-AU", title: "Rejected" }), test_fonts) {
 		Err(InvalidDocument({ diagnostics: [{ details: [path, ..], feature: Feature(feature), .. }], .. })) => feature == expected_feature and path == expected_path
 		_ => False
 	}
@@ -5830,7 +5870,7 @@ expect {
 		language: "en-AU",
 		title: "Table",
 	})
-	bytes = KernelEmit.object_text(build_plan(document, Pdf.Options.default)?)?
+	bytes = KernelEmit.object_text(build_plan(document, Pdf.Options.{ fonts: test_fonts })?)?
 	contains = |needle| {
 		pattern = Str.to_utf8(needle)
 		var $index = 0
@@ -5852,7 +5892,7 @@ expect {
 	data = Pdf.cell([Pdf.text("Detail")]).spanning(3)
 	table = Pdf.table({ body_rows: [Pdf.row([data])], caption: Pdf.no_caption, columns: [column, column, column], header_rows: [Pdf.row([header])] })
 	doc = Pdf.document({ contents: [table], language: "en-AU", title: "Wide fixed columns" })
-	match Pdf.to_chunks(doc) {
+	match Pdf.to_chunks(doc, test_fonts) {
 		Err(InvalidDocument({ diagnostics: [{ code: LayoutConstraintViolated, details: ["contents[0]"], feature: Feature("layout.table_width"), message, .. }], .. })) => message.contains("need 27670116110564327.421 pt")
 		_ => False
 	}
@@ -5870,11 +5910,11 @@ expect {
 		header_rows: [header],
 	})
 	doc = Pdf.document({ contents: [table], language: "en-AU", title: "Spanning grid budget" })
-	rejected = match Pdf.to_chunks_with(doc, { budgets: { max_table_grid_work: 11 } }) {
+	rejected = match Pdf.to_chunks_with(doc, { fonts: test_fonts, budgets: { max_table_grid_work: 11 } }) {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, details: ["contents[0]"], feature: Feature("table.grid_limit"), message, .. }], .. })) => message.contains("more than 11 occupied tracks and row tiles")
 		_ => False
 	}
-	rejected and Pdf.to_bytes_with(doc, { budgets: { max_table_grid_work: 12 } })? == Pdf.to_bytes(doc)?
+	rejected and Pdf.to_bytes_with(doc, { fonts: test_fonts, budgets: { max_table_grid_work: 12 } })? == Pdf.to_bytes(doc, test_fonts)?
 }
 
 ## Layered headers use table-local names, resolve to byte IDs in the
@@ -5894,7 +5934,7 @@ expect {
 		language: "en-AU",
 		title: "Revenue",
 	})
-	body = Str.from_utf8_lossy(KernelEmit.object_text(build_plan(document, Pdf.Options.default)?)?)
+	body = Str.from_utf8_lossy(KernelEmit.object_text(build_plan(document, Pdf.Options.{ fonts: test_fonts })?)?)
 	body.contains("/Headers [(c000001)] /O /Table /Scope /Column >> /ID (c000002)")
 		and body.contains("/Headers [(c000002) (c000001)]")
 		and body.contains("/Headers [(c000001) (c000003)]")
@@ -5918,7 +5958,7 @@ expect {
 	prior = table([named_header("other-table"), Pdf.header_cell(Column, text)], [Pdf.cell(text), Pdf.cell(text)])
 	check = |header_cells, body_cells, feature, expected_path, reason| {
 		document = Pdf.document({ contents: [prior, table(header_cells, body_cells)], language: "en-AU", title: "Header keys" })
-		match Pdf.to_bytes(document) {
+		match Pdf.to_bytes(document, test_fonts) {
 			Err(InvalidDocument({ diagnostics: [{ code: InvalidRelationship, details: [actual_path], feature: Feature(actual_feature), message, .. }], .. })) =>
 				actual_path == expected_path and actual_feature == feature and message.contains(reason)
 			_ => False
@@ -5951,21 +5991,21 @@ expect {
 	key = Str.repeat("a", 65)
 	at_default = Str.repeat("a", 64)
 	declared = build(key, key)
-	key_rejected = match Pdf.prepare(declared, {}) {
+	key_rejected = match Pdf.prepare(declared, { fonts: test_fonts }) {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, feature: Feature("table.cell_key_limit"), details: ["contents[0].table.header_rows[0].cells[0]"], message, .. }], .. })) =>
 			message.contains("65 UTF-8 bytes") and message.contains("limit is 64")
 		_ => False
 	}
-	target_rejected = match Pdf.prepare(build("amount", key), {}) {
+	target_rejected = match Pdf.prepare(build("amount", key), { fonts: test_fonts }) {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, feature: Feature("table.header_target_limit"), details: ["contents[0].table.body_rows[0].cells[0]"], .. }], .. })) => True
 		_ => False
 	}
-	bad_grammar = match Pdf.prepare(build("amount", key.concat(" ")), { budgets: { max_table_key_bytes: 66 } }) {
+	bad_grammar = match Pdf.prepare(build("amount", key.concat(" ")), { fonts: test_fonts, budgets: { max_table_key_bytes: 66 } }) {
 		Err(InvalidDocument({ diagnostics: [{ code: InvalidRelationship, feature: Feature("table.header_targets"), .. }], .. })) => True
 		_ => False
 	}
-	default_bytes = Pdf.to_bytes(build(at_default, at_default))?
-	wider_bytes = Pdf.to_bytes_with(declared, { budgets: { max_table_key_bytes: 65 } })?
+	default_bytes = Pdf.to_bytes(build(at_default, at_default), test_fonts)?
+	wider_bytes = Pdf.to_bytes_with(declared, { fonts: test_fonts, budgets: { max_table_key_bytes: 65 } })?
 	key_rejected and target_rejected and bad_grammar and wider_bytes == default_bytes
 }
 
@@ -5975,11 +6015,11 @@ expect {
 	columns = [{ align: Start, width: Content }, { align: Start, width: Share(1) }]
 	header = Pdf.row([Pdf.header_cell(Column, [Pdf.text("A")]), Pdf.header_cell(Column, [Pdf.text("B")])])
 	table = |rows| Pdf.document({ contents: [Pdf.table({ body_rows: rows, caption: Pdf.no_caption, columns, footer_rows: [], header_rows: [header], row_split: KeepRows })], language: "en-AU", title: "Table" })
-	grid = match Pdf.to_bytes(table([Pdf.row([Pdf.cell([Pdf.text("x")])])])) {
+	grid = match Pdf.to_bytes(table([Pdf.row([Pdf.cell([Pdf.text("x")])])]), test_fonts) {
 		Err(InvalidDocument({ diagnostics: [{ code: InvalidRelationship, details: ["contents[0].table.body_rows[0]"], feature: Feature("table.grid_mismatch"), .. }], .. })) => True
 		_ => False
 	}
-	spanned = match Pdf.to_bytes(table([Pdf.row([Pdf.cell([Pdf.text("x")]).row_spanning(2), Pdf.cell([Pdf.text("y")])])])) {
+	spanned = match Pdf.to_bytes(table([Pdf.row([Pdf.cell([Pdf.text("x")]).row_spanning(2), Pdf.cell([Pdf.text("y")])])]), test_fonts) {
 		Err(InvalidDocument({ diagnostics: [{ code: InvalidRelationship, details: ["contents[0].table.body_rows[0].cells[0]"], feature: Feature("table.span_extent"), .. }], .. })) => True
 		_ => False
 	}
@@ -5996,7 +6036,7 @@ expect {
 	table = |header_rows, body_rows, row_split| Pdf.table({ body_rows, caption: Pdf.no_caption, columns, header_rows, row_split })
 	check = |block, expected_feature, expected_path| {
 		doc = Pdf.document({ contents: [block], language: "en-AU", title: "Grid negatives" })
-		match Pdf.to_bytes(doc) {
+		match Pdf.to_bytes(doc, test_fonts) {
 			Err(InvalidDocument({ diagnostics: [{ code: InvalidRelationship, details: [path], feature: Feature(feature), .. }], .. })) =>
 				path == expected_path and feature == expected_feature
 			_ => False
@@ -6022,7 +6062,7 @@ expect {
 	})
 	doc = Pdf.document({ contents: [table], language: "en-AU", title: "Oversize span group" })
 	options : Pdf.Options
-	options = { page_size: Custom({ height: 110, width: 350 }), theme: { page_margin: { top: 20, bottom: 20, left: 20, right: 20 } } }
+	options = { fonts: test_fonts, page_size: Custom({ height: 110, width: 350 }), theme: { page_margin: { top: 20, bottom: 20, left: 20, right: 20 } } }
 	match Pdf.to_bytes_with(doc, options) {
 		Err(InvalidDocument({ diagnostics: [{ code: LayoutConstraintViolated, details: ["contents[0].table.body_rows[0]", "contents[0].table.body_rows[1]"], feature: Feature("layout.oversize_span_group"), .. }], .. })) => True
 		_ => False
@@ -6638,7 +6678,7 @@ expect {
 ## heading instead of an unlocated catch-all.
 expect {
 	document = Pdf.document({ contents: [Pdf.paragraph("Lead"), Pdf.heading(7, "Too deep")], language: "en-AU", title: "Levels" })
-	match Pdf.to_bytes(document) {
+	match Pdf.to_bytes(document, test_fonts) {
 		Err(InvalidDocument({ diagnostics: [{ code: InvalidRelationship, details: ["contents[1]"], feature: Feature("semantics.heading_level"), .. }], .. })) => True
 		_ => False
 	}
@@ -6647,8 +6687,8 @@ expect {
 ## Furniture text shapes in the body face even when the body face is not
 ## the registry's first face.
 expect {
-	first = Font.Registry.empty.register_built_in(Font.ValidationLimits.default)?
-	second = first.registry.register_built_in(Font.ValidationLimits.default)?
+	first = Font.Registry.empty.register_asset(RocFont.inter_regular, { provision: BuiltIn, scripts: ["Latn"] })?
+	second = first.registry.register_asset(RocFont.inter_regular, { provision: BuiltIn, scripts: ["Latn"] })?
 	options = Pdf.Options.{ theme: Theme.{ face: second.face }, fonts: Registered(second.registry) }
 	footer = Pdf.region({ center: [], end: [Pdf.furniture_text([Pdf.text("Page "), Pdf.page_number(Decimal)])], height: Layout.Unit.points(16), start: [] })
 	document = Pdf.document({
@@ -6678,7 +6718,7 @@ expect {
 
 ## A failed document renders its diagnostics readably through Str.inspect.
 expect {
-	result = Pdf.to_bytes(Pdf.document({ contents: [Pdf.section([])], language: "en-AU", title: "Empty" }))
+	result = Pdf.to_bytes(Pdf.document({ contents: [Pdf.section([])], language: "en-AU", title: "Empty" }), test_fonts)
 	match result {
 		Err(error) => Str.inspect(error).starts_with("Pdf.Error.InvalidDocument (1 diagnostic):\n  semantics.empty_container at contents[0]: ")
 		Ok(_) => False
@@ -6689,31 +6729,31 @@ expect {
 ## in both ordinary preparation and preparation with a report.
 expect {
 	doc = page_label_test_document(DecimalArabic, "P", 1, 60)
-	items = match Pdf.prepare(doc, { artifact_text_budgets: { max_furniture_items: 1 } }) {
+	items = match Pdf.prepare(doc, { fonts: test_fonts, artifact_text_budgets: { max_furniture_items: 1 } }) {
 		Err(error) => Str.inspect(error) == Str.inspect(stage_error(Furniture(LimitExceeded({ attempted: 2, dimension: Items, limit: 1 }))))
 		_ => False
 	}
-	resolved = match Pdf.prepare(doc, { artifact_text_budgets: { max_source_inputs: 0 } }) {
+	resolved = match Pdf.prepare(doc, { fonts: test_fonts, artifact_text_budgets: { max_source_inputs: 0 } }) {
 		Err(error) => Str.inspect(error) == Str.inspect(stage_error(Furniture(LimitExceeded({ attempted: 1, dimension: Inputs, limit: 0 }))))
 		_ => False
 	}
-	pieces = match Pdf.prepare(doc, { artifact_text_budgets: { max_furniture_pieces: 0 } }) {
+	pieces = match Pdf.prepare(doc, { fonts: test_fonts, artifact_text_budgets: { max_furniture_pieces: 0 } }) {
 		Err(error) => Str.inspect(error) == Str.inspect(stage_error(Furniture(LimitExceeded({ attempted: 1, dimension: Pieces, limit: 0 }))))
 		_ => False
 	}
-	options = Pdf.Options.{ artifact_text_budgets: { max_attached_sources: 1 } }
+	options = Pdf.Options.{ fonts: test_fonts, artifact_text_budgets: { max_attached_sources: 1 } }
 	attached = match Pdf.prepare_with_report(doc, Pdf.ReportProps.{ options }) {
 		Err(error) => Str.inspect(error) == Str.inspect(stage_error(Fragments(TextSemantics(LimitExceeded({ attempted: 2, dimension: TextSources, limit: 1 })))))
 		_ => False
 	}
-	exact = Pdf.to_bytes_with(doc, { artifact_text_budgets: { max_attached_sources: 2, max_attached_source_units: 6, max_page_label_bytes: 2, max_source_inputs: 1, max_furniture_pieces: 1 } })?
-	items and resolved and pieces and attached and exact == Pdf.to_bytes(doc)?
+	exact = Pdf.to_bytes_with(doc, { fonts: test_fonts, artifact_text_budgets: { max_attached_sources: 2, max_attached_source_units: 6, max_page_label_bytes: 2, max_source_inputs: 1, max_furniture_pieces: 1 } })?
+	items and resolved and pieces and attached and exact == Pdf.to_bytes(doc, test_fonts)?
 }
 
 ## Report the configured page label limit before emitting bytes.
 expect {
 	doc = page_label_test_document(DecimalArabic, "P", 1, 60)
-	match Pdf.to_chunks_with(doc, { artifact_text_budgets: { max_page_label_bytes: 1 } }) {
+	match Pdf.to_chunks_with(doc, { fonts: test_fonts, artifact_text_budgets: { max_page_label_bytes: 1 } }) {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, feature: Feature("layout.page_label_text"), message, .. }], .. })) => message == "The visible page label on page 1 needs 2 UTF-8 bytes. The configured limit is 1. No PDF bytes were emitted."
 		_ => False
 	}
@@ -6724,11 +6764,11 @@ expect {
 	black = Color.srgb8({ blue: 0, green: 0, red: 0 })
 	drawing = Scene.Drawing.empty.rectangle({ bounds: Layout.rect({ x: 0, y: 0, width: 60, height: 30 }), color: black }).text({ align: Start, color: black, origin: Layout.point({ x: 4, y: 8 }), size: 8, text: "Mark" })
 	doc = Pdf.document({ contents: [Pdf.figure({ drawing, alt: "A labelled mark", caption: Pdf.no_caption })], language: "en-AU", title: "Drawing label budget" })
-	rejected = match Pdf.to_chunks_with(doc, { artifact_text_budgets: { max_drawing_labels: 0 } }) {
+	rejected = match Pdf.to_chunks_with(doc, { fonts: test_fonts, artifact_text_budgets: { max_drawing_labels: 0 } }) {
 		Err(error) => Str.inspect(error) == Str.inspect(stage_error(Labels(LimitExceeded({ attempted: 1, limit: 0 }))))
 		_ => False
 	}
-	rejected and Pdf.to_bytes_with(doc, { artifact_text_budgets: { max_drawing_labels: 1 } })? == Pdf.to_bytes(doc)?
+	rejected and Pdf.to_bytes_with(doc, { fonts: test_fonts, artifact_text_budgets: { max_drawing_labels: 1 } })? == Pdf.to_bytes(doc, test_fonts)?
 }
 
 source_at : List(Document.NormalizedSource), U64 -> Document.NormalizedSource
@@ -6759,11 +6799,11 @@ expect {
 	label = { prefix: "", start_page: 0, style: DecimalArabic, start_number: U64.highest }
 	limit = I64.highest.to_u64_wrap()
 	invalid = doc.with_page_labels([label])
-	rejected = match Pdf.to_bytes_with(invalid, { profile: Standard }) {
+	rejected = match Pdf.to_bytes_with(invalid, { fonts: test_fonts, profile: Standard }) {
 		Err(InvalidNavigation(LabelStartNumberOutOfRange({ attempted, limit: reported, range: 0 }))) => attempted == U64.highest and reported == limit
 		_ => False
 	}
-	Pdf.Prepared.(plan) = Pdf.prepare(doc.with_page_labels([{ ..label, start_number: limit }]), { profile: Standard })?
+	Pdf.Prepared.(plan) = Pdf.prepare(doc.with_page_labels([{ ..label, start_number: limit }]), { fonts: test_fonts, profile: Standard })?
 	store = KernelSeal.Plan.store(KernelStructure.Plan.sealed(plan))
 	starts = store.dictionary_entries.keep_if(
 		|entry| {
@@ -6786,7 +6826,7 @@ expect {
 		page_labels: [{ prefix, start_page: 0, style: DecimalArabic, start_number: 1 }],
 		title: "Plain page label",
 	})
-	match Pdf.to_bytes_with(doc, { profile: Standard }) {
+	match Pdf.to_bytes_with(doc, { fonts: test_fonts, profile: Standard }) {
 		Err(InvalidDocument({ diagnostics: [{ code: FeatureUnavailable, feature: Feature(feature), message, .. }], .. })) =>
 			feature.ends_with(".lexical.text_string_language_escape") and message.contains("U+001B") and message.contains("byte: 1")
 		_ => False
@@ -6795,26 +6835,26 @@ expect {
 
 ## An intentionally unnumbered empty PDF label produces no artifact text
 ## source or glyph; its reserved furniture width is still checked.
-expect match Pdf.to_bytes(page_label_test_document(NoNumber, "", 1, 40)) {
+expect match Pdf.to_bytes(page_label_test_document(NoNumber, "", 1, 40), test_fonts) {
 	Ok(bytes) => !bytes.is_empty()
 	Err(_) => False
 }
 
 ## Report a page label that exceeds its reserved width.
-expect match Pdf.to_bytes(page_label_test_document(LettersUpper, "A-", 27, 1)) {
+expect match Pdf.to_bytes(page_label_test_document(LettersUpper, "A-", 27, 1), test_fonts) {
 	Err(InvalidDocument({ diagnostics: [{ feature: Feature("layout.field_overflow"), .. }], .. })) => True
 	_ => False
 }
 
 ## /St can be large even though its visible alphabetic expansion is huge.
 ## The formatter rejects its byte budget before allocating that expansion.
-expect match Pdf.to_bytes(page_label_test_document(LettersUpper, "", I64.highest.to_u64_wrap(), 40)) {
+expect match Pdf.to_bytes(page_label_test_document(LettersUpper, "", I64.highest.to_u64_wrap(), 40), test_fonts) {
 	Err(InvalidDocument({ diagnostics: [{ feature: Feature("layout.page_label_text"), .. }], .. })) => True
 	_ => False
 }
 
 ## Reject a generated reference in an unsupported position.
-expect match Pdf.to_bytes(Pdf.document({ contents: [Pdf.rich_paragraph([Pdf.page_label])], language: "en-AU", title: "Furniture-only page label" })) {
+expect match Pdf.to_bytes(Pdf.document({ contents: [Pdf.rich_paragraph([Pdf.page_label])], language: "en-AU", title: "Furniture-only page label" }), test_fonts) {
 	Err(InvalidDocument({ diagnostics: [{ feature: Feature("document.generated_reference"), .. }], .. })) => True
 	_ => False
 }
@@ -6836,15 +6876,15 @@ expect {
 	}
 	fixed = Pdf.page_reference({ destination: "target", width: 32 })
 	flow = Pdf.flow_page_reference({ destination: "target" })
-	Pdf.to_bytes(make(fixed, 0))? == Pdf.to_bytes(make(fixed, 32))?
-		and Pdf.to_bytes(make(flow, 0))? == Pdf.to_bytes(make(flow, 32))?
+	Pdf.to_bytes(make(fixed, 0), test_fonts)? == Pdf.to_bytes(make(fixed, 32), test_fonts)?
+		and Pdf.to_bytes(make(flow, 0), test_fonts)? == Pdf.to_bytes(make(flow, 32), test_fonts)?
 }
 
 ## Fixed-width body references resolve from the same committed destination
 ## pages used by navigation, and expose located preparation facts.
 expect {
 	doc = Pdf.document({ title: "Public destination references", language: "en", page_labels: [{ prefix: "P-", start_number: 1, start_page: 0, style: DecimalArabic }], contents: [Pdf.rich_paragraph([Pdf.text("Target page "), Pdf.page_reference({ destination: "target", width: 36, numbering: PageLabel })]), Pdf.page_break, Pdf.destination_heading({ name: "target", level: 1, text: "Target" })] })
-	match Pdf.prepare_with_report(doc, {}) {
+	match Pdf.prepare_with_report(doc, { options: { fonts: test_fonts } }) {
 		Ok(value) => value.report.facts.outcomes.any(
 			|outcome| match outcome {
 				PageReferenceResolved({ page: 2, value: "P-2", destination: "target", path: "contents[0].inlines[1]" }) => True
@@ -6859,7 +6899,7 @@ expect {
 ## atomically at the authored reference inline.
 expect {
 	make = |name, width| Pdf.document({ title: "Rejected references", language: "en", contents: [Pdf.rich_paragraph([Pdf.text("See "), Pdf.page_reference({ destination: name, width })]), Pdf.destination_heading({ name: "target", level: 1, text: "Target" })] })
-	check = |doc, code| match Pdf.to_bytes(doc) {
+	check = |doc, code| match Pdf.to_bytes(doc, test_fonts) {
 		Err(InvalidDocument(batch)) => batch.diagnostics.any(|diagnostic| diagnostic.feature == Feature(code) and diagnostic.details == ["contents[0].inlines[1]"])
 		_ => False
 	}
@@ -6871,13 +6911,13 @@ expect {
 expect {
 	document_with_language = |tag| Pdf.document({ title: "Inline language", language: "en", contents: [Pdf.rich_paragraph([Pdf.in_language(tag, [Pdf.text("Language")])])] })
 	rejected = ["en-12", "en-a", ""].all(
-		|tag| match Pdf.to_bytes(document_with_language(tag)) {
+		|tag| match Pdf.to_bytes(document_with_language(tag), test_fonts) {
 			Err(InvalidDocument({ diagnostics: [{ code: InvalidLanguage, feature: Feature("semantics.language_tag"), details: ["contents[0].inlines[0]"], .. }], .. })) => True
 			_ => False
 		},
 	)
 	accepted = ["I-klingon", "en-0-12", "de-DE-x-phonebk"].all(
-		|tag| match Pdf.to_bytes(document_with_language(tag)) {
+		|tag| match Pdf.to_bytes(document_with_language(tag), test_fonts) {
 			Ok(bytes) => !bytes.is_empty()
 			Err(_) => False
 		},
@@ -6935,12 +6975,12 @@ expect {
 ## Combined-profile review obligations are included in the preparation budget.
 ## A report with enough room for the Archive entries alone fails atomically.
 expect {
-	archive = Pdf.prepare_with_report(archive_twin_document, { options: { profile: Archive } })?
-	combined = Pdf.prepare_with_report(archive_twin_document, { options: { profile: AccessibleArchive } })?
+	archive = Pdf.prepare_with_report(archive_twin_document, { options: { fonts: test_fonts, profile: Archive } })?
+	combined = Pdf.prepare_with_report(archive_twin_document, { options: { fonts: test_fonts, profile: AccessibleArchive } })?
 	report = combined.report
 	facts = archive.report.facts
 	archive_entries = facts.alternatives.len() + facts.blocks.len() + facts.coverage.len() + facts.outcomes.len() + facts.pages.len() + archive.report.obligations.len()
-	over_budget = match Pdf.prepare_with_report(archive_twin_document, { options: { profile: AccessibleArchive }, budget: { max_entries: archive_entries } }) {
+	over_budget = match Pdf.prepare_with_report(archive_twin_document, { options: { fonts: test_fonts, profile: AccessibleArchive }, budget: { max_entries: archive_entries } }) {
 		Err(InvalidDocument({ diagnostics: [{ feature: Feature("report.budget_exceeded"), .. }], .. })) => True
 		_ => False
 	}
@@ -6965,30 +7005,30 @@ fixed_report_document = |tag| {
 ## Preserve prepared output when increasing the page budget.
 expect {
 	doc = Pdf.document({ contents: [Pdf.paragraph("First page"), Pdf.page_break, Pdf.paragraph("Second page")], language: "en-AU", title: "Page budget" })
-	rejected = match Pdf.to_chunks_with(doc, { max_pages: 1 }) {
+	rejected = match Pdf.to_chunks_with(doc, { fonts: test_fonts, max_pages: 1 }) {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, feature: Feature("document.content_limit"), message, .. }], .. })) => message == "Layout reached page 2. The configured page limit is 1. No PDF bytes were emitted."
 		_ => False
 	}
-	accepted = Pdf.prepare_with_report(doc, { options: { max_pages: 2 } })?
-	expanded = Pdf.to_bytes_with(doc, { max_pages: U64.highest })?
-	default = Pdf.to_bytes(doc)?
-	rejected and Pdf.Options.default.max_pages == 1024 and Pdf.to_bytes_prepared(accepted.prepared)? == default and expanded == default
+	accepted = Pdf.prepare_with_report(doc, { options: { fonts: test_fonts, max_pages: 2 } })?
+	expanded = Pdf.to_bytes_with(doc, { fonts: test_fonts, max_pages: U64.highest })?
+	default = Pdf.to_bytes(doc, test_fonts)?
+	rejected and Pdf.Options.{ fonts: test_fonts }.max_pages == 1024 and Pdf.to_bytes_prepared(accepted.prepared)? == default and expanded == default
 }
 
 ## Apply the page limit to explicitly placed pages.
 expect {
 	doc = fixed_report_document("fr")
-	rejected = match Pdf.prepare_with_report(doc, { options: { max_pages: 1 } }) {
+	rejected = match Pdf.prepare_with_report(doc, { options: { fonts: test_fonts, max_pages: 1 } }) {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, feature: Feature("layout.fixed.budget"), .. }], .. })) => True
 		_ => False
 	}
-	rejected and Pdf.to_bytes_with(doc, { max_pages: 2 })? == Pdf.to_bytes(doc)?
+	rejected and Pdf.to_bytes_with(doc, { fonts: test_fonts, max_pages: 2 })? == Pdf.to_bytes(doc, test_fonts)?
 }
 
 ## Reject an invalid page budget before returning a chunk encoder.
 expect {
 	doc = fixed_report_document("fr")
-	match Pdf.to_chunks_with(doc, { max_pages: 0 }) {
+	match Pdf.to_chunks_with(doc, { fonts: test_fonts, max_pages: 0 }) {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, feature: Feature("options.page_budget"), details: ["options.max_pages"], .. }], .. })) => True
 		_ => False
 	}
@@ -7003,11 +7043,11 @@ expect {
 		language: "en-AU",
 		title: "Column page budget",
 	})
-	rejected = match Pdf.to_chunks_with(doc, { max_pages: 1 }) {
+	rejected = match Pdf.to_chunks_with(doc, { fonts: test_fonts, max_pages: 1 }) {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, feature: Feature("layout.columns.budget"), .. }], .. })) => True
 		_ => False
 	}
-	rejected and Pdf.to_bytes_with(doc, { max_pages: 16 })? == Pdf.to_bytes(doc)?
+	rejected and Pdf.to_bytes_with(doc, { fonts: test_fonts, max_pages: 16 })? == Pdf.to_bytes(doc, test_fonts)?
 }
 
 ## The same fixed plan emits through buffered, chunked and reporting calls.
@@ -7015,9 +7055,9 @@ expect {
 ## reverse order and the second page has different dimensions.
 expect {
 	doc = fixed_report_document("fr")
-	options = Pdf.Options.default
-	buffered = Pdf.to_bytes(doc)?
-	chunked = collect_chunks(Pdf.to_chunks(doc)?)
+	options = Pdf.Options.{ fonts: test_fonts }
+	buffered = Pdf.to_bytes(doc, test_fonts)?
+	chunked = collect_chunks(Pdf.to_chunks(doc, test_fonts)?)
 	reported = Pdf.prepare_with_report(doc, { options: options })?
 	reported_bytes = Pdf.to_bytes_prepared(reported.prepared)?
 	facts = reported.report.facts
@@ -7039,12 +7079,12 @@ expect {
 ## Locate an unspecified fixed-page language across all delivery paths.
 expect {
 	doc = fixed_report_document("und")
-	options = Pdf.Options.default
+	options = Pdf.Options.{ fonts: test_fonts }
 	has_fixed_language_error = |result| match result {
 		Err(InvalidDocument({ diagnostics: [{ code: ProfileRequirementViolated, feature: Feature("profile.accessible_archive.language"), details: ["pages[1].placements[0].inlines[0]"], .. }], .. })) => True
 		_ => False
 	}
-	has_fixed_language_error(Pdf.to_bytes(doc))
+	has_fixed_language_error(Pdf.to_bytes(doc, test_fonts))
 		and has_fixed_language_error(Pdf.to_chunks_with(doc, options))
 		and has_fixed_language_error(Pdf.prepare_with_report(doc, { options: options }))
 }
@@ -7059,7 +7099,7 @@ expect {
 	[9, 0].all(
 		|leading| {
 			options : Pdf.Options
-			options = { theme: { body: { size: 11, leading } } }
+			options = { fonts: test_fonts, theme: { body: { size: 11, leading } } }
 			has_fixed_style_error(Pdf.to_bytes_with(doc, options))
 				and has_fixed_style_error(Pdf.to_chunks_with(doc, options))
 				and has_fixed_style_error(Pdf.prepare_with_report(doc, { options: options }))
@@ -7084,8 +7124,8 @@ expect {
 			Pdf.destination_heading({ name: "excluded", level: 2, text: "Other checks" }),
 		],
 	})
-	{ prepared, report } = Pdf.prepare_with_report(doc, {})?
-	Pdf.to_bytes_prepared(prepared)? == Pdf.to_bytes(doc)? and
+	{ prepared, report } = Pdf.prepare_with_report(doc, { options: { fonts: test_fonts } })?
+	Pdf.to_bytes_prepared(prepared)? == Pdf.to_bytes(doc, test_fonts)? and
 		report.facts.blocks.map(|block| block.path) == [
 			"contents[0].entries[0]",
 			"contents[0].entries[1]",
@@ -7111,7 +7151,7 @@ expect {
 		Err(InvalidDocument({ diagnostics: [{ feature: Feature("document.generated_contents"), details: ["contents[0].scope"], .. }], .. })) => True
 		_ => False
 	}
-	rejects(Pdf.to_bytes(doc)) and rejects(Pdf.to_chunks(doc))
+	rejects(Pdf.to_bytes(doc, test_fonts)) and rejects(Pdf.to_chunks(doc, test_fonts))
 }
 
 ## The effective URI byte budget reaches block links, rich prose, table cells
@@ -7121,7 +7161,7 @@ expect {
 	at_limit = "${prefix}${Str.repeat("x", 2048 - prefix.count_utf8_bytes())}"
 	over_limit = "${at_limit}y"
 	block_doc = |uri| Pdf.document({ contents: [Pdf.link({ text: "Site", uri })], language: "en", title: "URI boundary" })
-	block_rejected = match Pdf.prepare(block_doc(over_limit), { profile: Standard }) {
+	block_rejected = match Pdf.prepare(block_doc(over_limit), { fonts: test_fonts, profile: Standard }) {
 		Err(InvalidNavigation(UriTooLong({ annotation: 0, attempted: 2049, limit: 2048 }))) => True
 		_ => False
 	}
@@ -7135,7 +7175,7 @@ expect {
 	})
 	referring = Pdf.rich_paragraph([link, Pdf.text(" on page "), Pdf.page_reference({ destination: "end", width: 48 })])
 	ref_doc = [referring, Pdf.destination_paragraph({ name: "end", text: "Anchor" })]
-	adjusted = Pdf.Options.{ profile: Standard, budgets: { max_uri_bytes: 2049 } }
+	adjusted = Pdf.Options.{ fonts: test_fonts, profile: Standard, budgets: { max_uri_bytes: 2049 } }
 	emits_uri = |doc| {
 		Pdf.Prepared.(plan) = Pdf.prepare(doc, adjusted)?
 		objects = Str.from_utf8(KernelEmit.object_text(plan).map_err(|_| InternalGenerationFailure)?).map_err(|_| InternalGenerationFailure)?
@@ -7143,20 +7183,20 @@ expect {
 	}
 	rich_boundary = |contents| {
 		doc = Pdf.document({ contents, language: "en", title: "URI budget" })
-		rejected = match Pdf.prepare(doc, { profile: Standard }) {
+		rejected = match Pdf.prepare(doc, { fonts: test_fonts, profile: Standard }) {
 			Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, feature: Feature("semantics.link_uri"), details: [path], .. }], .. })) => path.ends_with(".inlines[0]")
 			_ => False
 		}
 		Ok(rejected and emits_uri(doc)?)
 	}
 	short = Pdf.document({ contents: [Pdf.rich_paragraph([Pdf.inline_link([Pdf.text("Site")], prefix)])], language: "en", title: "Lower URI budget" })
-	inline_lowered = match Pdf.prepare(short, { profile: Standard, budgets: { max_uri_bytes: prefix.count_utf8_bytes() - 1 } }) {
+	inline_lowered = match Pdf.prepare(short, { fonts: test_fonts, profile: Standard, budgets: { max_uri_bytes: prefix.count_utf8_bytes() - 1 } }) {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, feature: Feature("semantics.link_uri"), details: ["contents[0].inlines[0]"], .. }], .. })) => True
 		_ => False
 	}
 	block_rejected
 		and inline_lowered
-		and Pdf.prepare(block_doc(at_limit), { profile: Standard }).is_ok()
+		and Pdf.prepare(block_doc(at_limit), { fonts: test_fonts, profile: Standard }).is_ok()
 		and emits_uri(block_doc(over_limit))?
 		and rich_boundary([rich])?
 		and rich_boundary([table])?
@@ -7180,30 +7220,30 @@ expect {
 		$depth = $depth + 1
 	}
 	deep = base.with_outline($entries)
-	name_rejected = match Pdf.prepare(named, { profile: Standard }) {
+	name_rejected = match Pdf.prepare(named, { fonts: test_fonts, profile: Standard }) {
 		Err(InvalidNavigation(DestinationNameTooLong({ attempted: 129, destination: 0, limit: 128 }))) => True
 		_ => False
 	}
-	title_rejected = match Pdf.prepare(outlined, { profile: Standard }) {
+	title_rejected = match Pdf.prepare(outlined, { fonts: test_fonts, profile: Standard }) {
 		Err(InvalidNavigation(OutlineTitleTooLong({ attempted: 1025, entry: 0, limit: 1024 }))) => True
 		_ => False
 	}
-	label_rejected = match Pdf.prepare(labelled, { profile: Standard }) {
+	label_rejected = match Pdf.prepare(labelled, { fonts: test_fonts, profile: Standard }) {
 		Err(InvalidNavigation(LabelPrefixTooLong({ attempted: 65, range: 0, limit: 64 }))) => True
 		_ => False
 	}
-	depth_rejected = match Pdf.prepare(deep, { profile: Standard }) {
+	depth_rejected = match Pdf.prepare(deep, { fonts: test_fonts, profile: Standard }) {
 		Err(InvalidNavigation(OutlineDepthLimitExceeded({ attempted: 32, entry: 32, limit: 32 }))) => True
 		_ => False
 	}
-	Pdf.Prepared.(name_plan) = Pdf.prepare(named, { profile: Standard, budgets: { max_destination_name_bytes: 129 } })?
-	Pdf.Prepared.(outline_plan) = Pdf.prepare(outlined, { profile: Standard, budgets: { max_outline_title_bytes: 1025 } })?
-	Pdf.Prepared.(label_plan) = Pdf.prepare(labelled, { profile: Standard, budgets: { max_page_label_prefix_bytes: 65 } })?
+	Pdf.Prepared.(name_plan) = Pdf.prepare(named, { fonts: test_fonts, profile: Standard, budgets: { max_destination_name_bytes: 129 } })?
+	Pdf.Prepared.(outline_plan) = Pdf.prepare(outlined, { fonts: test_fonts, profile: Standard, budgets: { max_outline_title_bytes: 1025 } })?
+	Pdf.Prepared.(label_plan) = Pdf.prepare(labelled, { fonts: test_fonts, profile: Standard, budgets: { max_page_label_prefix_bytes: 65 } })?
 	name_objects = Str.from_utf8(KernelEmit.object_text(name_plan)?)?
 	outline_objects = Str.from_utf8(KernelEmit.object_text(outline_plan)?)?
 	label_objects = Str.from_utf8(KernelEmit.object_text(label_plan)?)?
 	name_rejected and title_rejected and label_rejected and depth_rejected
-		and Pdf.prepare(deep, { profile: Standard, budgets: { max_outline_depth: 33 } }).is_ok()
+		and Pdf.prepare(deep, { fonts: test_fonts, profile: Standard, budgets: { max_outline_depth: 33 } }).is_ok()
 		and name_objects.contains(key)
 		and outline_objects.contains("/Title (${title}")
 		and label_objects.contains("/P (${prefix}")
@@ -7219,20 +7259,20 @@ expect {
 	})
 	key = Str.repeat("r", 129)
 	doc = build(key, key, [])
-	entry_rejected = match Pdf.prepare(doc, {}) {
+	entry_rejected = match Pdf.prepare(doc, { fonts: test_fonts }) {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, feature: Feature("bibliography.target_limit"), details: ["contents[1].entries[0]"], message, .. }], .. })) =>
 			message.contains("129 UTF-8 bytes") and message.contains("limit is 64")
 		_ => False
 	}
-	citation_rejected = match Pdf.prepare(build("short", key, []), {}) {
+	citation_rejected = match Pdf.prepare(build("short", key, []), { fonts: test_fonts }) {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, feature: Feature("bibliography.target_limit"), details: ["contents[0].inlines[0]"], .. }], .. })) => True
 		_ => False
 	}
-	navigation_rejected = match Pdf.prepare(doc, { budgets: { max_bibliography_target_bytes: 129 } }) {
+	navigation_rejected = match Pdf.prepare(doc, { fonts: test_fonts, budgets: { max_bibliography_target_bytes: 129 } }) {
 		Err(InvalidNavigation(DestinationNameTooLong({ attempted: 129, limit: 128, .. }))) => True
 		_ => False
 	}
-	options = Pdf.Options.{ budgets: { max_bibliography_target_bytes: 129, max_destination_name_bytes: 129 } }
+	options = Pdf.Options.{ fonts: test_fonts, budgets: { max_bibliography_target_bytes: 129, max_destination_name_bytes: 129 } }
 	collision = build(key, key, [Pdf.destination_paragraph({ name: key, text: "Existing target" })])
 	collision_rejected = match Pdf.prepare(collision, options) {
 		Err(InvalidDocument({ diagnostics: [{ code: InvalidRelationship, feature: Feature("bibliography.entry"), details: ["contents[1].entries[0]"], .. }], .. })) => True
@@ -7250,19 +7290,19 @@ expect {
 	base = Pdf.document({ contents: [], language: "en", title: "Blank navigation" })
 	labelled = base.with_page_labels([{ prefix: "A-", start_number: 7, start_page: 0, style: DecimalArabic }])
 	outlined = base.with_outline([{ depth: 0, destination: "missing", title: "Outline", open: True }])
-	ranges_rejected = match Pdf.prepare(labelled, { profile: Standard, budgets: { max_page_label_ranges: 0 } }) {
+	ranges_rejected = match Pdf.prepare(labelled, { fonts: test_fonts, profile: Standard, budgets: { max_page_label_ranges: 0 } }) {
 		Err(InvalidNavigation(LabelLimitExceeded({ attempted: 1, limit: 0 }))) => True
 		_ => False
 	}
-	prefix_rejected = match Pdf.prepare_with_report(labelled, { options: { profile: Archive, budgets: { max_page_label_prefix_bytes: 1 } } }) {
+	prefix_rejected = match Pdf.prepare_with_report(labelled, { options: { fonts: test_fonts, profile: Archive, budgets: { max_page_label_prefix_bytes: 1 } } }) {
 		Err(InvalidNavigation(LabelPrefixTooLong({ attempted: 2, limit: 1, range: 0 }))) => True
 		_ => False
 	}
-	outline_rejected = match Pdf.prepare_with_report(outlined, { options: { profile: Archive } }) {
+	outline_rejected = match Pdf.prepare_with_report(outlined, { options: { fonts: test_fonts, profile: Archive } }) {
 		Err(InvalidDocument({ diagnostics: [{ code: FeatureUnavailable, feature: Feature("document.blank_navigation"), details: ["outline"], .. }], .. })) => True
 		_ => False
 	}
-	options = Pdf.Options.{ profile: Archive, budgets: { max_page_label_prefix_bytes: 2 } }
+	options = Pdf.Options.{ fonts: test_fonts, profile: Archive, budgets: { max_page_label_prefix_bytes: 2 } }
 	prepared = Pdf.prepare(labelled, options)?
 	reported = Pdf.prepare_with_report(
 		labelled,
@@ -7288,11 +7328,11 @@ expect {
 		page_labels: [{ prefix, start_number: 1, start_page: 0, style: NoNumber }],
 		title: "Visible reference budget",
 	})
-	rejected = match Pdf.prepare(doc, { profile: Standard, budgets: { max_page_label_prefix_bytes: 129 } }) {
+	rejected = match Pdf.prepare(doc, { fonts: test_fonts, profile: Standard, budgets: { max_page_label_prefix_bytes: 129 } }) {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, feature: Feature("layout.reference_label"), .. }], .. })) => True
 		_ => False
 	}
-	options = Pdf.Options.{ profile: Standard, budgets: { max_page_label_prefix_bytes: 129, max_reference_page_label_bytes: 129 } }
+	options = Pdf.Options.{ fonts: test_fonts, profile: Standard, budgets: { max_page_label_prefix_bytes: 129, max_reference_page_label_bytes: 129 } }
 	rejected and Pdf.prepare_with_report(
 		doc,
 		{ options: options },
@@ -7312,14 +7352,14 @@ expect {
 	})
 	flow = build(Pdf.flow_page_reference({ destination: "end" }))
 	fixed = build(Pdf.page_reference({ destination: "end", width: 24 }))
-	budget_error = |budgets, message| match Pdf.prepare(flow, { profile: Standard, budgets }) {
+	budget_error = |budgets, message| match Pdf.prepare(flow, { fonts: test_fonts, profile: Standard, budgets }) {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, feature: Feature("layout.reference_stabilization_budget"), details: ["contents[0].inlines[1]"], message: text, .. }], .. })) => text.contains(message)
 		_ => False
 	}
-	default_bytes = Pdf.to_bytes_with(flow, { profile: Standard })?
-	widened = Pdf.to_bytes_with(flow, { profile: Standard, budgets: { max_flow_reference_passes: 20, max_flow_reference_state_units: U64.highest, max_flow_reference_layout_work: U64.highest } })?
-	fixed_bytes = Pdf.to_bytes_with(fixed, { profile: Standard })?
-	no_flow_budget = Pdf.to_bytes_with(fixed, { profile: Standard, budgets: { max_flow_reference_passes: 0, max_flow_reference_state_units: 0, max_flow_reference_layout_work: 0 } })?
+	default_bytes = Pdf.to_bytes_with(flow, { fonts: test_fonts, profile: Standard })?
+	widened = Pdf.to_bytes_with(flow, { fonts: test_fonts, profile: Standard, budgets: { max_flow_reference_passes: 20, max_flow_reference_state_units: U64.highest, max_flow_reference_layout_work: U64.highest } })?
+	fixed_bytes = Pdf.to_bytes_with(fixed, { fonts: test_fonts, profile: Standard })?
+	no_flow_budget = Pdf.to_bytes_with(fixed, { fonts: test_fonts, profile: Standard, budgets: { max_flow_reference_passes: 0, max_flow_reference_state_units: 0, max_flow_reference_layout_work: 0 } })?
 	budget_error({ max_flow_reference_passes: 1 }, "stabilization passes. The effective limit is 1")
 		and budget_error({ max_flow_reference_state_units: 10 }, "state words per pass. The effective limit is 10")
 		and budget_error({ max_flow_reference_layout_work: 1 }, "accumulated layout work. The effective limit is 1")
@@ -7348,7 +7388,7 @@ expect {
 	for (builder, segment) in paths {
 		drawing = Scene.Drawing.empty.path({ path: builder.finish(), style: Scene.solid_fill("#000000") })
 		doc = depth_test_flow(drawing)
-		$passed = $passed and drawing_path_rejected(Pdf.to_bytes(doc), "drawing.path_order", "contents[0].drawing.commands[0].segments[${segment.to_str()}]")
+		$passed = $passed and drawing_path_rejected(Pdf.to_bytes(doc, test_fonts), "drawing.path_order", "contents[0].drawing.commands[0].segments[${segment.to_str()}]")
 	}
 	$passed
 }
@@ -7368,7 +7408,7 @@ expect {
 		(depth_test_panel, "contents[0].panel.commands[1].segments[1]"),
 		(depth_test_furniture, "templates.first.header.start[0].commands[1].segments[1]"),
 	]
-	surfaces.all(|(build, location)| drawing_path_rejected(Pdf.prepare_with_report(build(drawing), {}), "drawing.path_order", location))
+	surfaces.all(|(build, location)| drawing_path_rejected(Pdf.prepare_with_report(build(drawing), { options: { fonts: test_fonts } }), "drawing.path_order", location))
 }
 
 ## Preserve page template and backdrop identity in drawing errors.
@@ -7386,7 +7426,7 @@ expect {
 		}),
 		title: "Backdrop rectangle bounds",
 	})
-	drawing_path_rejected(Pdf.to_bytes(doc), "drawing.path_geometry", "templates.first.footer.backdrop.commands[0].segments[0]")
+	drawing_path_rejected(Pdf.to_bytes(doc, test_fonts), "drawing.path_geometry", "templates.first.footer.backdrop.commands[0].segments[0]")
 }
 
 rejects_authored_geometry : Document, Pdf.Options, Conformance.DiagnosticCode, Str, Str -> Bool
@@ -7408,7 +7448,7 @@ expect {
 	heading_doc = Pdf.document({ contents: [Pdf.heading(1, "Heading")], language: "en-AU", title: "Heading theme geometry" })
 	rejects_theme : Document, Theme, Str, Str -> Bool
 	rejects_theme = |authored, theme, feature, path| {
-		options = Pdf.Options.{ theme }
+		options = Pdf.Options.{ fonts: test_fonts, theme }
 		rejects_authored_geometry(authored, options, LayoutConstraintViolated, feature, path)
 	}
 	rejects_theme(column_doc, { body: { leading: 0 } }, "layout.theme_text_leading", "theme.body.leading")
@@ -7431,7 +7471,7 @@ expect {
 expect {
 	doc = Pdf.document({ contents: [Pdf.source_block({ text: "" })], language: "en", title: "Table geometry" })
 	rejects : Theme.TableStyle, Str, Str -> Bool
-	rejects = |table, feature, path| rejects_authored_geometry(doc, { theme: { table } }, LayoutConstraintViolated, feature, path)
+	rejects = |table, feature, path| rejects_authored_geometry(doc, { fonts: test_fonts, theme: { table } }, LayoutConstraintViolated, feature, path)
 	bad = Rule({ color: Color.gray16(0), width: Layout.Unit.points(-2147483648) })
 	rejects({ rule: bad }, "layout.table_rule", "theme.table.rule.width")
 		and rejects({ frame: bad }, "layout.table_rule", "theme.table.frame.width")
@@ -7445,7 +7485,7 @@ expect {
 ## Check one source line against the frame before multiplying by the line count.
 expect {
 	doc = Pdf.document({ contents: [Pdf.source_block({ text: "a\nb", leading: Layout.Unit.millipoints(I64.highest) })], language: "en", title: "Source" })
-	rejects_authored_geometry(doc, {}, LayoutConstraintViolated, "source.oversize", "contents[0]")
+	rejects_authored_geometry(doc, { fonts: test_fonts }, LayoutConstraintViolated, "source.oversize", "contents[0]")
 }
 
 ## Check a fixed column width before preparing a table.
@@ -7462,9 +7502,9 @@ expect {
 		language: "en-AU",
 		title: "Fixed table column",
 	})
-	rejects = |width| rejects_authored_geometry(make_doc(width), {}, LayoutConstraintViolated, "layout.table_fixed_width", "contents[0].columns[0].width")
+	rejects = |width| rejects_authored_geometry(make_doc(width), { fonts: test_fonts }, LayoutConstraintViolated, "layout.table_fixed_width", "contents[0].columns[0].width")
 	rejects(0) and rejects(-1354744815)
-		and (Pdf.to_bytes_prepared(Pdf.prepare(make_doc(80), {})?)?).len() > 1000
+		and (Pdf.to_bytes_prepared(Pdf.prepare(make_doc(80), { fonts: test_fonts })?)?).len() > 1000
 }
 
 ## Check the region height and gap before placing furniture.
@@ -7482,9 +7522,9 @@ expect {
 		})
 	}
 	giant = Layout.Unit.from_raw(I64.highest)
-	rejects_authored_geometry(make_doc(giant, 16), {}, LayoutConstraintViolated, "layout.template_body_space", "templates.continuation.gap")
-		and rejects_authored_geometry(make_doc(4, giant), {}, LayoutConstraintViolated, "layout.template_body_space", "templates.continuation")
-		and (Pdf.to_bytes_prepared(Pdf.prepare(make_doc(4, 16), {})?)?).len() > 1000
+	rejects_authored_geometry(make_doc(giant, 16), { fonts: test_fonts }, LayoutConstraintViolated, "layout.template_body_space", "templates.continuation.gap")
+		and rejects_authored_geometry(make_doc(4, giant), { fonts: test_fonts }, LayoutConstraintViolated, "layout.template_body_space", "templates.continuation")
+		and (Pdf.to_bytes_prepared(Pdf.prepare(make_doc(4, 16), { fonts: test_fonts })?)?).len() > 1000
 }
 
 ## Validate image stride and alpha data before emitting the figure.
@@ -7511,10 +7551,10 @@ expect {
 		}),
 	})
 	good = drawing(1, PackedAlpha({ row_stride: 1, bytes: [0, 255] }))
-	rejects_authored_geometry(figure(bad_color), {}, InvalidRelationship, "image.row_stride", "contents[0].drawing.commands[0].image.row_stride")
-		and rejects_authored_geometry(figure(bad_alpha), {}, InvalidRelationship, "image.row_stride", "contents[0].drawing.commands[0].image.alpha.row_stride")
-		and rejects_authored_geometry(furniture, {}, InvalidRelationship, "image.row_stride", "templates.first.footer.backdrop.commands[0].image.alpha.row_stride")
-		and (Pdf.to_bytes_prepared(Pdf.prepare(figure(good), {})?)?).len() > 1000
+	rejects_authored_geometry(figure(bad_color), { fonts: test_fonts }, InvalidRelationship, "image.row_stride", "contents[0].drawing.commands[0].image.row_stride")
+		and rejects_authored_geometry(figure(bad_alpha), { fonts: test_fonts }, InvalidRelationship, "image.row_stride", "contents[0].drawing.commands[0].image.alpha.row_stride")
+		and rejects_authored_geometry(furniture, { fonts: test_fonts }, InvalidRelationship, "image.row_stride", "templates.first.footer.backdrop.commands[0].image.alpha.row_stride")
+		and (Pdf.to_bytes_prepared(Pdf.prepare(figure(good), { fonts: test_fonts })?)?).len() > 1000
 }
 
 ## Locate a path that moves without drawing a segment.
@@ -7528,6 +7568,6 @@ expect {
 		language: "en-AU",
 		title: "Anchored figure path",
 	})
-	drawing_path_rejected(Pdf.to_bytes(depth_test_flow(move_only)), "drawing.path_geometry", "contents[0].drawing.commands[0]")
-		and drawing_path_rejected(Pdf.to_bytes(anchored), "drawing.path_geometry", "contents[0].figure.drawing.commands[1].segments[0]")
+	drawing_path_rejected(Pdf.to_bytes(depth_test_flow(move_only), test_fonts), "drawing.path_geometry", "contents[0].drawing.commands[0]")
+		and drawing_path_rejected(Pdf.to_bytes(anchored, test_fonts), "drawing.path_geometry", "contents[0].figure.drawing.commands[1].segments[0]")
 }

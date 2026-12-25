@@ -12,6 +12,7 @@ import pdf.Layout
 import pdf.Pdf
 import pdf.Scene
 import pdf.Theme
+import pdf.RocFont
 import "fonts/Inter-Regular.ttf" as regular_bytes : List(U8)
 import "fonts/Inter-Bold.ttf" as bold_bytes : List(U8)
 import "fonts/Inter-Italic.ttf" as italic_bytes : List(U8)

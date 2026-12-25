@@ -2,6 +2,7 @@ import star.Fuzz
 import star.Target
 import pdf.Layout
 import pdf.Pdf
+import pdf.RocFont
 
 Input := { sample : U8, width : U8, repeats : U8 }.{
 	parser_for : _
@@ -46,7 +47,7 @@ test = |Input.(input)| {
 	})
 	document = Pdf.document({ title: "Inter Latin boundary", language: "en", contents: List.repeat(block, (input.repeats % 4).to_u64() + 1) })
 	options : Pdf.Options
-	options = { theme: { family: BuiltIn(Sans), latin_shaping: InterLatin } }
+	options = { fonts: Families(RocFont.families), theme: { family: Named(Sans), latin_shaping: InterLatin } }
 	passes = match Pdf.to_bytes_with(document, options) {
 		Ok(bytes) => width >= minimum and !bytes.is_empty()
 		Err(InvalidDocument(_)) => width < minimum

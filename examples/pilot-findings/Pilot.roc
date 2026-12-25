@@ -1,5 +1,6 @@
 import pdf.Document
 import pdf.Pdf
+import pdf.RocFont
 
 Pilot :: [].{
 	document : U64 -> Document
@@ -24,6 +25,7 @@ Pilot :: [].{
 
 	options : Pdf.Options
 	options = {
+		fonts: Families(RocFont.families),
 		page_size: Custom({ width: 456, height: 228 }),
 		theme: {
 			body: { size: 11, leading: 16 },

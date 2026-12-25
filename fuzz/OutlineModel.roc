@@ -5,6 +5,7 @@ import pdf.KernelObject
 import pdf.KernelOutline
 import pdf.Document
 import pdf.Pdf
+import pdf.RocFont
 import StructureOracle
 
 OutlineModel :: [].{
@@ -197,7 +198,7 @@ observed_root = |entries| {
 	outline : List(Document.OutlineEntry)
 	outline = entries.map(|entry| { depth: entry.depth, open: entry.open, destination: "chapter", title: "Chapter" })
 	document = Pdf.document({ contents: [Pdf.destination_heading({ level: 1, name: "chapter", text: "Chapter" })], language: "en", title: "Outline" }).with_outline(outline)
-	bytes = Pdf.to_bytes(document) ? |_| OutputFailed
+	bytes = Pdf.to_bytes(document, Families(RocFont.families)) ? |_| OutputFailed
 	count = StructureOracle.outline_root_count(bytes) ? StructureFailed
 	Ok(count)
 }

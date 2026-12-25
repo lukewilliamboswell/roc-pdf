@@ -16,6 +16,7 @@ import pdf.Layout
 import pdf.Pdf
 import pdf.Scene
 import pdf.Theme
+import pdf.RocFont
 import "fonts/Literata-Regular.ttf" as regular_bytes : List(U8)
 import "fonts/Literata-Bold.ttf" as bold_bytes : List(U8)
 import "fonts/Literata-Italic.ttf" as italic_bytes : List(U8)
@@ -49,7 +50,7 @@ main! = |args| {
 	options = {
 		theme: if (pocket) { ..base, page_margin: { top: 22, right: 20, bottom: 22, left: 20 } } else base,
 		page_size: if (pocket) Custom({ width: 306, height: 468 }) else A4,
-		fonts: Registered(fonts.registry),
+		fonts: RegisteredWith({ registry: fonts.registry, families: { mono: { regular: RocFont.fira_code_regular } } }),
 	}
 	blocks = contents(options, pocket) ? PdfFailed
 	document = Pdf.document({

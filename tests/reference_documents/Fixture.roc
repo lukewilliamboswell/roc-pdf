@@ -10,6 +10,7 @@ import pdf.Layout
 import pdf.Pdf
 import pdf.Scene
 import pdf.Theme
+import pdf.RocFont
 import "../assets/NotoSansSC-CJK-Fixture.ttf" as cjk_font_bytes : List(U8)
 
 ## The reference invoice, report, and letter and every adverse variant of
@@ -157,7 +158,7 @@ Fixture :: [].{
 	report_ordered = |context| {
 		faces = register_faces(context) ? |_| EvidenceFailure("register faces")
 		options : Pdf.Options
-		options = { profile: AccessibleArchive, theme: { ..Report.single_face_theme(faces.latin), font_selection: Policy(faces.policy) }, fonts: Registered(faces.registry) }
+		options = { profile: AccessibleArchive, theme: { ..Report.single_face_theme(faces.latin), font_selection: Policy(faces.policy) }, fonts: RegisteredWith({ registry: faces.registry, families: RocFont.families }) }
 		extra = [Pdf.text(" The Shanghai office marks approved stock with "), Pdf.in_language("zh-Hans", [Pdf.text("中")]), Pdf.text(" on every board.")]
 		evidence(Report.document({ ..Report.ordinary, timber_extra: extra, figure1: Report.unlabelled_chart_figure }), options, ordered_observations)
 	}

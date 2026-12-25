@@ -4,6 +4,7 @@ import pdf.Document
 import pdf.Layout
 import pdf.Pdf
 import pdf.Scene
+import pdf.RocFont
 
 Designed :: [].{
 	Stats : { bytes : List(U8), work : List(U64) }
@@ -14,7 +15,7 @@ Designed :: [].{
 			crash "FIXED_BRIEF_SCALE"
 		}
 		options : Pdf.Options
-		options = { theme: Brief.theme, wtpdf: DeclareAccessibility }
+		options = { fonts: Families(RocFont.families), theme: Brief.theme, wtpdf: DeclareAccessibility }
 		{ prepared, report } = Pdf.prepare_with_report(Brief.document(count), { options: options })?
 		bytes = Pdf.to_bytes_prepared(prepared)?
 		if report.facts.pages.len() != count or report.facts.blocks.len() != count * 4 or !report.obligations.contains({ obligation: ReadingOrderMeaningful, path: "document" }) {
@@ -55,7 +56,7 @@ Designed :: [].{
 		label = drawing.text({ text: "Teal", origin: Layout.point({ x: 2, y: 2 }), size: 10, color: tint })
 		labelled = Pdf.figure({ drawing: label, alt: "A solid teal patch", caption: Pdf.no_caption })
 		options : Pdf.Options
-		options = { theme: Brief.theme, wtpdf: DeclareAccessibility }
+		options = { fonts: Families(RocFont.families), theme: Brief.theme, wtpdf: DeclareAccessibility }
 
 		## The drawing, caption gap and one line fit exactly in both axes.
 		_ = Pdf.to_bytes_with(figure_document(block, frame), options)?

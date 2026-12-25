@@ -2,8 +2,7 @@ import Search
 import star.Target
 import star.Model
 import star.Solve
-import pdf.KernelBuiltInFontInspections
-import pdf.KernelBuiltInFonts
+import pdf.RocFont
 import pdf.KernelLatinShape
 import pdf.KernelUnicode
 import pdf.Text
@@ -66,7 +65,7 @@ has_expected_shape = |pieces| {
 		Err(SourceBudget(details)) if details == { scalars: count, limit: count - 1 } => {}
 		_ => return False
 	}
-	font = KernelBuiltInFontInspections.inspection(KernelBuiltInFonts.Slot.from_index(0)) ?? crash "Inter Regular fixture inspection failed"
+	font = RocFont.inter_regular.inspection()
 	plan = KernelLatinShape.prepare(font) ?? crash "Inter Regular fixture planning failed"
 	match KernelLatinShape.input(text, { analysis, max_run_scalars: count }) {
 		Ok(Eligible(scalars)) if scalars.len() == count => match KernelLatinShape.shape(plan, { inspection: font, scalars, analysis }) {

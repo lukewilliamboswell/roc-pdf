@@ -5,6 +5,7 @@ import pdf.Color
 import pdf.Layout
 import pdf.Pdf
 import pdf.Scene
+import pdf.RocFont
 
 AnchoredFigureModel :: [].{
 	target : Target
@@ -34,6 +35,7 @@ AnchoredFigureModel :: [].{
 		bottom = 20000 + frame_points * 1000 - state.capacity
 		options : Pdf.Options
 		options = {
+			fonts: Families(RocFont.families),
 			page_size: Custom({ width: 310, height: Layout.Unit.points((frame_points + 40).to_i64_wrap()) }),
 			theme: { page_margin: { top: 20, bottom: Layout.Unit.millipoints(bottom.to_i64_wrap()), left: 20, right: 20 }, paragraph_spacing: 4, body: { size: 10, leading: 14 } },
 		}

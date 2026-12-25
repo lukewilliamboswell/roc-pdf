@@ -1,5 +1,6 @@
 import pdf.Document
 import pdf.Pdf
+import pdf.RocFont
 
 Cases :: [].{
 	Case : [Graph({ count : U64, wtpdf : Bool }), Atomic]
@@ -21,7 +22,7 @@ Cases :: [].{
 			for scenario in cases {
 				document = Pdf.document({ contents: scenario.body, title: "Rejected citation", language: "en" })
 				options : Pdf.Options
-				options = {}
+				options = { fonts: Families(RocFont.families) }
 				if !rejects(Pdf.to_bytes_with(document, options), scenario.feature, scenario.path) or !rejects(Pdf.to_chunks_with(document, options), scenario.feature, scenario.path) {
 					crash "BIBLIOGRAPHY_REJECTION_FAILED: ${Str.inspect(Pdf.to_bytes_with(document, options))}"
 				}
@@ -55,7 +56,7 @@ graph = |count, wtpdf| {
 	)
 	document = Pdf.document({ contents: $contents, title: "Incident review register", language: "en" })
 	options : Pdf.Options
-	options = { wtpdf: if (wtpdf) DeclareAccessibility else NoWtpdfDeclaration }
+	options = { fonts: Families(RocFont.families), wtpdf: if (wtpdf) DeclareAccessibility else NoWtpdfDeclaration }
 	reported = require(Pdf.prepare_with_report(document, { options: options }))
 	bytes = require(Pdf.to_bytes_prepared(reported.prepared))
 	ordinary = require(Pdf.to_bytes_with(document, options))

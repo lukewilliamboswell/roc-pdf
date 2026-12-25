@@ -12,6 +12,7 @@ import weaver.Cli
 import weaver.Param
 import pdf.Document
 import pdf.Pdf
+import pdf.RocFont
 
 main! : List(OsStr) => Try({}, _)
 main! = |args| {
@@ -38,7 +39,7 @@ main! = |args| {
 	}
 
 	# Finish and validate before opening the output file.
-	bytes = match Pdf.to_bytes_with($builder.finish(), { profile: profile }) {
+	bytes = match Pdf.to_bytes_with($builder.finish(), { fonts: Families(RocFont.families), profile: profile }) {
 		Ok(value) => value
 		Err(error) => {
 			Stderr.line!(Pdf.Error.to_inspect(error)) ? OutputFailed

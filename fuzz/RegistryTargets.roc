@@ -3,6 +3,7 @@ import pdf.KernelFont
 import pdf.Pdf
 import pdf.Semantics
 import pdf.Theme
+import pdf.RocFont
 import "../package/RocPdfSans-Regular.ttf" as built_in_font : List(U8)
 import "../tests/assets/CallerFont-Regular.ttf" as caller_font : List(U8)
 import "../tests/assets/CallerFont-Restricted.ttf" as restricted_font : List(U8)
@@ -1052,8 +1053,8 @@ facade_wiring = |configured, choice| {
 		language: "en-AU",
 		title: "Registry boundary",
 	})
-	registered = |theme| Pdf.Options.{ theme: theme, fonts: Registered(configured.registry) }
-	built_in = |theme| Pdf.Options.{ theme: theme }
+	registered = |theme| Pdf.Options.{ theme: theme, fonts: RegisteredWith({ registry: configured.registry, families: RocFont.families }) }
+	built_in = |theme| Pdf.Options.{ fonts: Families(RocFont.families), theme: theme }
 
 	## One trap per execution keeps the property cheap; the generator reaches all
 	## four within a handful of inputs.

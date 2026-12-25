@@ -5,6 +5,7 @@ import pdf.Conformance
 import pdf.Document
 import pdf.Font
 import pdf.Pdf
+import pdf.RocFont
 
 EmptyAuthoringModel :: [].{
 	target : Target
@@ -34,9 +35,9 @@ expect search.coverage() == { states: 43, steps: 42, depth: 2, goals: 3 }
 
 inter_only : Pdf.Options
 inter_only = {
-	latin = Font.Registry.register_built_in(Font.Registry.empty, Font.ValidationLimits.default) ?? crash "Inter fixture registration failed"
+	latin = Font.Registry.empty.register({ bytes: RocFont.inter_regular.bytes(), registration: { provision: BuiltIn, scripts: ["Latn"] }, limits: Font.ValidationLimits.default }) ?? crash "Inter fixture registration failed"
 	selection = latin.registry.with_policy([latin.face]) ?? crash "Inter fixture policy failed"
-	{ fonts: Registered(selection.registry), theme: { international_text: ArabicLatin, font_selection: Policy(selection.policy) } }
+	{ fonts: RegisteredWith({ registry: selection.registry, families: RocFont.families }), theme: { international_text: ArabicLatin, font_selection: Policy(selection.policy) } }
 }
 
 Case : { block : Document.Block, code : Conformance.DiagnosticCode, feature : Str, path : Str }
@@ -63,7 +64,7 @@ is_located = |history| {
 	}
 	cases = history.map_with_index(authored_case)
 	document = Pdf.document({ title: "Test", language: "en-AU", contents: cases.map(|item| item.block) })
-	[Pdf.Options.{}, inter_only].all(
+	[Pdf.Options.{ fonts: Families(RocFont.families) }, inter_only].all(
 		|options| match Pdf.prepare(document, options) {
 			Err(InvalidDocument({ diagnostics: [diagnostic], truncation: Complete, .. })) =>
 				cases.any(|item| diagnostic.code == item.code and diagnostic.feature == Feature(item.feature) and diagnostic.details == [item.path])

@@ -6,6 +6,7 @@ import pdf.KernelInternationalSelection
 import pdf.KernelInternationalText
 import pdf.KernelUnicode
 import pdf.Semantics
+import pdf.RocFont
 import "../examples/bilingual-invoice/fonts/IBMPlexSansHebrew-Regular.ttf" as hebrew : List(U8)
 import "../examples/hindi-statement/fonts/IBMPlexSansDevanagari-Regular.ttf" as devanagari : List(U8)
 
@@ -61,7 +62,7 @@ matches = |content, order| {
 		Hebrew => ("אב", Language("he"), "Hebr", UnpointedHebrewLatin, hebrew, 2, 2, [ScriptFont])
 		Hindi => ("वि", Language("hi"), "Deva", ModernHindiLatin, devanagari, 2, 1, [ScriptFont])
 	}
-	latin = Font.Registry.register_built_in(Font.Registry.empty, Font.ValidationLimits.default) ? |_| Setup
+	latin = Font.Registry.empty.register({ bytes: RocFont.inter_regular.bytes(), registration: { provision: BuiltIn, scripts: ["Latn"] }, limits: Font.ValidationLimits.default }) ? |_| Setup
 	other = latin.registry.register({ bytes, registration: { provision: BuiltIn, scripts: [Font.Script.from_iso15924("Latn"), Font.Script.from_iso15924(script)] }, limits: Font.ValidationLimits.default }) ? |_| Setup
 	selection = other.registry.with_policy(
 		order.map(|face| if (face == Inter) latin.face else other.face),

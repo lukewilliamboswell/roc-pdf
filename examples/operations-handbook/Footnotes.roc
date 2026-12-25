@@ -1,9 +1,10 @@
 import pdf.Document
 import pdf.Pdf
+import pdf.RocFont
 
 Footnotes :: [].{
 	options : Pdf.Options
-	options = { page_size: Custom({ width: 385, height: 265 }), theme: { page_margin: { top: 29, right: 28, bottom: 29, left: 28 } } }
+	options = { fonts: Families(RocFont.families), page_size: Custom({ width: 385, height: 265 }), theme: { page_margin: { top: 29, right: 28, bottom: 29, left: 28 } } }
 
 	document : Bool -> Document
 	document = |oversized| {

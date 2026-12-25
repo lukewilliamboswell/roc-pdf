@@ -32,6 +32,7 @@ import pdf.KernelPdfFont
 import pdf.Layout
 import pdf.Pdf
 import pdf.Theme
+import pdf.RocFont
 import "../assets/NotoSansSC-CJK-Fixture.ttf" as cjk_bytes : List(U8)
 import "../../examples/source-blocks/fonts/SourceCodePro-Regular.ttf" as mono_bytes : List(U8)
 
@@ -140,7 +141,7 @@ evidence = |EvidenceProps.{ text, profile, spacer, scale, negative, defaults, ha
 	theme : Theme
 	theme = { face: if (same_body) registered.mono else registered.body, body: { size: 11, leading: 15 }, furniture: Own({ size: 8, leading: 10 }), paragraph_spacing: 8 }
 	options : Pdf.Options
-	options = { theme, fonts: Registered(registered.registry), profile }
+	options = { theme, fonts: RegisteredWith({ registry: registered.registry, families: RocFont.families }), profile }
 	{ prepared, report } = Pdf.prepare_with_report(document, { options: options }) ? PdfFailure
 	bytes = Pdf.to_bytes_prepared(prepared) ? PdfFailure
 	reported = if (highlighted) source_report_counts(report) else report_evidence(report, text, source_only)?
@@ -179,7 +180,7 @@ evidence = |EvidenceProps.{ text, profile, spacer, scale, negative, defaults, ha
 	} else if negative {
 		reject = |source, feature| source_rejected(Pdf.to_bytes_with(make(Pdf.source_block(source)), options), feature)
 		policy = registered.registry.with_policy([registered.body]) ? |_| FontFailure
-		policy_options = { ..options, fonts: Registered(policy.registry), theme: { ..theme, font_selection: Policy(policy.policy) } }
+		policy_options = { ..options, fonts: RegisteredWith({ registry: policy.registry, families: RocFont.families }), theme: { ..theme, font_selection: Policy(policy.policy) } }
 		checks = [
 			reject({ ..props, text: "a\rb" }, "source.carriage_return"),
 			reject({ ..props, text: "α" }, "text.unsupported_script"),
@@ -188,7 +189,7 @@ evidence = |EvidenceProps.{ text, profile, spacer, scale, negative, defaults, ha
 			reject({ ..props, tabs: ExpandTo(0) }, "source.tab_width"),
 			reject({ ..props, text: wrap_text, wrap: RejectLongToken }, "layout.unbreakable_token"),
 			reject({ ..props, text: long_text(100), fragmentation: Unsplittable }, "source.oversize"),
-			source_rejected(Pdf.to_bytes_with(document, { profile: Archive, theme: theme }), "source.face"),
+			source_rejected(Pdf.to_bytes_with(document, { fonts: Families(RocFont.families), profile: Archive, theme: theme }), "source.face"),
 			source_rejected(Pdf.to_bytes_with(document, policy_options), "source.font_policy"),
 			reject({ ..props, leading: 8 }, "source.style"),
 			reject({ ..props, padding: -1 }, "source.style"),
@@ -273,7 +274,7 @@ multiple_evidence = |context| {
 	document = Pdf.document({ title: "Independent source placements", language: "en", contents: [first, Pdf.paragraph("Between source blocks."), second, first] })
 	theme : Theme
 	theme = { body: { size: 11, leading: 15 } }
-	{ prepared, report } = Pdf.prepare_with_report(document, { options: { profile: Archive, theme, fonts: Registered(registered.registry) } }) ? PdfFailure
+	{ prepared, report } = Pdf.prepare_with_report(document, { options: { profile: Archive, theme, fonts: RegisteredWith({ registry: registered.registry, families: RocFont.families }) } }) ? PdfFailure
 	bytes = Pdf.to_bytes_prepared(prepared) ? PdfFailure
 	expected = [{ path: "contents[0]", count: 3 }, { path: "contents[2]", count: 4 }, { path: "contents[3]", count: 3 }]
 	var $index = 0
@@ -483,7 +484,7 @@ expect {
 		language: "en",
 		title: "Neutral source foreground",
 	})
-	options = Pdf.Options.{ fonts: Registered(registered.registry) }
+	options = Pdf.Options.{ fonts: RegisteredWith({ registry: registered.registry, families: RocFont.families }) }
 	gray = Pdf.to_bytes_with(document(Color.gray8(128)), options)?
 	rgb = Pdf.to_bytes_with(document("#808080"), options)?
 	black = Pdf.to_bytes_with(document("#000000"), options)?

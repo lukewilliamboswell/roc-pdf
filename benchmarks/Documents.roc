@@ -80,6 +80,7 @@ Documents :: [].{
 
 	wide_table_options : Pdf.Options
 	wide_table_options = {
+		fonts: Families(RocFont.families),
 		page_size: Custom({ width: 1264, height: 842 }),
 		theme: {
 			page_margin: { top: 36, right: 0.385, bottom: 36, left: 0 },
@@ -125,7 +126,7 @@ Documents :: [].{
 		latin = RocFont.register(Font.Registry.empty, limits) ? FontRejected
 		han = latin.registry.register({ bytes: han_bytes, registration: { provision: BuiltIn, scripts: ["Hani"] }, limits }) ? FontRejected
 		ordered = han.registry.with_policy([latin.body, han.face]) ? InvalidPolicy
-		Ok(Pdf.Options.{ profile: Standard, fonts: Registered(ordered.registry), theme: { font_selection: Policy(ordered.policy) } })
+		Ok(Pdf.Options.{ profile: Standard, fonts: RegisteredWith({ registry: ordered.registry, families: RocFont.families }), theme: { font_selection: Policy(ordered.policy) } })
 	}
 
 	## `units` tab-indented source lines in blocks of at most
@@ -164,6 +165,7 @@ Documents :: [].{
 	}
 	furniture_options : Pdf.Options
 	furniture_options = {
+		fonts: Families(RocFont.families),
 		page_size: Custom({ width: 13000, height: 842 }),
 		profile: Standard,
 		theme: { latin_shaping: NominalGlyphs },

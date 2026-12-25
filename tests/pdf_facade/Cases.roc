@@ -3,6 +3,7 @@ import pdf.Image
 import pdf.Layout
 import pdf.Pdf
 import pdf.Scene
+import pdf.RocFont
 import "../assets/jpeg-fuzz-corpus/rgb-8x8.jpg" as jpeg_bytes : List(U8)
 import "../assets/jpeg-fuzz-corpus/rgb-exif-orientation-6.jpg" as rotated_jpeg : List(U8)
 
@@ -44,11 +45,11 @@ facade_document = Pdf.document({
 ## The successful structural carrier is independent of the rejected document.
 ## Keep its generation outside the measured negative operation; the runtime
 ## guard and chunk export rejection below remain inside that operation.
-chunk_rejection_bytes = Pdf.to_bytes_with(Pdf.document({ contents: [], language: "en-AU", title: "Blank" }), { profile: Archive }) ?? crash "chunk rejection carrier failed to emit a PDF"
+chunk_rejection_bytes = Pdf.to_bytes_with(Pdf.document({ contents: [], language: "en-AU", title: "Blank" }), { fonts: Families(RocFont.families), profile: Archive }) ?? crash "chunk rejection carrier failed to emit a PDF"
 
 ## The Archive profile emits a PDF 2.0 paragraph with accented text.
 expect {
-	bytes = Pdf.to_bytes_with(facade_document, { profile: Archive })?
+	bytes = Pdf.to_bytes_with(facade_document, { fonts: Families(RocFont.families), profile: Archive })?
 	bytes.sublist({ start: 0, len: 9 }) == Str.to_utf8("%PDF-2.0\n") and bytes.len() > 667
 }
 
@@ -60,7 +61,7 @@ expect {
 		title: "Atomic negative",
 	})
 
-	match Pdf.to_bytes_with(document, { profile: Archive }) {
+	match Pdf.to_bytes_with(document, { fonts: Families(RocFont.families), profile: Archive }) {
 		Err(InvalidDocument({ diagnostics: [{ code: FeatureUnavailable, .. }], .. })) => True
 		_ => False
 	}
@@ -78,7 +79,7 @@ facade_output = |context| {
 		language: "en-AU",
 		title,
 	})
-	bytes = Pdf.to_bytes_with(document, { profile: Archive }) ?? crash "pdf facade failed to emit a PDF"
+	bytes = Pdf.to_bytes_with(document, { fonts: Families(RocFont.families), profile: Archive }) ?? crash "pdf facade failed to emit a PDF"
 
 	{ bytes, work: [bytes.len()] }
 }
@@ -204,7 +205,7 @@ figure_document = {
 
 ## The figure document emits a PDF 2.0 file with embedded image data.
 expect {
-	bytes = Pdf.to_bytes_with(figure_document, { profile: Archive })?
+	bytes = Pdf.to_bytes_with(figure_document, { fonts: Families(RocFont.families), profile: Archive })?
 	bytes.sublist({ start: 0, len: 9 }) == Str.to_utf8("%PDF-2.0\n") and bytes.len() > 1000
 }
 
@@ -217,7 +218,7 @@ image_output = |context| {
 	} else {
 		crash "image-figure facade argument invalid"
 	}
-	bytes = Pdf.to_bytes_with(document, { profile: Archive }) ?? crash "pdf facade failed to emit a PDF"
+	bytes = Pdf.to_bytes_with(document, { fonts: Families(RocFont.families), profile: Archive }) ?? crash "pdf facade failed to emit a PDF"
 	{ bytes, work: [image_pixels.len(), bytes.len()] }
 }
 
@@ -267,7 +268,7 @@ shared_figures = |pages, a, b, title| {
 		$page = $page + 1
 	}
 	document = Pdf.document({ contents: $blocks, language: "en", title })
-	bytes = Pdf.to_bytes_with(document, { profile: Archive }) ?? crash "pdf facade failed to emit a PDF"
+	bytes = Pdf.to_bytes_with(document, { fonts: Families(RocFont.families), profile: Archive }) ?? crash "pdf facade failed to emit a PDF"
 	{ bytes, work: [3 * pages, bytes.len()] }
 }
 
@@ -281,7 +282,7 @@ expect {
 			language: "en",
 			title: "JPEG source rejection",
 		})
-		match Pdf.prepare(document, Pdf.Options.default) {
+		match Pdf.prepare(document, Pdf.Options.{ fonts: Families(RocFont.families) }) {
 			Err(InvalidDocument({ diagnostics: [{ code: InvalidRelationship, details: [detail], feature: Feature("image.invalid"), .. }], .. })) => detail == reason
 			_ => False
 		}
@@ -308,7 +309,7 @@ chunked_output = |retention_choice, compression_choice| {
 		language: "en-AU",
 		title: "text-layout public facade output",
 	})
-	options = Pdf.Options.{ profile: Archive, chunk_retention: retention, compression }
+	options = Pdf.Options.{ fonts: Families(RocFont.families), profile: Archive, chunk_retention: retention, compression }
 	buffered = Pdf.to_bytes_with(document, options) ?? crash "one-shot output failed to emit a PDF"
 	prepared = match Pdf.prepare(document, options) {
 		Err(_) => crash "text-layout chunked facade preparation failed"
@@ -355,7 +356,7 @@ chunks_negative = |context| {
 		language: "en-AU",
 		title,
 	})
-	rejected = match Pdf.to_chunks_with(document, { profile: Archive }) {
+	rejected = match Pdf.to_chunks_with(document, { fonts: Families(RocFont.families), profile: Archive }) {
 		Err(InvalidDocument({ diagnostics: [{ code: FeatureUnavailable, .. }], .. })) => 1
 		_ => 0
 	}

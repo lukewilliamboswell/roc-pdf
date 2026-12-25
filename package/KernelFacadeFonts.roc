@@ -1,6 +1,6 @@
 import Document
 import Font
-import KernelBuiltInFonts
+import KernelFontSlots
 import KernelFacadeShape
 import KernelFacadeLabels
 import Theme
@@ -8,15 +8,15 @@ import Theme
 ## Named family/style demand becomes exact validated IDs before shaping.
 KernelFacadeFonts :: [].{
 	Error : [DrawingStyleUnavailable({ owner : KernelFacadeLabels.Owner, label : U64, style : Font.Style, family : FamilyIdentity }), Resource(Font.ResourceError), UnknownSourceFace({ group : U64, face : Font.FaceId }), StyleUnavailable({ block : U64, inline : [AtInline(U64), NoInline], style : Font.Style, family : FamilyIdentity })]
-	Origin : [Packaged, Caller]
-	FamilyIdentity : [Packaged(Font.Family), CallerFace(Font.FaceId)]
+	Origin : [NamedFamilies, Caller]
+	FamilyIdentity : [NamedFamily(Font.Family), CallerFace(Font.FaceId)]
 	StyleFailure : { style : Font.Style, family : FamilyIdentity }
-	Work : { packaged_inspections : U64, registered_font_bytes : U64, inline_visits : U64, source_visits : U64, copied_input_bytes : U64 }
+	Work : { family_assets : U64, registered_font_bytes : U64, inline_visits : U64, source_visits : U64, copied_input_bytes : U64 }
 	Resolved : { authoring : Document.NormalizedAuthoring, fonts : KernelFacadeShape.StyledFaces, theme : Theme, work : Work }
 
-	resolve : Document.NormalizedAuthoring, { origin : Origin, registry : Font.Registry, theme : Theme } -> Try(Resolved, Error)
-	resolve = |authoring, { origin, registry, theme }| {
-		if origin == Packaged and theme.family == FromOptions and theme.face.index() != 0 {
+	resolve : Document.NormalizedAuthoring, { origin : Origin, families : Font.Families, registry : Font.Registry, theme : Theme } -> Try(Resolved, Error)
+	resolve = |authoring, { origin, families, registry, theme }| {
+		if origin == NamedFamilies and theme.family == FromOptions and theme.face.index() != 0 {
 			return Err(Resource(UnknownFace(theme.face)))
 		}
 		caller_faces = registry.store().faces.len()
@@ -32,16 +32,16 @@ KernelFacadeFonts :: [].{
 			}
 		}
 		family = match theme.family {
-			FromOptions => if (origin == Caller) Registered(single_family(theme.face)) else BuiltIn(Sans)
-			BuiltIn(value) => BuiltIn(value)
+			FromOptions => if (origin == Caller) Registered(single_family(theme.face)) else Named(Sans)
+			Named(value) => Named(value)
 			Registered(value) => Registered(value)
 		}
 		body_family = match theme.body.face {
 			ThemeFace => family
 			Face(face) => Registered(single_family(face))
 		}
-		body = choose(body_family, { style: Regular, override: Inherited }) ? |failure| StyleUnavailable({ block: 0, inline: NoInline, style: failure.style, family: failure.family })
-		var $demand = mark(List.repeat(False, KernelBuiltInFonts.count), body)
+		body = choose(families, body_family, { style: Regular, override: Inherited }) ? |failure| StyleUnavailable({ block: 0, inline: NoInline, style: failure.style, family: failure.family })
+		var $demand = mark(List.repeat(False, KernelFontSlots.count), body)
 		var $styles = List.repeat(body, 8)
 		var $inline_choices = List.repeat(body, authoring.inlines.len())
 		var $labels = List.repeat(NotRequested, 4)
@@ -65,14 +65,14 @@ KernelFacadeFonts :: [].{
 		while $block < authoring.blocks.len() {
 			match list_at(authoring.blocks, $block).kind {
 				Title => {
-					selected = block_choice(theme.title.face, family) ? |failure| StyleUnavailable({ block: $block, inline: NoInline, style: failure.style, family: failure.family })
+					selected = block_choice(families, theme.title.face, family) ? |failure| StyleUnavailable({ block: $block, inline: NoInline, style: failure.style, family: failure.family })
 					$styles = set_at($styles, { index: 1, value: selected })
 					$demand = mark($demand, selected)
 				}
 				Heading(level) | DestinationHeading({ level, .. }) => {
 					# The semantic stage owns invalid heading-level diagnostics.
 					if level >= 1 and level <= 6 {
-						selected = block_choice(heading_style(theme, level).face, family) ? |failure| StyleUnavailable({ block: $block, inline: NoInline, style: failure.style, family: failure.family })
+						selected = block_choice(families, heading_style(theme, level).face, family) ? |failure| StyleUnavailable({ block: $block, inline: NoInline, style: failure.style, family: failure.family })
 						$styles = set_at($styles, { index: level.to_u64() + 1, value: selected })
 						$demand = mark($demand, selected)
 					}
@@ -84,7 +84,7 @@ KernelFacadeFonts :: [].{
 						record = list_at(authoring.inlines, $inline)
 						match record.kind {
 							Text(_) | PageReference(_) => {
-								selected = leaf_choice(list_at($flags, $inline), { body: body_family, theme: theme }) ? |failure| StyleUnavailable({ block: $block, inline: AtInline($inline), style: failure.style, family: failure.family })
+								selected = leaf_choice(families, list_at($flags, $inline), { body: body_family, theme: theme }) ? |failure| StyleUnavailable({ block: $block, inline: AtInline($inline), style: failure.style, family: failure.family })
 								$inline_choices = set_at($inline_choices, { index: $inline, value: selected })
 								$demand = mark($demand, selected)
 							}
@@ -112,9 +112,9 @@ KernelFacadeFonts :: [].{
 			match list_at($labels, $label) {
 				Requested(request) => {
 					role = role_at($label)
-					base = if (role == Code) family_for(theme.inline.code.font, BuiltIn(Mono)) else body_family
+					base = if (role == Code) family_for(theme.inline.code.font, Named(Mono)) else body_family
 					style = role_style(role)
-					selected = choose(base, { style: style, override: Theme.inline_font(theme, role) }) ? |failure| DrawingStyleUnavailable({ owner: request.owner, label: request.label, style: failure.style, family: failure.family })
+					selected = choose(families, base, { style: style, override: Theme.inline_font(theme, role) }) ? |failure| DrawingStyleUnavailable({ owner: request.owner, label: request.label, style: failure.style, family: failure.family })
 					$labels = set_at($labels, { index: $label, value: Selected(selected) })
 					$demand = mark($demand, selected)
 				}
@@ -127,12 +127,11 @@ KernelFacadeFonts :: [].{
 			selected = match source.face {
 				ThemeCode => theme.source_code
 				Face(face) => Face(face)
-				BuiltIn(value) => BuiltIn(value)
+				Named(value) => Named(value)
 			}
-			# An unavailable packaged style is rejected before inspecting any bytes.
+			# An unavailable named style is rejected before a face is registered.
 			match selected {
-				BuiltIn({ family: Mono, style: Italic }) => return Err(StyleUnavailable({ block: list_at(authoring.groups, source.group).first_block, inline: NoInline, style: Italic, family: Packaged(Mono) }))
-				BuiltIn({ family: Mono, style: BoldItalic }) => return Err(StyleUnavailable({ block: list_at(authoring.groups, source.group).first_block, inline: NoInline, style: BoldItalic, family: Packaged(Mono) }))
+				Named(named) if !Font.has_family_asset(families, named) => return Err(StyleUnavailable({ block: list_at(authoring.groups, source.group).first_block, inline: NoInline, style: named.style, family: NamedFamily(named.family) }))
 				_ => {}
 			}
 			$source_choices = $source_choices.append(selected)
@@ -141,16 +140,19 @@ KernelFacadeFonts :: [].{
 		# Consumption-shaped registration: every path replaces the consumed registry
 		# or returns immediately. Scalar handles are extracted before the next append.
 		var $registry = registry
-		var $handles = List.repeat(Unavailable, KernelBuiltInFonts.count)
+		var $handles = List.repeat(Unavailable, KernelFontSlots.count)
 		var $inspections = 0
 		var $font_bytes = 0
 		var $copied_bytes = 0
 		var $slot = 0
-		while $slot < KernelBuiltInFonts.count {
+		while $slot < KernelFontSlots.count {
 			if list_at($demand, $slot) {
-				slot = KernelBuiltInFonts.Slot.from_index($slot)
-				$font_bytes = $font_bytes + slot.bytes().len()
-				match $registry.register_packaged(slot, { provision: BuiltIn, scripts: ["Latn"] }) {
+				asset = match Font.family_asset(families, KernelFontSlots.at($slot)) {
+					Available(value) => value
+					Unavailable => crash "unavailable named face escaped font selection"
+				}
+				$font_bytes = $font_bytes + asset.bytes().len()
+				match $registry.register_asset(asset, { provision: BuiltIn, scripts: ["Latn"] }) {
 					Ok(registered) => {
 						face = registered.face
 						copied = registered.work.copied_input_bytes
@@ -249,7 +251,7 @@ KernelFacadeFonts :: [].{
 				h6: Own({ ..heading_style(theme, 6), face: Face(list_at($resolved_styles, 7)) }),
 			},
 		}
-		Ok({ authoring: { ..authoring, sources: $sources }, fonts: { faces: $faces, fonts: $fonts, face_indexes: $indexes, inline_faces: $inline_faces, roles: { code: role(0), emphasis: role(1), quote: role(2), strong: role(3) } }, theme: resolved_theme, work: { packaged_inspections: $inspections, registered_font_bytes: $font_bytes, inline_visits: authoring.inlines.len() * 3, source_visits: $source * 3, copied_input_bytes: $copied_bytes } })
+		Ok({ authoring: { ..authoring, sources: $sources }, fonts: { faces: $faces, fonts: $fonts, face_indexes: $indexes, inline_faces: $inline_faces, roles: { code: role(0), emphasis: role(1), quote: role(2), strong: role(3) } }, theme: resolved_theme, work: { family_assets: $inspections, registered_font_bytes: $font_bytes, inline_visits: authoring.inlines.len() * 3, source_visits: $source * 3, copied_input_bytes: $copied_bytes } })
 	}
 }
 
@@ -267,15 +269,14 @@ family_for = |choice, inherited| match choice {
 	Family(value) => value
 }
 
-choose : Font.FamilySelection, { style : Font.Style, override : Theme.InlineFont } -> Try(Font.SourceDefault, KernelFacadeFonts.StyleFailure)
-choose = |inherited, { style, override }| {
+choose : Font.Families, Font.FamilySelection, { style : Font.Style, override : Theme.InlineFont } -> Try(Font.SourceDefault, KernelFacadeFonts.StyleFailure)
+choose = |families, inherited, { style, override }| {
 	match override {
 		Face(face) => return Ok(Face(face))
 		_ => {}
 	}
 	match family_for(override, inherited) {
-		BuiltIn(Mono) if style == Italic or style == BoldItalic => Err({ style, family: Packaged(Mono) })
-		BuiltIn(family) => Ok(BuiltIn({ family, style }))
+		Named(family) => if (Font.has_family_asset(families, { family, style })) Ok(Named({ family, style })) else Err({ style, family: NamedFamily(family) })
 		Registered(faces) => match Font.style_face(faces, style) {
 			Available(face) => Ok(Face(face))
 			Unavailable => Err({ style, family: CallerFace(faces.regular) })
@@ -283,34 +284,34 @@ choose = |inherited, { style, override }| {
 	}
 }
 
-block_choice : Theme.FaceChoice, Font.FamilySelection -> Try(Font.SourceDefault, KernelFacadeFonts.StyleFailure)
-block_choice = |choice, family| match choice {
+block_choice : Font.Families, Theme.FaceChoice, Font.FamilySelection -> Try(Font.SourceDefault, KernelFacadeFonts.StyleFailure)
+block_choice = |families, choice, family| match choice {
 	Face(face) => Ok(Face(face))
-	ThemeFace => choose(family, { style: Bold, override: Inherited })
+	ThemeFace => choose(families, family, { style: Bold, override: Inherited })
 }
 
-leaf_choice : U8, { body : Font.FamilySelection, theme : Theme } -> Try(Font.SourceDefault, KernelFacadeFonts.StyleFailure)
-leaf_choice = |flags, { body, theme }| {
+leaf_choice : Font.Families, U8, { body : Font.FamilySelection, theme : Theme } -> Try(Font.SourceDefault, KernelFacadeFonts.StyleFailure)
+leaf_choice = |families, flags, { body, theme }| {
 	strong = flags.bitwise_and(1) != 0
 	emphasis = flags.bitwise_and(2) != 0
 	code = flags.bitwise_and(4) != 0
 	quote = flags.bitwise_and(8) != 0
-	base = if (code) family_for(theme.inline.code.font, BuiltIn(Mono)) else if (quote) family_for(theme.inline.quote.font, body) else body
+	base = if (code) family_for(theme.inline.code.font, Named(Mono)) else if (quote) family_for(theme.inline.quote.font, body) else body
 	style = if (strong and emphasis) BoldItalic else if (strong) Bold else if (emphasis) Italic else Regular
 	override = if (strong and emphasis) theme.inline.strong_emphasis.font else if (strong) theme.inline.strong.font else if (emphasis) theme.inline.emphasis.font else Inherited
-	choose(base, { style: style, override: override })
+	choose(families, base, { style: style, override: override })
 }
 
 mark : List(Bool), Font.SourceDefault -> List(Bool)
 mark = |demand, choice| match choice {
 	Face(_) => demand
-	BuiltIn(named) => set_at(demand, { index: KernelBuiltInFonts.Slot.from_selection(named).index(), value: True })
+	Named(named) => set_at(demand, { index: KernelFontSlots.index(named), value: True })
 }
 
 exact : Font.SourceDefault, List(Font.StyleFace) -> Font.FaceId
 exact = |choice, handles| match choice {
 	Face(face) => face
-	BuiltIn(named) => match list_at(handles, KernelBuiltInFonts.Slot.from_selection(named).index()) {
+	Named(named) => match list_at(handles, KernelFontSlots.index(named)) {
 		Available(face) => face
 		Unavailable => crash "named font escaped the explicit demand set"
 	}
@@ -360,7 +361,7 @@ validate_choices = |theme, { count, origin }| {
 		Face(face) => {
 			check_face(face, count)?
 		}
-		BuiltIn(_) => {}
+		Named(_) => {}
 	}
 	match theme.furniture {
 		Own(style) => match style.face {

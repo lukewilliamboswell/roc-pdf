@@ -7,6 +7,7 @@ import pdf.Layout
 import pdf.Pdf
 import pdf.Scene
 import pdf.Theme
+import pdf.RocFont
 import "../../examples/business-report/fonts/SourceSans3-Regular.ttf" as regular_bytes : List(U8)
 import "../../examples/business-report/fonts/SourceSans3-Bold.ttf" as bold_bytes : List(U8)
 import "../../examples/business-report/fonts/SourceSans3-It.ttf" as italic_bytes : List(U8)
@@ -78,7 +79,7 @@ Report :: [].{
 	single_face_theme = |face| report_theme(face, { bold: ThemeFace, italic: Inherited, code: Inherited })
 
 	options : Faces -> Pdf.Options
-	options = |faces| { theme: theme(faces), fonts: Registered(faces.registry) }
+	options = |faces| { theme: theme(faces), fonts: RegisteredWith({ registry: faces.registry, families: RocFont.families }) }
 
 	## Figure 1 of the ordinary report.
 	chart_figure : Document.Block

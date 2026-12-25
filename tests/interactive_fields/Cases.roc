@@ -2,6 +2,7 @@ import intake.Intake
 import pdf.Document
 import pdf.Layout
 import pdf.Pdf
+import pdf.RocFont
 
 Cases :: [].{
 	Case : [Intake, Defaults, Scale({ count : U64 }), Rejections({ count : U64 }), Wtpdf, Mixed, CheckboxDefaults, MixedScale({ count : U64 }), CheckboxRejections, MixedWtpdf]
@@ -11,7 +12,7 @@ Cases :: [].{
 	run = |selected| {
 		result = match selected {
 			Intake => evidence(Intake.document(False), options, 0)
-			Wtpdf => evidence(Intake.document(False), { profile: AccessibleForm, wtpdf: DeclareAccessibility }, 0)
+			Wtpdf => evidence(Intake.document(False), { fonts: Families(RocFont.families), form_font: RocFont.form_sans, profile: AccessibleForm, wtpdf: DeclareAccessibility }, 0)
 			Scale({ count }) => evidence(scale_document(count), options, 0)
 			Defaults => default_equivalence({})
 			Rejections({ count }) => rejections(count)
@@ -19,7 +20,7 @@ Cases :: [].{
 			CheckboxDefaults => checkbox_default_equivalence({})
 			MixedScale({ count }) => evidence(mixed_scale(count), options, 0)
 			CheckboxRejections => checkbox_rejections({})
-			MixedWtpdf => evidence(Intake.mixed_document(False), { profile: AccessibleForm, wtpdf: DeclareAccessibility }, 0)
+			MixedWtpdf => evidence(Intake.mixed_document(False), { fonts: Families(RocFont.families), form_font: RocFont.form_sans, profile: AccessibleForm, wtpdf: DeclareAccessibility }, 0)
 		}
 		match result {
 			Ok(value) => value
@@ -29,7 +30,7 @@ Cases :: [].{
 }
 
 options : Pdf.Options
-options = { profile: AccessibleForm }
+options = { fonts: Families(RocFont.families), form_font: RocFont.form_sans, profile: AccessibleForm }
 
 scale_document : U64 -> Document
 scale_document = |count| {
@@ -118,9 +119,9 @@ rejections : U64 -> Try(Cases.Stats, Pdf.Error)
 rejections = |count| {
 	origin = { x: Layout.Unit.points(56), y: Layout.Unit.points(650) }
 	samples = [
-		{ document: Intake.document(False), selection: Pdf.Options.{}, feature: "form.profile", path: "pages[0].placements[2].field" },
-		{ document: Intake.document(False), selection: Pdf.Options.{ profile: Archive }, feature: "form.profile", path: "pages[0].placements[2].field" },
-		{ document: Intake.document(False), selection: Pdf.Options.{ profile: Standard }, feature: "form.profile", path: "pages[0].placements[2].field" },
+		{ document: Intake.document(False), selection: Pdf.Options.{ fonts: Families(RocFont.families) }, feature: "form.profile", path: "pages[0].placements[2].field" },
+		{ document: Intake.document(False), selection: Pdf.Options.{ fonts: Families(RocFont.families), profile: Archive }, feature: "form.profile", path: "pages[0].placements[2].field" },
+		{ document: Intake.document(False), selection: Pdf.Options.{ fonts: Families(RocFont.families), profile: Standard }, feature: "form.profile", path: "pages[0].placements[2].field" },
 		{ document: Intake.document(True), selection: options, feature: "form.text.duplicate_id", path: "pages[0].placements[3].field.id" },
 		{ document: single({ id: "name.with.dot", label: "Name", width: 200 }, origin), selection: options, feature: "form.text.id", path: "pages[0].placements[1].field.id" },
 		{ document: single({ id: "name", label: " ", width: 200 }, origin), selection: options, feature: "form.text.label", path: "pages[0].placements[1].field.label" },
@@ -208,8 +209,8 @@ checkbox_rejections = |_| {
 	field = Pdf.CheckboxProps.{ id: "visit", label: "Request a site visit" }
 	valid = one_checkbox(field, origin)
 	samples = [
-		{ document: valid, selection: Pdf.Options.{}, feature: "form.profile", path: "pages[0].placements[1].field" },
-		{ document: valid, selection: Pdf.Options.{ profile: Standard }, feature: "form.profile", path: "pages[0].placements[1].field" },
+		{ document: valid, selection: Pdf.Options.{ fonts: Families(RocFont.families) }, feature: "form.profile", path: "pages[0].placements[1].field" },
+		{ document: valid, selection: Pdf.Options.{ fonts: Families(RocFont.families), profile: Standard }, feature: "form.profile", path: "pages[0].placements[1].field" },
 		{ document: Intake.mixed_document(True), selection: options, feature: "form.checkbox.duplicate_id", path: "pages[0].placements[5].field.id" },
 		{ document: one_checkbox({ id: "visit.option", label: "Request a site visit" }, origin), selection: options, feature: "form.checkbox.id", path: "pages[0].placements[1].field.id" },
 		{ document: one_checkbox({ id: "visit", label: "   " }, origin), selection: options, feature: "form.checkbox.label", path: "pages[0].placements[1].field.label" },
