@@ -7,6 +7,7 @@ import pdf.Conformance
 import pdf.Document
 import pdf.Font
 import pdf.Pdf
+import pdf.RocFont
 
 main! : List(Str) => { bytes : List(U8), work : List(U64) }
 main! = |_args| { bytes: [], work: [] }
@@ -32,9 +33,9 @@ make_document = |contents| Pdf.document({ title: "T", language: "en-AU", content
 
 ## Layout directives alone report their authored location under default and ArabicLatin shaping.
 expect {
-	latin = Font.Registry.empty.register_built_in(Font.ValidationLimits.default)?
+	latin = Font.Registry.empty.register({ bytes: RocFont.inter_regular.bytes(), registration: { provision: BuiltIn, scripts: ["Latn"] }, limits: Font.ValidationLimits.default })?
 	selected = latin.registry.with_policy([latin.face])?
-	ordered = Pdf.Options.{ fonts: Registered(selected.registry), theme: { international_text: ArabicLatin, font_selection: Policy(selected.policy) } }
+	ordered = Pdf.Options.{ fonts: RegisteredWith({ registry: selected.registry, families: RocFont.families }), theme: { international_text: ArabicLatin, font_selection: Policy(selected.policy) } }
 	_ = Pdf.prepare(make_document([Pdf.paragraph("Hello")]), ordered)?
 	cases = [
 		{ block: Pdf.page_break, code: LayoutConstraintViolated, feature: "layout.page_break_position" },
@@ -43,7 +44,7 @@ expect {
 		{ block: Pdf.spacer(12), code: LayoutConstraintViolated, feature: "layout.spacer_position" },
 		{ block: Pdf.spacer(-1), code: LayoutConstraintViolated, feature: "layout.spacer_negative" },
 	]
-	[Pdf.Options.{}, ordered].all(
+	[Pdf.Options.{ fonts: Families(RocFont.families) }, ordered].all(
 		|options| cases.all(
 			|{ block, code, feature }| is_rejected(make_document([block]), { fault: { code, feature, path: "contents[0]" }, options }),
 		),
@@ -52,9 +53,9 @@ expect {
 
 ## Blank Archive pages remain valid and a spacer at the top of a populated page is suppressed.
 expect {
-	blank = Pdf.to_bytes_with(make_document([]), { profile: Archive })?
-	ordinary = Pdf.to_bytes(make_document([Pdf.paragraph("Body")]))?
-	spaced = Pdf.to_bytes(make_document([Pdf.spacer(12), Pdf.paragraph("Body")]))?
+	blank = Pdf.to_bytes_with(make_document([]), { fonts: Families(RocFont.families), profile: Archive })?
+	ordinary = Pdf.to_bytes(make_document([Pdf.paragraph("Body")]), Families(RocFont.families))?
+	spaced = Pdf.to_bytes(make_document([Pdf.spacer(12), Pdf.paragraph("Body")]), Families(RocFont.families))?
 	!blank.is_empty() and ordinary == spaced
 }
 
@@ -73,7 +74,7 @@ expect {
 	cases.all(
 		|{ block, feature, suffix }| {
 			doc = make_document([Pdf.section([Pdf.bullets(["First", "Second"]), block])])
-			is_rejected(doc, { fault: { code: InvalidRelationship, feature, path: "contents[0].contents[1]${suffix}" }, options: {} })
+			is_rejected(doc, { fault: { code: InvalidRelationship, feature, path: "contents[0].contents[1]${suffix}" }, options: { fonts: Families(RocFont.families) } })
 		},
 	)
 }
@@ -90,5 +91,5 @@ expect {
 		{ doc: starter.add_bullets([]).add_bullets(["Heading"]).finish(), fault: first },
 		{ doc: make_document([populated, empty]), fault: second },
 		{ doc: starter.add_bullets(["First", "Second"]).add_bullets([]).finish(), fault: second },
-	].all(|{ doc, fault }| is_rejected(doc, { fault, options: {} }))
+	].all(|{ doc, fault }| is_rejected(doc, { fault, options: { fonts: Families(RocFont.families) } }))
 }

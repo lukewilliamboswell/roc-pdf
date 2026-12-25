@@ -1,20 +1,78 @@
 import Semantics
-import KernelBuiltInFontInspections
-import KernelBuiltInFonts
 import KernelFont
 
 Font :: [].{
 
-	## Packaged families are exact selections, never fallback preferences.
+	## A family names a member of `Families`. It is an exact selection, never a
+	## fallback preference.
 	Family : [Sans, Serif, Mono]
 	Style : [Regular, Bold, Italic, BoldItalic]
 	StyleFace : [Available(FaceId), Unavailable]
 	FamilyFaces := { regular : FaceId, bold : StyleFace ?? Unavailable, italic : StyleFace ?? Unavailable, bold_italic : StyleFace ?? Unavailable }.{
 		is_eq : _
 	}
-	FamilySelection : [BuiltIn(Family), Registered(FamilyFaces)]
-	SourceFace : [ThemeCode, Face(FaceId), BuiltIn({ family : Family, style : Style })]
-	SourceDefault : [Face(FaceId), BuiltIn({ family : Family, style : Style })]
+	FamilySelection : [Named(Family), Registered(FamilyFaces)]
+	SourceFace : [ThemeCode, Face(FaceId), Named({ family : Family, style : Style })]
+	SourceDefault : [Face(FaceId), Named({ family : Family, style : Style })]
+
+	## The bytes of one font and the facts that validation found in them. A
+	## top-level `Asset` is checked when the application is compiled. The
+	## application contains only the assets that it names.
+	Asset :: KernelFont.Inspection.{
+
+		## Check a font, for example the bytes of `import "x.ttf" as x : List(U8)`
+		## or of a file that the application read.
+		from_bytes : List(U8), ValidationLimits -> Try(Asset, ResourceError)
+		from_bytes = |input, ValidationLimits.(limits)| {
+			facts = KernelFont.inspect(input, KernelFont.Limits.make(limits)) ? map_font_error
+			Ok(Asset.(facts))
+		}
+
+		bytes : Asset -> List(U8)
+		bytes = |Asset.(facts)| facts.bytes
+
+		inspection : Asset -> KernelFont.Inspection
+		inspection = |Asset.(facts)| facts
+	}
+
+	## The faces of one family. A style that is not given is unavailable. No
+	## other face is used for it.
+	FamilyAssets : { regular ?: Asset, bold ?: Asset, italic ?: Asset, bold_italic ?: Asset }
+
+	## The fonts behind the family names of a theme. Body text and headings use
+	## `sans`, inline code and source blocks use `mono`, unless the theme selects
+	## other families.
+	Families : { sans ?: FamilyAssets, serif ?: FamilyAssets, mono ?: FamilyAssets }
+
+	has_family_asset : Families, { family : Family, style : Style } -> Bool
+	has_family_asset = |families, selection| match family_asset(families, selection) {
+		Available(_) => True
+		Unavailable => False
+	}
+
+	family_asset : Families, { family : Family, style : Style } -> [Available(Asset), Unavailable]
+	family_asset = |families, { family, style }| {
+		selected = match family {
+			Sans => families.?sans
+			Serif => families.?serif
+			Mono => families.?mono
+		}
+		match selected {
+			Err(_) => Unavailable
+			Ok(faces) => {
+				asset = match style {
+					Regular => faces.?regular
+					Bold => faces.?bold
+					Italic => faces.?italic
+					BoldItalic => faces.?bold_italic
+				}
+				match asset {
+					Ok(value) => Available(value)
+					Err(_) => Unavailable
+				}
+			}
+		}
+	}
 
 	## An unavailable requested style never selects the regular face.
 	style_face : FamilyFaces, Style -> StyleFace
@@ -213,7 +271,7 @@ Font :: [].{
 	]
 	ValidationLimits :: { max_bytes : U64, max_cmap_mappings : U64, max_glyphs : U64, max_tables : U64 }.{
 		default : ValidationLimits
-		default = ValidationLimits.(KernelBuiltInFontInspections.validation_limits)
+		default = ValidationLimits.({ max_bytes: 2000000, max_cmap_mappings: 1200000, max_glyphs: 65535, max_tables: 128 })
 
 		make : { max_bytes : U64, max_cmap_mappings : U64, max_glyphs : U64, max_tables : U64 } -> ValidationLimits
 		make = |limits| ValidationLimits.(limits)
@@ -246,25 +304,13 @@ Font :: [].{
 		register : Registry, { bytes : List(U8), registration : Registration, limits : ValidationLimits } -> Try({ face : FaceId, instance : InstanceId, policy : PolicyId, registry : Registry, work : RegistrationWork }, ResourceError)
 		register = |registry, { bytes, registration, limits }| register_font(registry, bytes, registration, limits)
 
-		## Register the package's built-in face, the face of `Theme.default`,
-		## as an ordinary registered face for the Latin script. Use it to put
-		## the built-in face in a registry beside caller faces: for example a
-		## monospace `Code` face (the theme's `inline.code.font`) over the built-in
-		## body face. The registry retains the package's own byte list; the
-		## face is validated exactly like caller bytes and emits the same
-		## subset as the unregistered default. `limits` apply as in
-		## `register`; `ValidationLimits.default` accepts the built-in face.
-		register_built_in : Registry, ValidationLimits -> Try({ face : FaceId, instance : InstanceId, policy : PolicyId, registry : Registry, work : RegistrationWork }, ResourceError)
-		register_built_in = |registry, limits| register_font(registry, KernelBuiltInFonts.sans_regular, { provision: BuiltIn, scripts: [Script.from_iso15924("Latn")] }, limits)
-
-		## Register one packaged face from the validation facts computed at
-		## compile time, under the `ValidationLimits.default` limits it was
-		## inspected with.
-		register_packaged : Registry, KernelBuiltInFonts.Slot, Registration -> Try({ face : FaceId, instance : InstanceId, policy : PolicyId, registry : Registry, work : RegistrationWork }, ResourceError)
-		register_packaged = |registry, slot, registration| {
+		## Register a font that `Asset.from_bytes` has checked. The facts of the
+		## asset are used again, so the font is not read a second time.
+		register_asset : Registry, Asset, Registration -> Try({ face : FaceId, instance : InstanceId, policy : PolicyId, registry : Registry, work : RegistrationWork }, ResourceError)
+		register_asset = |registry, asset, registration| {
 			validate_scripts(registration.scripts)?
-			inspection = KernelBuiltInFontInspections.inspection(slot) ? map_font_error
-			add_inspected_font(registry, slot.bytes(), registration, inspection)
+			inspection = Asset.inspection(asset)
+			add_inspected_font(registry, inspection.bytes, registration, inspection)
 		}
 
 		store : Registry -> Store

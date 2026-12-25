@@ -1,6 +1,7 @@
 import invoice.Invoice
 import pdf.Document
 import pdf.Pdf
+import pdf.RocFont
 
 Cases :: [].{
 	Case : [
@@ -17,12 +18,12 @@ Cases :: [].{
 	run : Case -> Stats
 	run = |case| {
 		result = match case {
-			Invoice => evidence(Invoice.document, { profile: AccessibleArchiveWithFiles }, 1, 0)
-			ArchiveInvoice => evidence(Invoice.document, { profile: ArchiveWithFiles }, 0, 0)
-			Files({ count, volume }) => evidence(flow_document(files(count, volume)), { profile: AccessibleArchiveWithFiles }, 1, 0)
+			Invoice => evidence(Invoice.document, { fonts: Families(RocFont.families), profile: AccessibleArchiveWithFiles }, 1, 0)
+			ArchiveInvoice => evidence(Invoice.document, { fonts: Families(RocFont.families), profile: ArchiveWithFiles }, 0, 0)
+			Files({ count, volume }) => evidence(flow_document(files(count, volume)), { fonts: Families(RocFont.families), profile: AccessibleArchiveWithFiles }, 1, 0)
 			Permutation => check_permutation({})
-			Wtpdf => evidence(flow_document(files(4, 16)), { profile: AccessibleArchiveWithFiles, wtpdf: DeclareAccessibility }, 1, 0)
-			Blank => evidence(Pdf.document({ contents: [], language: "en", title: "Empty archive" }).with_associated_files(files(4, 16)), { profile: ArchiveWithFiles }, 0, 0)
+			Wtpdf => evidence(flow_document(files(4, 16)), { fonts: Families(RocFont.families), profile: AccessibleArchiveWithFiles, wtpdf: DeclareAccessibility }, 1, 0)
+			Blank => evidence(Pdf.document({ contents: [], language: "en", title: "Empty archive" }).with_associated_files(files(4, 16)), { fonts: Families(RocFont.families), profile: ArchiveWithFiles }, 0, 0)
 			AtomicNegatives => atomic_negatives({})
 		}
 		result ?? crash "associated-file public fixture failed"
@@ -136,9 +137,9 @@ check_chunks = |expected, encoder| {
 check_permutation : {} -> Try(Cases.Stats, Pdf.Error)
 check_permutation = |_| {
 	input = files(4, 16)
-	result = evidence(flow_document(input), { profile: AccessibleArchiveWithFiles }, 1, 0)?
+	result = evidence(flow_document(input), { fonts: Families(RocFont.families), profile: AccessibleArchiveWithFiles }, 1, 0)?
 	reversed = input.rev()
-	permuted = Pdf.to_bytes_with(flow_document(reversed), { profile: AccessibleArchiveWithFiles })?
+	permuted = Pdf.to_bytes_with(flow_document(reversed), { fonts: Families(RocFont.families), profile: AccessibleArchiveWithFiles })?
 	if result.bytes != permuted {
 		crash "file registry must be independent of insertion order"
 	}
@@ -149,13 +150,13 @@ atomic_negatives : {} -> Try(Cases.Stats, Pdf.Error)
 atomic_negatives = |_| {
 	file = files(1, 1).get(0) ?? crash "missing file seed"
 	Pdf.AssociatedFile.(record) = file
-	files_profile = Pdf.Options.{ profile: AccessibleArchiveWithFiles }
+	files_profile = Pdf.Options.{ fonts: Families(RocFont.families), profile: AccessibleArchiveWithFiles }
 	large = List.repeat(1, 4194304)
 	per_file = large.append(1)
 	samples = [
-		([file], Pdf.Options.{}, "attachment.profile", "options.profile"),
-		([file], Pdf.Options.{ profile: Archive }, "attachment.profile", "options.profile"),
-		([file], Pdf.Options.{ profile: Standard }, "attachment.profile", "options.profile"),
+		([file], Pdf.Options.{ fonts: Families(RocFont.families) }, "attachment.profile", "options.profile"),
+		([file], Pdf.Options.{ fonts: Families(RocFont.families), profile: Archive }, "attachment.profile", "options.profile"),
+		([file], Pdf.Options.{ fonts: Families(RocFont.families), profile: Standard }, "attachment.profile", "options.profile"),
 		([], files_profile, "attachment.missing", "associated_files"),
 		([file, file], files_profile, "attachment.duplicate", "associated_files[1].filename"),
 		([Pdf.AssociatedFile.{ ..record, filename: "../part.xml" }], files_profile, "attachment.filename", "associated_files[0].filename"),

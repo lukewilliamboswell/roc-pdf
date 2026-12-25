@@ -4,6 +4,7 @@ app [main!] {
 }
 
 import pdf.Pdf
+import pdf.RocFont
 
 facade_document = Pdf.document({
 	contents: [Pdf.paragraph("Café PDF generation in pure Roc.")],
@@ -13,7 +14,7 @@ facade_document = Pdf.document({
 
 ## The bundled Pdf import emits a PDF 2.0 paragraph with accented text.
 expect {
-	bytes = Pdf.to_bytes(facade_document)?
+	bytes = Pdf.to_bytes(facade_document, Families(RocFont.families))?
 	bytes.sublist({ start: 0, len: 9 }) == Str.to_utf8("%PDF-2.0\n") and bytes.len() > 667
 }
 
@@ -25,7 +26,7 @@ expect {
 		title: "Atomic negative",
 	})
 
-	match Pdf.to_bytes(document) {
+	match Pdf.to_bytes(document, Families(RocFont.families)) {
 		Err(InvalidDocument({ diagnostics: [{ code: FeatureUnavailable, .. }], .. })) => True
 		_ => False
 	}
@@ -43,7 +44,7 @@ main! = |args| {
 		language: "en-AU",
 		title,
 	})
-	bytes = Pdf.to_bytes(document) ?? crash "bundle consumer failed to emit a PDF"
+	bytes = Pdf.to_bytes(document, Families(RocFont.families)) ?? crash "bundle consumer failed to emit a PDF"
 
 	{ bytes, work: [bytes.len()] }
 }

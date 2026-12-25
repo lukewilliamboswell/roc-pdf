@@ -1,6 +1,6 @@
 import Font
 import KernelBidiBoundary
-import KernelBuiltInFonts
+import shaping.Font as BuiltInFaces
 import KernelFont
 import KernelGsub
 import KernelLatinShape
@@ -1994,7 +1994,7 @@ expect {
 	# its template, while a later split can diverge midway through a request.
 	unicode = "ABCD"
 	analysis = KernelUnicode.analyze(unicode, KernelUnicode.default_limits)?
-	font = KernelFont.inspect(KernelBuiltInFonts.sans_regular, KernelFont.Limits.make({ max_bytes: 2000000, max_cmap_mappings: 10000, max_glyphs: 10000, max_tables: 32 }))?
+	font = KernelFont.inspect(BuiltInFaces.sans_bytes, KernelFont.Limits.make({ max_bytes: 2000000, max_cmap_mappings: 10000, max_glyphs: 10000, max_tables: 32 }))?
 	request = |start, length, face, occurrence| {
 		clusters: Semantics.IndexRange.from_start_and_length({ start, length }),
 		instance: Font.InstanceId.from_index(face),

@@ -10,6 +10,7 @@ import pdf.Layout
 import pdf.Image
 import pdf.Scene
 import pdf.Theme
+import pdf.RocFont
 import "../../vendor/fonts/Inter-4.1-Regular.ttf" as inter_full : List(U8)
 
 make_report : Str -> Try(List(U8), Pdf.Error)
@@ -25,7 +26,7 @@ make_report = |summary| {
 		title: "Quarterly report",
 	})
 
-	Pdf.to_bytes(document)
+	Pdf.to_bytes(document, Families(RocFont.families))
 }
 
 ## The one-import facade emits authored content with the default profile, without exposing
@@ -45,7 +46,7 @@ expect {
 		title: "Forward figure",
 	})
 
-	match Pdf.to_bytes(document) {
+	match Pdf.to_bytes(document, Families(RocFont.families)) {
 		Ok(bytes) => bytes.sublist({ start: 0, len: 9 }) == Str.to_utf8("%PDF-2.0\n")
 		Err(_) => False
 	}
@@ -66,7 +67,7 @@ expect {
 		language: "en",
 		title: "Raster figure",
 	})
-	bytes = Pdf.to_bytes(document)?
+	bytes = Pdf.to_bytes(document, Families(RocFont.families))?
 	bytes.sublist({ start: 0, len: 9 }) == Str.to_utf8("%PDF-2.0\n") and bytes.len() > 1000
 }
 
@@ -77,11 +78,11 @@ expect {
 	bad_drawing = Scene.Drawing.empty.image({ image: bad_image, placement: Layout.rect({ x: 0, y: 0, width: 120, height: 60 }) })
 	bad_document = Pdf.document({ contents: [Pdf.figure({ drawing: bad_drawing, alt: "Malformed raster", caption: Pdf.no_caption })], language: "en", title: "Bad raster" })
 	empty_alt_document = Pdf.document({ contents: [Pdf.figure({ drawing: bad_drawing, alt: "", caption: Pdf.no_caption })], language: "en", title: "Missing alternative" })
-	bad_rejected = match Pdf.to_bytes(bad_document) {
+	bad_rejected = match Pdf.to_bytes(bad_document, Families(RocFont.families)) {
 		Err(InvalidDocument({ diagnostics: [{ code: InvalidRelationship, details: ["DecodedLengthMismatch"], feature: Feature("image.invalid"), .. }], .. })) => True
 		_ => False
 	}
-	empty_rejected = match Pdf.prepare(empty_alt_document, Pdf.Options.default) {
+	empty_rejected = match Pdf.prepare(empty_alt_document, Pdf.Options.{ fonts: Families(RocFont.families) }) {
 		Err(InvalidDocument({ diagnostics: [{ code: InvalidRelationship, details: ["contents[0]"], feature: Feature("document.figure_alternative_empty"), .. }], .. })) => True
 		_ => False
 	}
@@ -105,7 +106,7 @@ expect {
 	navigated = document
 		.with_outline([{ depth: 0, destination: "habitat", open: True, title: "Habitat" }])
 		.with_page_labels([{ prefix: "", start_number: 1, start_page: 0, style: DecimalArabic }])
-	bytes = Pdf.to_bytes(navigated)?
+	bytes = Pdf.to_bytes(navigated, Families(RocFont.families))?
 
 	bytes.sublist({ start: 0, len: 9 }) == Str.to_utf8("%PDF-2.0\n") and bytes.len() > 4717
 }
@@ -113,7 +114,7 @@ expect {
 ## Nested profile and option modules use current package shorthand syntax;
 ## the Archive profile is executable through the public options.
 expect {
-	options = Pdf.Options.{ profile: Pdf.Profile.Archive }
+	options = Pdf.Options.{ fonts: Families(RocFont.families), profile: Pdf.Profile.Archive }
 	document = Pdf.document({ contents: [], language: "en-AU", title: "Archive" })
 	bytes = Pdf.to_bytes_with(document, options)?
 
@@ -122,7 +123,7 @@ expect {
 
 ## AccessibleArchive rejects a blank page transactionally with a located diagnostic.
 expect {
-	options = Pdf.Options.{ profile: Pdf.Profile.AccessibleArchive }
+	options = Pdf.Options.{ fonts: Families(RocFont.families), profile: Pdf.Profile.AccessibleArchive }
 	document = Pdf.document({ contents: [], language: "en-AU", title: "Accessible" })
 
 	match Pdf.to_chunks_with(document, options) {
@@ -138,7 +139,7 @@ main! = |_args| { bytes: [], work: [] }
 ## The source face can be the registered packaged face; no private module or
 ## token semantic element is needed by an external highlighter.
 expect {
-	registered = Font.Registry.empty.register_built_in(Font.ValidationLimits.default)?
+	registered = Font.Registry.empty.register({ bytes: RocFont.inter_regular.bytes(), registration: { provision: BuiltIn, scripts: ["Latn"] }, limits: Font.ValidationLimits.default })?
 	keyword : Pdf.SourceForeground
 	keyword = { start: 0, end: 3, color: "#8000c0" }
 	document = Pdf.document({ title: "Source foreground contract", language: "en", contents: [Pdf.source_block({ text: "app [main!] {}\n", face: Face(registered.face), foregrounds: [keyword] })] })
@@ -200,10 +201,10 @@ expect {
 	expanded = Pdf.document({ contents: [Pdf.rich_paragraph([Pdf.expansion({ text: "ID", expanded: "Identifier${suffix}" })])], language: "en-AU", title: "Expanded text" })
 	figure = Pdf.document({ contents: [Pdf.figure({ drawing, alt: "Illustration${suffix}", caption: Pdf.no_caption })], language: "en-AU", title: "Illustration" })
 	cases = [(make(suffix), "outline[0].title"), (label, "page_labels[0].prefix"), (expanded, "contents[0].inlines[0]"), (figure, "contents[0]")]
-	options = Pdf.Options.{ profile: AccessibleArchive }
+	options = Pdf.Options.{ fonts: Families(RocFont.families), profile: AccessibleArchive }
 	Pdf.to_bytes_with(base, options).is_ok() and cases.all(
 		|(doc, path)| {
-			Pdf.to_bytes_with(doc, { profile: Archive }).is_ok()
+			Pdf.to_bytes_with(doc, { fonts: Families(RocFont.families), profile: Archive }).is_ok()
 				and rejects_readable_string(Pdf.to_bytes_with(doc, options), path)
 				and rejects_readable_string(Pdf.to_chunks_with(doc, options), path)
 		},
@@ -220,8 +221,8 @@ rejects_readable_string = |result, path| match result {
 ## language. Both export paths report the catalog or authored inline path.
 expect {
 	make = |language, inline| Pdf.document({ contents: [Pdf.rich_paragraph([Pdf.in_language(inline, [Pdf.text("Review the terms.")])])], language, title: "Specific language" })
-	archive = Pdf.Options.{ profile: Archive }
-	combined = Pdf.Options.{ profile: AccessibleArchive }
+	archive = Pdf.Options.{ fonts: Families(RocFont.families), profile: Archive }
+	combined = Pdf.Options.{ fonts: Families(RocFont.families), profile: AccessibleArchive }
 	positive = Pdf.to_bytes_with(make("en-AU", "en-GB-x-edition"), combined).is_ok()
 	catalog = ["und", "und-Latn", "mul", "mis", "zxx"].map(|tag| (make(tag, "en"), "language"))
 	scoped = ["und", "UND-Latn", "mul", "mis", "zxx", "I-Default", "x-internal"].map(|tag| (make("en", tag), "contents[0].inlines[0]"))
@@ -244,7 +245,7 @@ rejects_unspecified_language = |result, path| match result {
 ## The catalog separately keeps its language/script/region-only subset.
 expect {
 	make = |language, inline| Pdf.document({ contents: [Pdf.rich_paragraph([Pdf.in_language(inline, [Pdf.text("Review the terms.")])])], language, title: "Language subtags" })
-	options = Pdf.Options.{ profile: AccessibleArchive }
+	options = Pdf.Options.{ fonts: Families(RocFont.families), profile: AccessibleArchive }
 	inline_rejected = ["de-1901-1901", "sl-rozaj-BISKE-ROZAJ", "en-u-ca-gregory-U-nu-latn"].all(
 		|tag| {
 			doc = make("en", tag)
@@ -283,7 +284,7 @@ expect {
 		language: "en-AU",
 		title: "Presentation and structure",
 	})
-	{ report, .. } = Pdf.prepare_with_report(doc, { options: { profile: AccessibleArchive } })?
+	{ report, .. } = Pdf.prepare_with_report(doc, { options: { fonts: Families(RocFont.families), profile: AccessibleArchive } })?
 	report.obligations.contains({ obligation: StructureMeaningful, path: "document" })
 		and report.obligations.contains({ obligation: ArtifactClassificationMeaningful, path: "document" })
 }
@@ -293,16 +294,16 @@ expect {
 ## before returning a report or prepared document.
 expect {
 	doc = Pdf.document({ title: "Preparation report", language: "en-AU", contents: [Pdf.paragraph("Inspect the report.")] })
-	options = Pdf.Options.default
+	options = Pdf.Options.{ fonts: Families(RocFont.families) }
 	ordinary = Pdf.prepare(doc, options)?
-	omitted = Pdf.prepare_with_report(doc, {})?
+	omitted = Pdf.prepare_with_report(doc, { options: { fonts: Families(RocFont.families) } })?
 	explicit = Pdf.prepare_with_report(doc, { options, budget: { max_entries: 65536, max_text_bytes: 4194304 } })?
-	tighter = Pdf.prepare_with_report(doc, { budget: { max_entries: 100, max_text_bytes: 1024 } })?
+	tighter = Pdf.prepare_with_report(doc, { options: { fonts: Families(RocFont.families) }, budget: { max_entries: 100, max_text_bytes: 1024 } })?
 	bytes = Pdf.to_bytes_prepared(ordinary)?
 	omitted_bytes = Pdf.to_bytes_prepared(omitted.prepared)?
 	explicit_bytes = Pdf.to_bytes_prepared(explicit.prepared)?
 	tighter_bytes = Pdf.to_bytes_prepared(tighter.prepared)?
-	exhausted = |budget| match Pdf.prepare_with_report(doc, { budget: budget }) {
+	exhausted = |budget| match Pdf.prepare_with_report(doc, { options: { fonts: Families(RocFont.families) }, budget: budget }) {
 		Err(InvalidDocument({ diagnostics: [{ code: BudgetExceeded, feature: Feature("report.budget_exceeded"), .. }], .. })) => True
 		_ => False
 	}
@@ -321,7 +322,7 @@ expect {
 	row = Pdf.row([Pdf.header_cell(Column, [Pdf.text("Heading")])])
 	table = Pdf.table({ body_rows: List.repeat(row, 361), caption: Pdf.no_caption, columns: [{ align: Start, width: Content }], footer_rows: [], header_rows: [], row_split: KeepRows })
 	doc = Pdf.document({ contents: [table], language: "en-AU", title: "Bounded headers" })
-	options = Pdf.Options.{ profile: AccessibleArchive }
+	options = Pdf.Options.{ fonts: Families(RocFont.families), profile: AccessibleArchive }
 	exceeds_header_budget(Pdf.to_bytes_with(doc, options)) and exceeds_header_budget(Pdf.to_chunks_with(doc, options))
 }
 
@@ -367,9 +368,9 @@ expect {
 		Pdf.cell_with(label, { column_span: 1, row_span: 1, align: FirstColumn, fill: NoCellFill }),
 		Pdf.cell_with(amount, { row_span: 1, column_span: 1, align: Aligned(End), fill: CellFill(tint) }),
 	)
-	ordinary_bytes = Pdf.to_bytes(shorthand)?
-	configured_bytes = Pdf.to_bytes(configured)?
-	explicit_bytes = Pdf.to_bytes(explicit)?
+	ordinary_bytes = Pdf.to_bytes(shorthand, Families(RocFont.families))?
+	configured_bytes = Pdf.to_bytes(configured, Families(RocFont.families))?
+	explicit_bytes = Pdf.to_bytes(explicit, Families(RocFont.families))?
 	ordinary_bytes == configured_bytes and configured_bytes == explicit_bytes
 }
 
@@ -383,6 +384,7 @@ expect {
 	})
 	limited : Pdf.Options
 	limited = {
+		fonts: Families(RocFont.families),
 		theme: { latin_shaping: InterLatin },
 		budgets: { max_inter_latin_scalars: 3 },
 	}
@@ -391,6 +393,6 @@ expect {
 		_ => False
 	}
 	exact = Pdf.to_bytes_with(document, { ..limited, budgets: { max_inter_latin_scalars: 4 } })?
-	ordinary = Pdf.to_bytes_with(document, { theme: limited.theme })?
+	ordinary = Pdf.to_bytes_with(document, { fonts: Families(RocFont.families), theme: limited.theme })?
 	rejected and exact == ordinary
 }

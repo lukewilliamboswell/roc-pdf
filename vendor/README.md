@@ -28,7 +28,7 @@ satisfy the pin. `package/main.roc` and `package/all.roc` declare the same depen
 
 | Package | Version | Release bundle | Archive SHA-256 | License | Use |
 | --- | --- | --- | --- | --- | --- |
-| `roc-lang/unicode` | 4.4.0 | [9qGDBYdjWTJFMhauxdUMpWHDQuzRd4E4E2dtBDHNffnS.tar.zst](https://github.com/roc-lang/unicode/releases/download/4.4.0/9qGDBYdjWTJFMhauxdUMpWHDQuzRd4E4E2dtBDHNffnS.tar.zst) | `73a7d30b8e93e08bab73b9f548df3416bda3a06c6358ba020e12c2d4d5eaddbc` | UPL-1.0 | Scalar, segmentation, bidirectional, and case analysis |
+| `roc-lang/unicode` | 4.4.1 | [7aDTnWAtMcnE4fwtFAbRDehuW4NTSBXZmQD73WdEMG4C.tar.zst](https://github.com/roc-lang/unicode/releases/download/4.4.1/7aDTnWAtMcnE4fwtFAbRDehuW4NTSBXZmQD73WdEMG4C.tar.zst) | `c5e1c0dfc0ed95755dc043a31a71f1caf7ac8a87db34f8ab4e0892dd82d39c3f` | UPL-1.0 | Scalar, segmentation, bidirectional, and case analysis |
 | `lukewilliamboswell/roc-deflate` | 0.6.0-rc4 | [4uQ519efG7cnKLnx6ysttpRDd3EuLw4qPM5YAYHKTqfj.tar.zst](https://github.com/lukewilliamboswell/roc-deflate/releases/download/0.6.0-rc4/4uQ519efG7cnKLnx6ysttpRDd3EuLw4qPM5YAYHKTqfj.tar.zst) | `118df2c7b371e8e65afc32220acca6cdb781e56b721d26cba72436c80b908f9a` | Apache-2.0 | DEFLATE compression behind `package/KernelDeflate.roc` |
 
 `roc-font` 0.3.0 resolves to commit

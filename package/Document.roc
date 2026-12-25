@@ -1,3 +1,4 @@
+import KernelSort
 import KernelDrawingGroups
 import KernelDrawingPath
 import KernelAssociatedFiles
@@ -2631,7 +2632,8 @@ build_index_entries = |props, preceding_locations, limits| {
 		$entries = $entries.append({ entry, key: entry.term.to_utf8(), position: $index })
 		$index = $index + 1
 	}
-	sorted = $entries.sort_with(
+	sorted = KernelSort.sort_with(
+		$entries,
 		|left, right| match compare_index_terms(left.key, right.key) {
 			Same => if (left.position < right.position) Before else if (left.position > right.position) After else Same
 			order => order
@@ -2673,7 +2675,8 @@ validate_large_index_targets = |destinations, entry| {
 	}
 	# Sort only the valid prefix. The earliest repeated position in that
 	# prefix takes precedence over the first empty target.
-	sorted = $keys.sort_with(
+	sorted = KernelSort.sort_with(
+		$keys,
 		|left, right| match compare_index_terms(left.key, right.key) {
 			Same => if (left.position < right.position) Before else if (left.position > right.position) After else Same
 			order => order

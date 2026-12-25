@@ -7,6 +7,7 @@ import pf.Stdout
 import pdf.Document
 import pdf.Image
 import pdf.Pdf
+import pdf.RocFont
 import weaver.Cli
 import weaver.Opt
 
@@ -16,7 +17,7 @@ Harness :: [].{
 		description : Str,
 		builder : builder,
 		build : Documents.Sample, workload -> Document,
-		defaults : Pdf.Options ?? {},
+		defaults : Pdf.Options ?? { fonts: Families(RocFont.families) },
 		max_units : U64 ?? U64.highest,
 	}
 
@@ -50,7 +51,7 @@ Harness :: [].{
 			short: "",
 			long: "max-pages",
 			help: "Page budget passed to Pdf.Options.",
-			default: Value(Pdf.Options.default.max_pages),
+			default: Value(Pdf.Options.{ fonts: Families(RocFont.families) }.max_pages),
 		}),
 		max_source_script_runs: Opt.maybe_u64({
 			short: "",

@@ -2,6 +2,7 @@ import pdf.Font
 import pdf.Document
 import pdf.Pdf
 import pdf.Theme
+import pdf.RocFont
 import "../assets/CallerFont-Regular.ttf" as caller_font_bytes : List(U8)
 import "../assets/NotoSansSC-CJK-Fixture.ttf" as cjk_font_bytes : List(U8)
 
@@ -323,7 +324,7 @@ builtin_policy = |runtime_argument_count| {
 	## so this is a real runtime request rather than a constant the compiler
 	## could fold away.
 	theme = Theme.{ font_selection: Policy(Font.PolicyId.from_index(runtime_argument_count - 2)) }
-	options = Pdf.Options.{ profile: Archive, theme: theme }
+	options = Pdf.Options.{ fonts: Families(RocFont.families), profile: Archive, theme: theme }
 	matched = match Pdf.to_bytes_with(mixed_document({}), options) {
 		Err(InvalidFontSelection([InvalidPolicy(policy)])) => if (policy.index() == 0) 1 else 0
 		_ => 0

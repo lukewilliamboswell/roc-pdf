@@ -4,6 +4,7 @@ import thai.Notice
 import arabic.Invoice as ArabicInvoice
 import pdf.Document
 import pdf.Pdf
+import pdf.RocFont
 
 Cases :: [].{
 	Case : [Arabic({ wtpdf : Bool }), ArabicAtomic, Atomic, Hindi({ wtpdf : Bool }), HindiAtomic, Thai({ wtpdf : Bool }), ThaiAtomic, ThaiWrap({ count : U64 }), Invoice({ wtpdf : Bool }), Wrap({ count : U64 })]
@@ -93,7 +94,7 @@ atomic = |options| {
 	first = require_fixture(ordered.get(0))
 	selected = require_fixture(registry.with_policy([first]))
 	latin_only : Pdf.Options
-	latin_only = { fonts: Registered(selected.registry), theme: { font_selection: Policy(selected.policy), international_text: HebrewLatin } }
+	latin_only = { fonts: RegisteredWith({ registry: selected.registry, families: RocFont.families }), theme: { font_selection: Policy(selected.policy), international_text: HebrewLatin } }
 	cases = [
 		{ text: "שָ", selected_options: options, diagnostics: "text.international_cluster" },
 		{ text: "A\u(2067)אב", selected_options: options, diagnostics: "text.international_control" },

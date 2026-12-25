@@ -2,6 +2,7 @@ import pdf.Color
 import pdf.Document
 import pdf.Layout
 import pdf.Pdf
+import pdf.RocFont
 
 Cases :: [].{
 	Case : [AtomicBudget({ count : U64 }), Report({ count : U64, wtpdf : Bool })]
@@ -31,7 +32,7 @@ atomic_budget = |count| {
 }
 
 themed : Pdf.Options
-themed = { theme: { family: BuiltIn(Sans), latin_shaping: InterLatin } }
+themed = { fonts: Families(RocFont.families), theme: { family: Named(Sans), latin_shaping: InterLatin } }
 
 evidence : U64, Bool -> Try({ bytes : List(U8), work : List(U64) }, Pdf.Error)
 evidence = |count, wtpdf| {

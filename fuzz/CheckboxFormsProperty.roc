@@ -2,6 +2,7 @@ import star.Fuzz
 import pdf.Document
 import pdf.Layout
 import pdf.Pdf
+import pdf.RocFont
 
 CheckboxFormsProperty := [].{
 	target = Fuzz.target({
@@ -61,7 +62,7 @@ test = |input| {
 		page.finish()
 	}
 	doc = Pdf.fixed_document({ pages: [finished], language: "en", title: "Checkbox fuzz witness" })
-	options = Pdf.Options.{ profile: AccessibleForm }
+	options = Pdf.Options.{ fonts: Families(RocFont.families), form_font: RocFont.form_sans, profile: AccessibleForm }
 	match Pdf.prepare_with_report(doc, { options: options }) {
 		Ok({ prepared, report }) if report.facts.blocks.len() == (if (variant == 2) 3 else 1) => {
 			if report.facts.blocks.all(|block| block.role == "Lbl" and block.first_page == 1) and Pdf.to_bytes_prepared(prepared).is_ok() {
@@ -76,7 +77,7 @@ test = |input| {
 rejection : Document.FixedPage, Str -> Fuzz.Outcome
 rejection = |page, expected| {
 	doc = Pdf.fixed_document({ pages: [page], language: "en", title: "Checkbox fuzz rejection" })
-	options = Pdf.Options.{ profile: AccessibleForm }
+	options = Pdf.Options.{ fonts: Families(RocFont.families), form_font: RocFont.form_sans, profile: AccessibleForm }
 	if rejects(Pdf.to_bytes_with(doc, options), expected) and rejects(Pdf.to_chunks_with(doc, options), expected) {
 		Fuzz.keep
 	} else {

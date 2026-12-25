@@ -3,6 +3,7 @@ import pdf.Document
 import pdf.Layout
 import pdf.Pdf
 import pdf.Scene
+import pdf.RocFont
 
 Anchors :: [].{
 	Error : [EvidenceFailure, BadScale, MissingRejection(Str)]
@@ -62,6 +63,7 @@ Anchors :: [].{
 
 options : I64 -> Pdf.Options
 options = |height| {
+	fonts: Families(RocFont.families),
 	page_size: Custom({ width: 310, height: Layout.Unit.points(height) }),
 	theme: { page_margin: { top: 20, bottom: 20, left: 20, right: 20 }, body: { size: 10, leading: 14 }, paragraph_spacing: 4 },
 	wtpdf: DeclareAccessibility,

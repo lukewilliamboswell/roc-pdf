@@ -1,6 +1,6 @@
 app [main!] {
 	pdf: "../../package/main.roc",
-	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
+	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.29.0/9WyaGWRAjfxQYBS6Q1BkXR3F1mauDvLUzQDaQmLVAWWC.tar.zst",
 }
 import pf.OsStr
 import pf.Path
@@ -12,6 +12,7 @@ import pdf.Layout
 import pdf.Pdf
 import pdf.Scene
 import pdf.Theme
+import pdf.RocFont
 import "fonts/NotoSans-Regular.ttf" as regular_bytes : List(U8)
 import "fonts/NotoSans-Bold.ttf" as bold_bytes : List(U8)
 import "fonts/SourceCodePro-Regular.ttf" as mono_bytes : List(U8)
@@ -28,7 +29,7 @@ main! : List(OsStr) => Try({}, _)
 main! = |_args| {
 	fonts = register_fonts({})?
 	options : Pdf.Options
-	options = { theme: theme(fonts), fonts: Registered(fonts.registry), page_size: Letter }
+	options = { theme: theme(fonts), fonts: RegisteredWith({ registry: fonts.registry, families: { sans: { italic: RocFont.inter_italic } } }), page_size: Letter }
 	blocks = contents(options) ? PdfFailed
 	document = Pdf.document({
 		contents: blocks,
@@ -103,7 +104,7 @@ theme = |faces| {
 	},
 	inline: {
 		strong: { font: Face(faces.bold) },
-		emphasis: { color: Themed(indigo), font: Family(BuiltIn(Sans)) },
+		emphasis: { color: Themed(indigo), font: Family(Named(Sans)) },
 		code: { color: Themed(pink), font: Face(faces.mono), scale: Percent(88) },
 	},
 	page_margin: { top: 48, right: 60, bottom: 46, left: 60 },

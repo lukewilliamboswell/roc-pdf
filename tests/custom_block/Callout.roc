@@ -4,6 +4,7 @@ import pdf.Layout
 import pdf.Pdf
 import pdf.Scene
 import pdf.Theme
+import pdf.RocFont
 
 ## A "key figures" callout: a separately authored extension of the
 ## custom-block seam. It uses only the public `Pdf`, `Scene`, `Layout`,

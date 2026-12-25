@@ -36,8 +36,8 @@ Theme := {
 	bullet_indent : Layout.Unit ?? 18,
 	face : Font.FaceId ?? Font.FaceId.from_index(0),
 
-	## FromOptions selects Inter with built-in resources, or `face` with a
-	## caller registry. Explicit families declare their exact supported styles.
+	## FromOptions selects the `sans` family of `Pdf.Options.fonts`, or `face`
+	## with a caller registry. Explicit families declare their exact styles.
 	family : FamilyChoice ?? FromOptions,
 	font_selection : FontSelection ?? StyleFaces,
 	furniture : FurnitureStyle ?? BodyStyle,
@@ -48,7 +48,7 @@ Theme := {
 	link : LinkStyle ?? {},
 	page_margin : PageMargin ?? {},
 	paragraph_spacing : Layout.Unit ?? 8,
-	source_code : Font.SourceDefault ?? BuiltIn({ family: Mono, style: Regular }),
+	source_code : Font.SourceDefault ?? Named({ family: Mono, style: Regular }),
 	table : TableStyle ?? {},
 	title : TitleStyle ?? {},
 }.{
@@ -65,7 +65,7 @@ Theme := {
 	## face of the options' font registry, such as a bold face for
 	## headings. It must cover the text it sets.
 	FaceChoice : [Face(Font.FaceId), ThemeFace]
-	FamilyChoice : [FromOptions, BuiltIn(Font.Family), Registered(Font.FamilyFaces)]
+	FamilyChoice : [FromOptions, Named(Font.Family), Registered(Font.FamilyFaces)]
 
 	## Body text: paragraphs, list items, and table cells. Furniture inherits
 	## this style unless `furniture` selects its own.

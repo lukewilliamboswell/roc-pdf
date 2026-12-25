@@ -433,9 +433,9 @@ Pdf :: [].{
     to_bytes_prepared : Prepared -> Try(List(U8), Error)
     to_chunks_prepared : Prepared, ChunkRetention -> Try(Encode, Error)
 
-    to_bytes : Document -> Try(List(U8), Error)
+    to_bytes : Document, FontSource -> Try(List(U8), Error)
     to_bytes_with : Document, Options -> Try(List(U8), Error)
-    to_chunks : Document -> Try(Encode, Error)
+    to_chunks : Document, FontSource -> Try(Encode, Error)
     to_chunks_with : Document, Options -> Try(Encode, Error)
     next_chunk : Encode -> ChunkStep
     ChunkStep : [Done, Emit(List(U8), Encode)]
@@ -519,9 +519,9 @@ an exercised authoring path. Unsupported compositions return stable feature
 diagnostics before emission.
 
 Packaging and PDF embedding are separate boundaries. The core package ships
-only the small, audited deterministic assets required by its default facade,
-including its explicitly supported built-in family/style set and, when the static
-profile is available, its default sRGB profile. Broad multilingual fonts,
+only small, audited deterministic assets: the faces of `RocFont` and the default
+sRGB profile. No module of the core refers to a font file. An application names
+each font that it uses, so its binary contains only those fonts. Broad multilingual fonts,
 specialist typefaces, images, and language-specific data are not accumulated in
 the core package merely to make them selectable. They may be supplied by the
 application or by optional pure Roc asset packages chosen by the application.
@@ -545,9 +545,10 @@ its once-produced inspection facts; it does not copy the font payload into a
 second byte list. A theme's `face` (or a style's `Face(face)`) accepts the
 returned face handle. A caller
 cannot register a name, path, URL, partial stream, or caller-selected identity.
-`Font.Registry.register_built_in` registers the packaged face through the same
-path, so an application can combine it with caller faces in one registry
-without supplying a copy of the package's font bytes.
+`Font.Asset.from_bytes` validates a font without a registry. The asset keeps the
+bytes and the inspection facts together, and `Font.Registry.register_asset` uses
+those facts again. When an application gives an asset a top-level name, the
+compiler evaluates the validation and stores the bytes one time.
 
 Validated font identity and metrics are source facts. Inspection records exact
 ranges for the selected family, full, and PostScript name strings and the OS/2
@@ -589,7 +590,7 @@ make_report = |summary| {
         ],
     })
 
-    Pdf.to_bytes(document)
+    Pdf.to_bytes(document, Families(RocFont.families))
 }
 ----
 
@@ -625,8 +626,9 @@ visible and carry the fields required by that choice.
 
 === Defaults contract
 
-`Pdf.to_bytes` is equivalent to `Pdf.to_bytes_with(document,
-Pdf.Options.default)`. This section states the enduring production defaults.
+`Pdf.to_bytes(document, fonts)` is equivalent to
+`Pdf.to_bytes_with(document, { fonts })`. `fonts` has no default, so an
+application without a font choice does not compile. This section states the enduring production defaults.
 The xref:contributor-conformance.adoc[conformance chapter] records the
 evidence for the supported subset of the default profile. The defaults are:
 
@@ -638,7 +640,7 @@ evidence for the supported subset of the default profile. The defaults are:
   catalog `/ViewerPreferences << /DisplayDocTitle true >>`.
 - Catalog `/MarkInfo` and page `/Tabs` checks for tagged and PDF/UA-2 output.
 - Embedded and deterministically subsetted selected fonts with known embedding
-  rights. The default theme selects the small packaged face; an overriding
+  rights. The default theme selects the `sans` and `mono` families of `fonts`; an overriding
   theme may select a validated caller-provided face. There is no system-font
   lookup or substitution.
 - The pinned sRGB output intent and color-managed static profile.
@@ -1772,7 +1774,7 @@ copies resource ranges into bounded owned chunks and gives predictable output-
 chunk retention. Generated syntax, DEFLATE output, subsets, transformed raster
 data, and views into large internal stores are never shared this way.
 
-`Pdf.Options.default` selects `ShareUnchangedResources`, optimized for a sink
+`Pdf.Options` defaults to `ShareUnchangedResources`, optimized for a sink
 that consumes and releases each chunk before requesting the next one. The
 choice affects allocation, copying, and retention only; it cannot affect PDF
 bytes, which is why retention may be chosen at emission while compression,
@@ -2092,8 +2094,8 @@ downstream.
 
 == Packaged roc-font families
 
-The built-in facade supplies Inter for ordinary body/headings, Merriweather for
-explicit serif typography, and Fira Code for inline/source code. Ten unchanged
+`RocFont.families` supplies Inter for the `sans` family, Merriweather for
+`serif` and Fira Code for `mono`. Each face is its own value. Ten unchanged
 upstream static faces provide genuine Regular/Bold and, for sans/serif,
 Italic/Bold Italic. No runtime instancing, synthetic styling or automatic
 fallback is permitted. Unsupported glyphs, scripts and requested styles return
@@ -2102,8 +2104,8 @@ cross the same validated resource boundary and never acquire missing styles
 from another family implicitly.
 
 Font planning resolves named family/style intent once into exact validated face
-IDs before shaping. Only demanded packaged faces are inspected, in canonical
-order; registry reuse consumes retained inspection facts and immutable original
+IDs before shaping. Only demanded faces join the registry, in canonical
+order, with the facts of their assets; registry reuse consumes retained inspection facts and immutable original
 payloads. Preorder style-state propagation and dense face/candidate indexes bound
 selection work linearly in authored input and registry size. The explicit
 `RocFont.register` adapter may register the complete fixed set for application

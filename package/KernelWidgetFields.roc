@@ -1,5 +1,6 @@
-import KernelBuiltInFont
+import KernelSort
 import KernelFont
+import KernelPdfFont
 import KernelSpan
 import Layout
 
@@ -51,12 +52,18 @@ KernelWidgetFields :: [].{
 	EditableFont : {
 		bytes : List(U8),
 		name : Str,
+		flags : I64,
 		metrics : { ascent : I64, bbox : List(I64), cap_height : I64, descent : I64 },
 		widths : List(I64),
 	}
 
+	## The face for editable text. The whole face goes into the file, because a
+	## reader types new characters with it.
+	FormFont : [NoFormFont, FormFont(KernelFont.Inspection)]
+
 	Error : [
-		FontUnavailable,
+		FontMissing(Location),
+		FontUnsuitable,
 		CountLimit({ actual : U64, maximum : U64, has_checkbox : Bool }),
 		DuplicateId(Located),
 		InvalidId(Located),
@@ -97,21 +104,18 @@ KernelWidgetFields :: [].{
 		}
 	}
 
-	prepare : List(Authored), Budgets -> Try(Plan, Error)
-	prepare = |fields, budgets| {
+	prepare : List(Authored), FormFont, Budgets -> Try(Plan, Error)
+	prepare = |fields, form_font, budgets| {
 		max_fields = budgets.max_fields
 		if fields.len() > max_fields {
 			return Err(CountLimit({ actual: fields.len(), maximum: max_fields, has_checkbox: fields.any(|input| kind(input.field) == CheckboxKind) }))
 		}
-		font = if fields.any(
-			|input| match input.field {
-				TextWidget(_) => True
-				CheckboxWidget(_) => False
-			},
-		) {
-			WithEditableFont(editable_font?)
-		} else {
-			NoEditableFont
+		font = match fields.find_first(|input| KernelWidgetFields.kind(input.field) == TextKind) {
+			Ok(text_field) => match form_font {
+				FormFont(inspection) => WithEditableFont(editable_font(inspection)?)
+				NoFormFont => return Err(FontMissing(text_field.location))
+			}
+			Err(_) => NoEditableFont
 		}
 		var $prepared = List.with_capacity(fields.len())
 		for input in fields {
@@ -182,7 +186,7 @@ validate_field = |{ field, geometry, group, location }, font, budgets| {
 		TextWidget(props) => {
 			widths = match font {
 				WithEditableFont(editable) => editable.widths
-				NoEditableFont => return Err(FontUnavailable)
+				NoEditableFont => return Err(FontMissing(location))
 			}
 			Text(validate_value(props.value, location, geometry.widget.size.width.raw() - 8000, widths)?)
 		}
@@ -240,7 +244,8 @@ check_unique_ids = |fields| {
 		$identities = $identities.append({ bytes: Str.to_utf8(field.id), location: field.location, order: $order, kind: field_kind(field.value) })
 		$order = $order + 1
 	}
-	sorted = $identities.sort_with(
+	sorted = KernelSort.sort_with(
+		$identities,
 		|left, right| match compare_ids(left.bytes, right.bytes) {
 			Same => if (left.order < right.order) Before else if (left.order > right.order) After else Same
 			order => order
@@ -278,14 +283,11 @@ compare_ids = |left, right| {
 	if (left.len() < right.len()) Before else if (left.len() > right.len()) After else Same
 }
 
-editable_font : Try(KernelWidgetFields.EditableFont, KernelWidgetFields.Error)
-editable_font = build_editable_font({})
-
-build_editable_font : {} -> Try(KernelWidgetFields.EditableFont, KernelWidgetFields.Error)
-build_editable_font = |_| {
-	font = KernelFont.inspect(KernelBuiltInFont.bytes, KernelFont.Limits.make({ max_bytes: 200000, max_cmap_mappings: 20000, max_glyphs: 2000, max_tables: 64 })) ? |_| FontUnavailable
-	if font.embedding_rights == PreviewAndPrint {
-		return Err(FontUnavailable)
+editable_font : KernelFont.Inspection -> Try(KernelWidgetFields.EditableFont, KernelWidgetFields.Error)
+editable_font = |font| {
+	## The descriptor of an editable face has an italic angle of zero.
+	if font.embedding_rights == PreviewAndPrint or font.style.italic_angle != 0 {
+		return Err(FontUnsuitable)
 	}
 	metrics = font.metrics
 	scale = |dimension| {
@@ -300,16 +302,17 @@ build_editable_font = |_| {
 	var $code = 32
 	while $code <= 126 {
 		glyph = match KernelFont.glyph_for_scalar(font, $code) {
-			None => return Err(FontUnavailable)
+			None => return Err(FontUnsuitable)
 			Some(id) => id
 		}
-		width = KernelFont.advance_width(font, glyph) ? |_| FontUnavailable
+		width = KernelFont.advance_width(font, glyph) ? |_| FontUnsuitable
 		$widths = $widths.append(scale(width.to_i64()))
 		$code = $code + 1
 	}
 	Ok({
 		bytes: font.bytes,
-		name: "RocPdfSans-Regular",
+		flags: KernelPdfFont.source_descriptor(font, { flags: 32, italic_angle: 0, stem_v: 80 }).flags,
+		name: Str.from_utf8(KernelFont.postscript_name(font)) ? |_| FontUnsuitable,
 		metrics: { ascent: scale(metrics.ascent), bbox: [scale(metrics.x_min), scale(metrics.y_min), scale(metrics.x_max), scale(metrics.y_max)], cap_height: scale(metrics.cap_height), descent: scale(metrics.descent) },
 		widths: $widths,
 	})

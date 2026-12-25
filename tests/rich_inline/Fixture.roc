@@ -38,6 +38,7 @@ import pdf.Layout
 import pdf.Pdf
 import pdf.Scene
 import pdf.Theme
+import pdf.RocFont
 import "../assets/CallerFont-Regular.ttf" as caller_font_bytes : List(U8)
 import "../assets/NotoSansSC-CJK-Fixture.ttf" as cjk_font_bytes : List(U8)
 import "../assets/NotoSansMono-Code-Fixture.ttf" as mono_font_bytes : List(U8)
@@ -127,7 +128,7 @@ Fixture :: [].{
 
 	repeated_segments_ordered : U64 -> Try({ bytes : List(U8), work : List(U64) }, EvidenceError)
 	repeated_segments_ordered = |count| {
-		registered = Font.Registry.empty.register_built_in(Font.ValidationLimits.default) ? |_| EvidenceFailure
+		registered = Font.Registry.empty.register({ bytes: RocFont.inter_regular.bytes(), registration: { provision: BuiltIn, scripts: ["Latn"] }, limits: Font.ValidationLimits.default }) ? |_| EvidenceFailure
 		cjk = registered.registry.register({ bytes: cjk_font_bytes, registration: { provision: BuiltIn, scripts: [Font.Script.from_iso15924("Hani")] }, limits: Font.ValidationLimits.default }) ? |_| EvidenceFailure
 		configured = cjk.registry.with_policy([registered.face, cjk.face]) ? |_| EvidenceFailure
 		repeated_segment_evidence(count, Theme.{ font_selection: Policy(configured.policy) }, Policy({ policy: configured.policy, registry: configured.registry }))
@@ -139,7 +140,7 @@ Fixture :: [].{
 	mixed = |context| {
 		# The nested Emphasis/Strong/Code owner explicitly selects genuine
 		# Inter Bold Italic: the default mono family has no italic program.
-		theme = Theme.{ inline: { strong_emphasis: { font: Family(BuiltIn(Sans)) }, code: { color: Themed(Color.srgb8({ blue: 60, green: 100, red: 20 })) }, emphasis: { color: Themed(Color.srgb8({ blue: 140, green: 70, red: 20 })) }, strong: { color: Themed(Color.srgb8({ blue: 30, green: 30, red: 150 })) } } }
+		theme = Theme.{ inline: { strong_emphasis: { font: Family(Named(Sans)) }, code: { color: Themed(Color.srgb8({ blue: 60, green: 100, red: 20 })) }, emphasis: { color: Themed(Color.srgb8({ blue: 140, green: 70, red: 20 })) }, strong: { color: Themed(Color.srgb8({ blue: 30, green: 30, red: 150 })) } } }
 		evidence_with_profile(mixed_document(context), theme, BuiltInFace, pipeline_limits, AccessibleArchive)
 	}
 
@@ -363,8 +364,8 @@ run_code_face = |context| {
 	faces = code_faces(context)?
 	# Preserve this caller body/title geometry and ordinary custom Code,
 	# while semantic style requests use genuine packaged Sans programs.
-	theme = Theme.{ title: { face: Face(faces.body) }, headings: { all: { face: Face(faces.body) } }, inline: { code: { color: Themed(Color.srgb8({ blue: 60, green: 100, red: 20 })), font: Face(faces.mono) }, strong: { font: Family(BuiltIn(Sans)) }, emphasis: { font: Family(BuiltIn(Sans)) }, strong_emphasis: { font: Family(BuiltIn(Sans)) } } }
-	options = Pdf.Options.{ profile: Archive, theme: theme, fonts: Registered(faces.registry) }
+	theme = Theme.{ title: { face: Face(faces.body) }, headings: { all: { face: Face(faces.body) } }, inline: { code: { color: Themed(Color.srgb8({ blue: 60, green: 100, red: 20 })), font: Face(faces.mono) }, strong: { font: Family(Named(Sans)) }, emphasis: { font: Family(Named(Sans)) }, strong_emphasis: { font: Family(Named(Sans)) } } }
+	options = Pdf.Options.{ profile: Archive, theme: theme, fonts: RegisteredWith({ registry: faces.registry, families: RocFont.families }) }
 	document = mixed_document(context)
 	bytes = Pdf.to_bytes_with(document, options) ? |error| crash "Code-face public preparation failed: ${Str.inspect(error)}"
 
@@ -382,7 +383,7 @@ run_code_face = |context| {
 	# Keep this rejection focused on inline role policy, independently of
 	# the positive fixture's deliberately exact regular block faces.
 	role_only_theme = { ..theme, title: { ..theme.title, face: ThemeFace }, headings: { all: { face: ThemeFace } } }
-	policy_options = Pdf.Options.{ profile: Archive, theme: { ..role_only_theme, font_selection: Policy(policy.policy) }, fonts: Registered(policy.registry) }
+	policy_options = Pdf.Options.{ profile: Archive, theme: { ..role_only_theme, font_selection: Policy(policy.policy) }, fonts: RegisteredWith({ registry: policy.registry, families: RocFont.families }) }
 	under_policy = match Pdf.to_bytes_with(document, policy_options) {
 		Err(InvalidDocument({ diagnostics: [{ code: FeatureUnavailable, feature: Feature("text.inline_font_policy"), .. }], .. })) => 1
 		_ => 0
@@ -392,7 +393,7 @@ run_code_face = |context| {
 		Err(InvalidDocument({ diagnostics: [{ code: FontCoverageMissing, details: ["contents[1].inlines[1].inlines[0]"], feature: Feature("text.coverage_missing"), .. }], .. })) => 1
 		_ => 0
 	}
-	unregistered = match Pdf.to_bytes_with(document, Pdf.Options.{ profile: Archive, theme: role_only_theme }) {
+	unregistered = match Pdf.to_bytes_with(document, Pdf.Options.{ fonts: Families(RocFont.families), profile: Archive, theme: role_only_theme }) {
 		Err(InvalidFontResource(UnknownFace(face))) => if (face == faces.mono) 1 else 0
 		_ => 0
 	}
@@ -474,7 +475,7 @@ run_shared_source = |count| {
 	# This existing exact face override compares wide mono occurrences
 	# with regular body occurrences; it makes no bold-program claim.
 	theme = Theme.{ headings: { all: { face: Face(faces.body) } }, inline: { strong: { font: Face(faces.mono) } } }
-	options = Pdf.Options.{ profile: Archive, theme: theme, fonts: Registered(faces.registry) }
+	options = Pdf.Options.{ profile: Archive, theme: theme, fonts: RegisteredWith({ registry: faces.registry, families: RocFont.families }) }
 	document = shared_source_document(count)
 	bytes = Pdf.to_bytes_with(document, options) ? |_| EvidenceFailure
 	body_font = faces.registry.prepared_face(faces.body) ? |_| EvidenceFailure
@@ -538,7 +539,7 @@ run_heading_faces = |count| {
 	}
 	faces = code_faces(0)?
 	theme = heading_faces_theme(faces.body, faces.mono, Color.srgb8({ blue: 150, green: 60, red: 30 }))
-	options = Pdf.Options.{ profile: Archive, theme: theme, fonts: Registered(faces.registry) }
+	options = Pdf.Options.{ profile: Archive, theme: theme, fonts: RegisteredWith({ registry: faces.registry, families: RocFont.families }) }
 	document = heading_faces_document(count)
 	bytes = Pdf.to_bytes_with(document, options) ? |_| EvidenceFailure
 	body_font = faces.registry.prepared_face(faces.body) ? |_| EvidenceFailure
@@ -551,7 +552,7 @@ run_heading_faces = |count| {
 	flow = KernelFacadePipeline.Plan.work(pipeline)
 
 	## Rejections: each is transactional, with no bytes.
-	unregistered = match Pdf.to_bytes_with(document, Pdf.Options.{ profile: Archive, theme: theme }) {
+	unregistered = match Pdf.to_bytes_with(document, Pdf.Options.{ fonts: Families(RocFont.families), profile: Archive, theme: theme }) {
 		Err(InvalidFontResource(UnknownFace(face))) => if (face == faces.mono) 1 else 0
 		_ => 0
 	}
@@ -559,7 +560,7 @@ run_heading_faces = |count| {
 		Err(_) => return Err(EvidenceFailure)
 		Ok(value) => value
 	}
-	policy_options = Pdf.Options.{ profile: Archive, theme: { ..theme, font_selection: Policy(policy.policy) }, fonts: Registered(policy.registry) }
+	policy_options = Pdf.Options.{ profile: Archive, theme: { ..theme, font_selection: Policy(policy.policy) }, fonts: RegisteredWith({ registry: policy.registry, families: RocFont.families }) }
 	under_policy = match Pdf.to_bytes_with(document, policy_options) {
 		Err(InvalidDocument({ diagnostics: [{ code: FeatureUnavailable, feature: Feature("text.block_font_policy"), .. }], .. })) => 1
 		_ => 0
@@ -612,16 +613,16 @@ run_scaled_code = |count| {
 		return Err(InvalidScale)
 	}
 	faces = code_faces(0)?
-	base = Theme.{ headings: { all: { face: Face(faces.body) } }, inline: { code: { font: Face(faces.mono) }, strong: { font: Family(BuiltIn(Mono)) } } }
+	base = Theme.{ headings: { all: { face: Face(faces.body) } }, inline: { code: { font: Face(faces.mono) }, strong: { font: Family(Named(Mono)) } } }
 	theme = { ..base, inline: { ..base.inline, code: { ..base.inline.code, scale: Percent(85) } } }
-	options = Pdf.Options.{ profile: Archive, theme: theme, fonts: Registered(faces.registry) }
+	options = Pdf.Options.{ profile: Archive, theme: theme, fonts: RegisteredWith({ registry: faces.registry, families: RocFont.families }) }
 	document = scaled_code_document(count)
 	bytes = Pdf.to_bytes_with(document, options) ? |_| EvidenceFailure
 	pipeline = caller_work_plan(document, { registry: faces.registry, theme, limits: shared_source_limits })?
 	flow = KernelFacadePipeline.Plan.work(pipeline)
 
 	## The accepted boundaries, then the two rejected neighbours.
-	boundary = |percent| Pdf.Options.{ profile: Archive, theme: { ..base, inline: { ..base.inline, code: { ..base.inline.code, scale: Percent(percent) } } }, fonts: Registered(faces.registry) }
+	boundary = |percent| Pdf.Options.{ profile: Archive, theme: { ..base, inline: { ..base.inline, code: { ..base.inline.code, scale: Percent(percent) } } }, fonts: RegisteredWith({ registry: faces.registry, families: RocFont.families }) }
 	lower = match Pdf.to_bytes_with(document, boundary(50)) {
 		Ok(_) => 1
 		Err(_) => 0
@@ -686,10 +687,10 @@ run_link_style = |count| {
 	}
 	underline = Underline({ offset: Layout.Unit.from_raw(1200), thickness: Layout.Unit.from_raw(600) })
 	document = link_style_document(count)
-	bytes = Pdf.to_bytes_with(document, Pdf.Options.{ profile: Archive, theme: link_style_theme(underline) }) ? |_| EvidenceFailure
+	bytes = Pdf.to_bytes_with(document, Pdf.Options.{ fonts: Families(RocFont.families), profile: Archive, theme: link_style_theme(underline) }) ? |_| EvidenceFailure
 
 	## The rejected underlines: body leading 14 pt less size 11 pt leaves 3 pt.
-	rejected = |value, expected| match Pdf.to_bytes_with(document, Pdf.Options.{ profile: Archive, theme: link_style_theme(value) }) {
+	rejected = |value, expected| match Pdf.to_bytes_with(document, Pdf.Options.{ fonts: Families(RocFont.families), profile: Archive, theme: link_style_theme(value) }) {
 		Err(InvalidDocument({ diagnostics: [{ code: LayoutConstraintViolated, details: [path], feature: Feature("text.link_underline"), .. }], .. })) => if (path == expected) 1 else 0
 		_ => 0
 	}
@@ -793,7 +794,7 @@ run_scoped_text = |count| {
 	}
 	theme = Theme.{ table: { header_color: Themed(Color.srgb8({ blue: 140, green: 70, red: 10 })) } }
 	document = scoped_text_document(count, True)
-	bytes = Pdf.to_bytes_with(document, Pdf.Options.{ profile: Archive, theme: theme }) ? |_| EvidenceFailure
+	bytes = Pdf.to_bytes_with(document, Pdf.Options.{ fonts: Families(RocFont.families), profile: Archive, theme: theme }) ? |_| EvidenceFailure
 	scoped_plan = KernelFacadeSemantics.Plan.build(Document.normalize(document), semantic_limits) ? |_| EvidenceFailure
 	plain_plan = KernelFacadeSemantics.Plan.build(Document.normalize(scoped_text_document(count, False)), semantic_limits) ? |_| EvidenceFailure
 	scoped_work = KernelFacadeSemantics.Plan.work(scoped_plan)
@@ -810,7 +811,7 @@ run_scoped_colors = |count| {
 		return Err(InvalidScale)
 	}
 	theme = Theme.{ inline: { strong: { color: Themed(Color.srgb8({ blue: 30, green: 30, red: 150 })) } }, link: { color: Themed(Color.srgb8({ blue: 180, green: 80, red: 20 })) } }
-	options = Pdf.Options.{ profile: Archive, theme: theme }
+	options = Pdf.Options.{ fonts: Families(RocFont.families), profile: Archive, theme: theme }
 	document = scoped_colors_document(count, True)
 	bytes = Pdf.to_bytes_with(document, options) ? |_| EvidenceFailure
 
@@ -979,8 +980,8 @@ evidence_with_limits = |document, theme, faces, limits| evidence_with_profile(do
 evidence_with_profile : Document, Theme, Faces, KernelFacadePipeline.Limits, Pdf.Profile -> Try({ bytes : List(U8), work : List(U64) }, Fixture.EvidenceError)
 evidence_with_profile = |document, theme, faces, limits, profile| {
 	options = match faces {
-		BuiltInFace => Pdf.Options.{ theme: theme, profile: profile }
-		Policy(policy) => Pdf.Options.{ theme: theme, fonts: Registered(policy.registry), profile: profile }
+		BuiltInFace => Pdf.Options.{ fonts: Families(RocFont.families), theme: theme, profile: profile }
+		Policy(policy) => Pdf.Options.{ theme: theme, fonts: RegisteredWith({ registry: policy.registry, families: RocFont.families }), profile: profile }
 	}
 	bytes = Pdf.to_bytes_with(document, options) ? |error| crash "Rich-inline public preparation failed: ${Str.inspect(error)}"
 	authoring = Document.normalize(document)
@@ -992,7 +993,7 @@ evidence_with_profile = |document, theme, faces, limits, profile| {
 	## themed inline colors change only paint facts.
 	pipeline = match faces {
 		BuiltInFace => {
-			resolved = KernelFacadeFonts.resolve(authoring, { origin: Packaged, registry: Font.Registry.empty, theme: uncolored_theme(theme) }) ? |error| crash "Rich-inline work font selection failed: ${Str.inspect(error)}"
+			resolved = KernelFacadeFonts.resolve(authoring, { origin: NamedFamilies, families: RocFont.families, registry: Font.Registry.empty, theme: uncolored_theme(theme) }) ? |error| crash "Rich-inline work font selection failed: ${Str.inspect(error)}"
 			KernelFacadePipeline.Plan.build_styled_with_facts(resolved.authoring, resolved.fonts, resolved.theme, page_size, descriptor, NoDocumentFacts, limits) ? |error| crash "Rich-inline work pipeline failed: ${Str.inspect(KernelFacadeFailure.pipeline(error))}"
 		}
 		Policy(policy) => KernelFacadePipeline.Plan.build_ordered(authoring, policy, theme, page_size, descriptor, limits) ? |_| EvidenceFailure
@@ -1034,7 +1035,7 @@ uncolored_theme = |theme| {
 ## use the explicitly selected genuine packaged programs.
 caller_work_plan : Document, { registry : Font.Registry, theme : Theme, limits : KernelFacadePipeline.Limits } -> Try(KernelFacadePipeline.Plan, Fixture.EvidenceError)
 caller_work_plan = |document, { registry, theme, limits }| {
-	resolved = KernelFacadeFonts.resolve(Document.normalize(document), { origin: Caller, registry, theme: uncolored_theme(theme) }) ? |error| crash "Caller rich-inline work font selection failed: ${Str.inspect(error)}"
+	resolved = KernelFacadeFonts.resolve(Document.normalize(document), { origin: Caller, families: RocFont.families, registry, theme: uncolored_theme(theme) }) ? |error| crash "Caller rich-inline work font selection failed: ${Str.inspect(error)}"
 	plan = KernelFacadePipeline.Plan.build_styled_with_facts(resolved.authoring, resolved.fonts, resolved.theme, page_size, descriptor, NoDocumentFacts, limits) ? |error| crash "Rich-inline work pipeline failed: ${Str.inspect(KernelFacadeFailure.pipeline(error))}"
 	Ok(plan)
 }
@@ -1046,7 +1047,7 @@ descriptor : KernelPdfFont.Descriptor
 descriptor = { flags: 32, italic_angle: 0, stem_v: 80 }
 
 rejects : Document, Conformance.DiagnosticCode, Str, Str -> U64
-rejects = |document, expected_code, expected_feature, expected_path| match Pdf.to_bytes_with(document, { profile: Archive }) {
+rejects = |document, expected_code, expected_feature, expected_path| match Pdf.to_bytes_with(document, { fonts: Families(RocFont.families), profile: Archive }) {
 	Err(InvalidDocument({ diagnostics: [{ code, details, feature: Feature(feature), location: Document, stage: AuthoringValidation, .. }], truncation: Complete, .. })) => if (code == expected_code and feature == expected_feature and details == [expected_path]) 1 else 0
 	_ => 0
 }
@@ -1094,14 +1095,14 @@ run_negatives = |context| {
 	if passed != checks.len() {
 		return Err(MissingRejection(passed))
 	}
-	unknown = match Pdf.to_bytes_with(document([Pdf.rich_paragraph([Pdf.text("Go to${Str.repeat(" ", offset)} "), Pdf.inline_internal_link([Pdf.text("nowhere")], "missing")])]), { profile: Archive }) {
+	unknown = match Pdf.to_bytes_with(document([Pdf.rich_paragraph([Pdf.text("Go to${Str.repeat(" ", offset)} "), Pdf.inline_internal_link([Pdf.text("nowhere")], "missing")])]), { fonts: Families(RocFont.families), profile: Archive }) {
 		Err(InvalidNavigation(UnknownDestinationName({ annotation: 0 }))) => 1
 		_ => return Err(MissingRejection(passed))
 	}
 
 	## The deepest accepted inline nesting is the facade bound itself.
-	boundary = Pdf.to_bytes_with(document([Pdf.title("Boundary"), Pdf.rich_paragraph([Pdf.text("Deep "), nest_emphasis([Pdf.text("text")], 8 + offset)])]), { profile: Archive }) ? |_| EvidenceFailure
-	carrier = Pdf.to_bytes_with(document([Pdf.title("Inline carrier"), Pdf.rich_paragraph([Pdf.text("A "), Pdf.strong([Pdf.text("valid")]), Pdf.text(" rich paragraph.")])]), { profile: Archive }) ? |_| EvidenceFailure
+	boundary = Pdf.to_bytes_with(document([Pdf.title("Boundary"), Pdf.rich_paragraph([Pdf.text("Deep "), nest_emphasis([Pdf.text("text")], 8 + offset)])]), { fonts: Families(RocFont.families), profile: Archive }) ? |_| EvidenceFailure
+	carrier = Pdf.to_bytes_with(document([Pdf.title("Inline carrier"), Pdf.rich_paragraph([Pdf.text("A "), Pdf.strong([Pdf.text("valid")]), Pdf.text(" rich paragraph.")])]), { fonts: Families(RocFont.families), profile: Archive }) ? |_| EvidenceFailure
 	Ok({ bytes: carrier, work: [passed + unknown, boundary.len(), carrier.len()] })
 }
 

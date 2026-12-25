@@ -2,6 +2,7 @@ import star.Fuzz
 import pdf.Document
 import pdf.Layout
 import pdf.Pdf
+import pdf.RocFont
 
 FootnoteProperty := [].{
 	target = Fuzz.target({
@@ -42,7 +43,7 @@ test = |input| {
 	}
 	document = Pdf.document({ contents, title: "Footnote fuzz", language: "en" })
 	page_height = Layout.Unit.points(49 + input.height.to_i64())
-	options = Pdf.Options.{ page_size: Custom({ width: 330, height: page_height }), theme: { page_margin: { top: 15, bottom: 15, left: 20, right: 20 } } }
+	options = Pdf.Options.{ fonts: Families(RocFont.families), page_size: Custom({ width: 330, height: page_height }), theme: { page_margin: { top: 15, bottom: 15, left: 20, right: 20 } } }
 	if variant >= 2 {
 		feature = match variant {
 			2 => "document.footnote.missing"

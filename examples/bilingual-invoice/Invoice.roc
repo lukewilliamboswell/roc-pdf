@@ -1,13 +1,14 @@
 import pdf.Document
 import pdf.Font
 import pdf.Pdf
+import pdf.RocFont
 import "fonts/IBMPlexSansHebrew-Regular.ttf" as hebrew_bytes : List(U8)
 
 Invoice :: [].{
 	options : {} -> Try(Pdf.Options, [Policy(Font.PolicyError), Registration(Font.ResourceError)])
 	options = |_| {
 		limits = Font.ValidationLimits.default
-		latin = Font.Registry.register_built_in(Font.Registry.empty, limits) ? Registration
+		latin = Font.Registry.empty.register_asset(RocFont.inter_regular, { provision: BuiltIn, scripts: ["Latn"] }) ? Registration
 		hebrew = latin.registry.register({ bytes: hebrew_bytes, registration: { provision: BuiltIn, scripts: [Font.Script.from_iso15924("Hebr")] }, limits }) ? Registration
 		selected = hebrew.registry.with_policy([latin.face, hebrew.face]) ? Policy
 		Ok(

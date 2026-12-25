@@ -7,6 +7,7 @@ import pdf.KernelSpan
 import pdf.KernelWidgetFields
 import pdf.Layout
 import pdf.Pdf
+import pdf.RocFont
 
 WidgetFormsModel :: [].{
 	text_widget_fit_target : Target
@@ -99,7 +100,7 @@ form_document = |codes| {
 agrees : List(U8) -> Bool
 agrees = |codes| {
 	doc = form_document(codes)
-	options = Pdf.Options.{ profile: AccessibleForm }
+	options = Pdf.Options.{ fonts: Families(RocFont.families), form_font: RocFont.form_sans, profile: AccessibleForm }
 	expected_ids = codes.map(identifier)
 	var $first_duplicate = None
 	var $index = 0
@@ -155,7 +156,7 @@ planned_values_agree = |doc, codes| {
 		Ok(Fixed(normalized)) => Document.NormalizedFixed.view(normalized)
 		_ => return False
 	}
-	plan = KernelWidgetFields.prepare(view.widget_fields, KernelWidgetFields.Budgets.default) ?? return False
+	plan = KernelWidgetFields.prepare(view.widget_fields, FormFont(RocFont.form_sans.inspection()), KernelWidgetFields.Budgets.default) ?? return False
 	fields = KernelWidgetFields.Plan.fields(plan)
 	if fields.len() != codes.len() {
 		return False

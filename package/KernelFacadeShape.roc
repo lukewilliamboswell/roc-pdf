@@ -1823,7 +1823,7 @@ base_block_style = |authoring, kind, theme| {
 			facts = list_at(authoring.sources, source)
 			face = match facts.face {
 				Face(value) => value
-				ThemeCode | BuiltIn(_) => crash "source font choice escaped font planning"
+				ThemeCode | Named(_) => crash "source font choice escaped font planning"
 			}
 			return { color: facts.color, font: face, leading: facts.leading, size: facts.size }
 		}

@@ -4,6 +4,7 @@ import star.Model
 import pdf.Document
 import pdf.Layout
 import pdf.Pdf
+import pdf.RocFont
 
 ColumnFlowModel :: [].{
 	target : Target
@@ -84,10 +85,11 @@ agrees = |state| {
 	height = Layout.Unit.points(32 + (state.capacity * 16).to_i64_wrap())
 	options : Pdf.Options
 	options = {
+		fonts: Families(RocFont.families),
 		page_size: Custom({ width: 75, height }),
 		theme: {
 			body: { size: 10, leading: 16 },
-			family: BuiltIn(Mono),
+			family: Named(Mono),
 			page_margin: { left: 16, right: 16, top: 16, bottom: 16 },
 		},
 	}

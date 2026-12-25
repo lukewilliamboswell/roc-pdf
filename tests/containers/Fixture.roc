@@ -8,6 +8,7 @@ import pdf.Color
 import pdf.Layout
 import pdf.Pdf
 import pdf.Scene
+import pdf.RocFont
 
 ## Semantic-foundation evidence through the public `Pdf` constructors.
 ##
@@ -88,7 +89,7 @@ section_document = |count| {
 
 evidence : Document, Pdf.Profile -> Try({ bytes : List(U8), work : List(U64) }, Fixture.EvidenceError)
 evidence = |document, profile| {
-	bytes = Pdf.to_bytes_with(document, Pdf.Options.{ profile }) ? |_| EvidenceFailure
+	bytes = Pdf.to_bytes_with(document, Pdf.Options.{ fonts: Families(RocFont.families), profile }) ? |_| EvidenceFailure
 	plan = KernelFacadeSemantics.Plan.build(Document.normalize(document), semantic_limits) ? |_| EvidenceFailure
 	work = KernelFacadeSemantics.Plan.work(plan)
 	semantic_work = KernelSemantics.Plan.work(KernelTextSemantics.Plan.semantics(KernelFacadeSemantics.Plan.preliminary(plan)))
@@ -142,7 +143,7 @@ nest = |block, depth| {
 }
 
 rejects : Document, Conformance.DiagnosticCode, Str, Str -> U64
-rejects = |document, expected_code, expected_feature, expected_path| match Pdf.to_bytes_with(document, { profile: Archive }) {
+rejects = |document, expected_code, expected_feature, expected_path| match Pdf.to_bytes_with(document, { fonts: Families(RocFont.families), profile: Archive }) {
 	Err(InvalidDocument({ diagnostics: [{ code, details, feature: Feature(feature), location: Document, stage: AuthoringValidation, .. }], truncation: Complete, .. })) => if (code == expected_code and feature == expected_feature and details == (if (expected_path.is_empty()) [] else [expected_path])) 1 else 0
 	_ => 0
 }
@@ -169,7 +170,7 @@ run_negatives = |context| {
 	}
 
 	## The deepest accepted nesting is the facade bound itself.
-	boundary = Pdf.to_bytes_with(document([Pdf.title("Boundary"), nest(Pdf.paragraph("Leaf"), 16 + offset)]), { profile: Archive }) ? |_| EvidenceFailure
-	carrier = Pdf.to_bytes_with(document([Pdf.title("Container carrier"), Pdf.section([Pdf.heading(1, "Carrier"), Pdf.paragraph("A valid grouped document.")])]), { profile: Archive }) ? |_| EvidenceFailure
+	boundary = Pdf.to_bytes_with(document([Pdf.title("Boundary"), nest(Pdf.paragraph("Leaf"), 16 + offset)]), { fonts: Families(RocFont.families), profile: Archive }) ? |_| EvidenceFailure
+	carrier = Pdf.to_bytes_with(document([Pdf.title("Container carrier"), Pdf.section([Pdf.heading(1, "Carrier"), Pdf.paragraph("A valid grouped document.")])]), { fonts: Families(RocFont.families), profile: Archive }) ? |_| EvidenceFailure
 	Ok({ bytes: carrier, work: [passed, boundary.len(), carrier.len()] })
 }

@@ -166,7 +166,7 @@ evidence_validate = |repetitions| {
 	pages = input.prepared.pages.len()
 	validated = KernelTextSemantics.Plan.attach_fragments(input.preliminary, fragments, pages, pages, semantic_limits(input.repetitions, fragments.len())) ? |_| EvidenceFailure
 	semantic_plan = KernelTextSemantics.Plan.semantics(validated)
-	semantic_store = KernelSemantics.Plan.store(semantic_plan)
+	planned_store = KernelSemantics.Plan.store(semantic_plan)
 	semantic_work = KernelSemantics.Plan.work(semantic_plan)
 	structure = KernelStructure.build_blank(1, A4) ? |_| EvidenceFailure
 	bytes = KernelEmit.to_bytes(structure) ? |_| EvidenceFailure
@@ -175,7 +175,7 @@ evidence_validate = |repetitions| {
 		work: [
 			input.repetitions,
 			fragments.len(),
-			semantic_store.occurrence_fragments.len(),
+			planned_store.occurrence_fragments.len(),
 			semantic_work.fragment_count_visits,
 			semantic_work.fragment_validation_visits,
 			semantic_work.prefix_steps,

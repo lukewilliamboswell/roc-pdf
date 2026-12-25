@@ -2,6 +2,7 @@ import "../vendor/fonts/Inter-4.1-Regular.ttf" as inter : List(U8)
 import pdf.Document
 import pdf.Font
 import pdf.Pdf
+import pdf.RocFont
 
 ## The documents `allocation_profile` measures. Each workload is split into
 ## the stages a caller sees (font registration, authoring, preparation and
@@ -34,7 +35,7 @@ ProfileWorkloads :: [].{
 			Ok({
 				options: {
 					page_size: Custom({ width: 595, height: 842 }),
-					fonts: Registered(registered.registry),
+					fonts: RegisteredWith({ registry: registered.registry, families: RocFont.families }),
 					theme: {
 						face: registered.face,
 						title: { face: Face(registered.face), size: 18, leading: 22 },
@@ -48,7 +49,7 @@ ProfileWorkloads :: [].{
 			})
 		}
 
-		BuiltInParagraphs | BuiltInParagraphsScaled => Ok({ options: Pdf.Options.default })
+		BuiltInParagraphs | BuiltInParagraphsScaled => Ok({ options: Pdf.Options.{ fonts: Families(RocFont.families) } })
 	}
 
 	document : Workload, Setup -> Document

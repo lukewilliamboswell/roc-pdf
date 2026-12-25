@@ -1,5 +1,6 @@
 import pdf.Document
 import pdf.Pdf
+import pdf.RocFont
 
 Cases :: [].{
 	Case : [Entries({ count : U64 }), FlowReference({ long : Bool }), FlowRejections, IndexTerms({ count : U64 }), IndexWtpdf, IndexRejections, Wtpdf, Rejections]
@@ -28,6 +29,7 @@ Cases :: [].{
 
 options : Pdf.Options
 options = {
+	fonts: Families(RocFont.families),
 	page_size: Custom({ width: 320, height: 300 }),
 	theme: { page_margin: { left: 32, right: 32, top: 32, bottom: 32 } },
 }
@@ -121,6 +123,7 @@ FlowCase : [LongLabel, ShortLabel, Cycle, Missing]
 
 flow_options : Pdf.Options
 flow_options = {
+	fonts: Families(RocFont.families),
 	page_size: Custom({ width: 254, height: 90 }),
 	theme: { page_margin: { left: 18, right: 18, top: 16, bottom: 16 }, paragraph_spacing: 4 },
 }

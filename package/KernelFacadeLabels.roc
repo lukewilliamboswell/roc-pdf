@@ -1,6 +1,7 @@
 import Color
 import Document
 import Font
+import KernelSort
 import KernelFacadePages
 import KernelFacadeSemantics
 import KernelFacadeShape
@@ -273,7 +274,7 @@ build_labels = |authoring, text, blocks, figures, fonts, language, source_base, 
 
 	## Pieces join their pages in page order; within a page they keep
 	## entry order (the run index is the entry index).
-	pieces = $pieces.sort_with(|left, right| if (left.page < right.page) Before else if (left.page > right.page) After else if (left.run < right.run) Before else if (left.run > right.run) After else Same)
+	pieces = KernelSort.sort_with($pieces, |left, right| if (left.page < right.page) Before else if (left.page > right.page) After else if (left.run < right.run) Before else if (left.run > right.run) After else Same)
 	Ok(Labels({ labels: entries.len(), pieces, sources: panel.unique.map(|source| source.unicode), store: shaped }))
 }
 

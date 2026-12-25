@@ -25,12 +25,12 @@ projection : U64 -> KernelStabilization.State
 projection = |anchor| { pages: 2, values: [anchor] }
 
 actual : List(U64), U64 -> Outcome
-actual = |transitions, budget| {
+actual = |orbit_steps, budget| {
 	result = KernelStabilization.stabilize(
 		projection(0),
 		budget,
 		|state, _, _| {
-			anchor = transitions.get(state.values.get(0) ?? crash "missing anchor") ?? crash "missing transition"
+			anchor = orbit_steps.get(state.values.get(0) ?? crash "missing anchor") ?? crash "missing transition"
 			Ok({ candidate: anchor, state: projection(anchor) })
 		},
 	)
@@ -45,12 +45,12 @@ actual = |transitions, budget| {
 ## Produce the finite orbit first. Then find the earliest pair of positions
 ## that identify the same state.
 expected : List(U64), U64 -> Outcome
-expected = |transitions, budget| {
+expected = |orbit_steps, budget| {
 	var $orbit = [0]
 	var $at = 0
 	while $at < budget {
 		key = $orbit.get($at) ?? crash "orbit position missing"
-		$orbit = $orbit.append(transitions.get(key) ?? crash "expected transition missing")
+		$orbit = $orbit.append(orbit_steps.get(key) ?? crash "expected transition missing")
 		$at = $at + 1
 	}
 	var $later = 1
@@ -97,11 +97,11 @@ heading_value = |kind| match kind {
 }
 
 headings_match : List(Heading), U8 -> Bool
-headings_match = |headings, depth| {
-	input = [{ level: 1, target: Named("root"), title: "Root" }].concat(headings.map(heading_value))
+headings_match = |authored, depth| {
+	input = [{ level: 1, target: Named("root"), title: "Root" }].concat(authored.map(heading_value))
 	result = KernelContentsSelection.select(input, { depth, overrides: [], scope: Under("root") })
 	var $projected = []
-	for heading in headings {
+	for heading in authored {
 		if heading == End {
 			break
 		}

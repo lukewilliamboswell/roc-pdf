@@ -2,6 +2,7 @@ import star.Fuzz
 import InputBounds
 import pdf.Document
 import pdf.Pdf
+import pdf.RocFont
 import StructureOracle
 
 ## The generated shape is deliberately the same one `facade_output_equivalence`
@@ -54,7 +55,7 @@ test = |Input.(input)| {
 		language: language_for(input.language),
 		title: input.title,
 	})
-	match Pdf.to_bytes_with(document, Pdf.Options.default) {
+	match Pdf.to_bytes_with(document, Pdf.Options.{ fonts: Families(RocFont.families) }) {
 		Err(_) => Fuzz.keep
 		Ok(bytes) => match StructureOracle.check(bytes) {
 			Ok(_) => Fuzz.keep

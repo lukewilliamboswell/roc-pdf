@@ -1,5 +1,6 @@
 import star.Fuzz
 import pdf.Pdf
+import pdf.RocFont
 
 AssociatedFilesProperty :: [].{
 	target = Fuzz.target({
@@ -62,7 +63,7 @@ test = |input| {
 	}
 	root = Pdf.document({ contents: [Pdf.paragraph("The complete report stands on its own.")], language: "en", title: "Attachment fuzz property" })
 	document = root.with_associated_files(attachments)
-	options = Pdf.Options.{ profile: AccessibleArchiveWithFiles }
+	options = Pdf.Options.{ fonts: Families(RocFont.families), profile: AccessibleArchiveWithFiles }
 	if variant == 0 {
 		reversed = if (input.reverse % 2 == 1) [data, other] else [other, data]
 		match (Pdf.to_bytes_with(document, options), Pdf.to_bytes_with(root.with_associated_files(reversed), options)) {

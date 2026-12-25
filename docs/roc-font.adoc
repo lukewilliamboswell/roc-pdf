@@ -1,13 +1,14 @@
 [#roc-font-choose-built-in-and-caller-fonts]
-= Choose built-in and caller fonts
+= Choose packaged and caller fonts
 
-Ordinary `Pdf.to_bytes` documents use Inter for body text and headings. Inline
-code and source blocks use Fira Code automatically; no files or registry setup
-are required:
+An application names its fonts. The package has no font that it adds by
+itself. `RocFont` holds Inter, Merriweather and Fira Code, and each face is its
+own value:
 
 [source,roc]
 ----
 import pdf.Pdf
+import pdf.RocFont
 
 example = Pdf.document({
     title: "A short report",
@@ -18,15 +19,44 @@ example = Pdf.document({
         Pdf.source_block({ text: "answer = 42" }),
     ],
 })
-bytes = Pdf.to_bytes(example)?
+bytes = Pdf.to_bytes(example, Families(RocFont.families))?
 ----
 
-To select Merriweather for serif typography, set the theme's family:
+`Families` gives the fonts behind the family names of the theme. Body text and
+headings use `sans`. Inline code and source blocks use `mono`.
+`RocFont.families` has all ten faces and adds about 7 MB to the application.
+The compiled application contains only the faces that it names, so name only
+the necessary ones:
+
+[source,roc]
+----
+fonts : Pdf.FontSource
+fonts = Families({ sans: { regular: RocFont.inter_regular, bold: RocFont.inter_bold } })
+----
+
+Make an asset from your own TrueType file in the same way. At the top level,
+the compiler checks the font and an unusable font stops the build:
+
+[source,roc]
+----
+import "Brand-Regular.ttf" as brand_bytes : List(U8)
+
+brand : Font.Asset
+brand = match Font.Asset.from_bytes(brand_bytes, Font.ValidationLimits.default) {
+    Ok(asset) => asset
+    Err(_) => crash "Brand-Regular.ttf is not usable"
+}
+----
+
+`Font.Asset.from_bytes` also accepts bytes that the application reads from a
+file when it runs.
+
+To select the `serif` family, set the theme's family:
 
 [source,roc]
 ----
 options : Pdf.Options
-options = { theme: { family: BuiltIn(Serif) } }
+options = { fonts: Families({ serif: RocFont.merriweather }), theme: { family: Named(Serif) } }
 bytes = Pdf.to_bytes_with(example, options)?
 ----
 
@@ -67,8 +97,9 @@ Italic repertoires can differ from upright ones. Source versions, hashes and
 licences are recorded in the
 https://github.com/lukewilliamboswell/roc-pdf/blob/main/vendor/fonts/roc-font/upstream-pins.json[font provenance].
 
-Unavailable styles return located `text.style_unavailable` diagnostics naming
-the selected family and style. Uncovered characters return located
+A style that the selected family does not have returns a located
+`text.style_unavailable` diagnostic that names the family and the style. The
+same applies to a family that `fonts` does not have. Uncovered characters return located
 `text.coverage_missing` diagnostics. For example, serif Command-K text fails,
 and emphasis within default code fails because Fira Code has no genuine
 italic. No font is substituted and no style is synthesised. These unsupported
@@ -97,12 +128,18 @@ Use `Unavailable` for a missing style. `theme.inline.strong.font`,
 `theme.inline.emphasis.font` and `theme.inline.strong_emphasis.font` accept
 exact `Face(id)` overrides. A combined request needs its combined face; an
 upright or single-style face is never chosen implicitly. Inline family
-choices use `Family(BuiltIn(Serif))` or `Family(Registered(family))`.
+choices use `Family(Named(Serif))` or `Family(Registered(family))`.
 
 `theme.source_code` chooses the default source face, independently of the
 body and inline code. A source block can override it with `face: Face(id)`
-or `face: BuiltIn({ family: Mono, style: Bold })`. Explicit title, heading and
+or `face: Named({ family: Mono, style: Bold })`. Explicit title, heading and
 furniture `Face(id)` overrides continue to select registered faces.
+
+Use `RegisteredWith({ registry, families })` when the theme uses registered
+faces and family names together. With `Registered(registry)` alone, set
+`theme.source_code` and `theme.inline.code.font` to registered faces before you
+use code. An editable text field needs `Pdf.Options.form_font`, for example
+`RocFont.form_sans`. The PDF contains that whole face.
 
 `RocFont.register(registry, Font.ValidationLimits.default)` registers all ten
 packaged faces once for applications that need reusable family handles;

@@ -18,7 +18,7 @@ document = Pdf.document({
     ],
 })
 
-bytes = Pdf.to_bytes(document)?
+bytes = Pdf.to_bytes(document, Families(RocFont.families))?
 ----
 
 Supply text for each visible title, heading and plain paragraph, including
@@ -141,8 +141,8 @@ cover the text (`text.coverage_missing`). Explicit role choices apply to
 `StyleFaces`; ordered font policies retain their separate coverage contract and
 reject role overrides with `text.inline_font_policy`.
 
-`Font.Registry.register_built_in(registry, Font.ValidationLimits.default)`
-registers only the built-in Regular face. Use `RocFont.register` and
+`registry.register_asset(RocFont.inter_regular, registration)`
+registers only Inter Regular. Use `RocFont.register` and
 `RocFont.theme` to put complete packaged families beside caller fonts, or declare
 an explicit caller family mapping. The xref:roc-font.adoc#roc-font-choose-built-in-and-caller-fonts[font guide] covers the
 available styles, code defaults, missing coverage and migration.
@@ -743,7 +743,7 @@ document = Pdf.document({
         Pdf.footnote_definition({ id: "response-clock", label: "[1]", body: "A usable alert names the affected service and an observed symptom." }),
     ],
 })
-bytes = Pdf.to_bytes(document)?
+bytes = Pdf.to_bytes(document, Families(RocFont.families))?
 ----
 
 The first citation and its complete note share a page. A note occupies the
@@ -790,6 +790,8 @@ above it for the gap and visible label. Place fields in their intended
 reading and keyboard order on each page. Give each field a visible,
 descriptive label and add any instructions a recipient needs nearby.
 Labels use the selected document typography and must fit their frame.
+Set `form_font` in `Pdf.Options`, for example `RocFont.form_sans`: an editable
+text field uses it, and the PDF contains the whole face.
 
 A form requires at least one field. The default maximum is 128 fields per
 document, 64 UTF-8 bytes per ID, and 256 UTF-8 bytes per label. Set
@@ -1020,7 +1022,7 @@ reading order. Applications own tokenization and colours; no language name,
 lexer, font change, token background or per-token semantic element is added.
 
 Only `text` is required; `face` can select a registered `Face(id)` or an exact
-`BuiltIn({ family, style })`. Defaults are 9-point type, 12-point
+`Named({ family, style })`. Defaults are 9-point type, 12-point
 leading, black text, 8-point padding, `NoBackground`, `tabs: ExpandTo(4)`,
 `wrap: Wrap`, and `fragmentation: Lines`. Tabs expand at scalar-column tab
 stops; `RejectTabs` forbids them. CRLF becomes LF and bare CR rejects.
@@ -1099,8 +1101,8 @@ have no arithmetic operators.
 
 The built-in values are declared on the types (`Theme`, `Theme.BodyStyle`,
 `Theme.TableStyle`, `Pdf.Options`, `Pdf.RegionProps`, and the others), and
-`Theme.default` and `Pdf.Options.default` are those records with nothing
-set. Invalid supplied values produce a diagnostic before output, such as
+`Theme.default` is that record with nothing set. `Pdf.Options` needs `fonts`
+and has a default for each other field. Invalid supplied values produce a diagnostic before output, such as
 `text.inline_scale` at `theme.inline.code.scale`. Preparation enforces the
 selected policy and profile. Use positive text sizes and give each flow style
 leading at least as large as its size. Use a positive bullet indent smaller
@@ -1301,7 +1303,7 @@ page = Pdf.fixed_page({ width: 300, height: 184 })
     .place({ block: Pdf.paragraph("Amount due: $130.00"), frame: Layout.rect({ x: 28, y: 58, width: 244, height: 26 }) })
     .finish()
 doc = Pdf.fixed_document({ title: "Payment advice", language: "en-AU", pages: [page] })
-bytes = Pdf.to_bytes(doc)?
+bytes = Pdf.to_bytes(doc, Families(RocFont.families))?
 ----
 
 By default, content paints in the same order as `place` calls. To control
@@ -1445,9 +1447,8 @@ budget independently.
 
 [source,roc]
 ----
-defaults = Pdf.prepare_with_report(document, {})?
 configured = Pdf.prepare_with_report(document, { options: options })?
-limited = Pdf.prepare_with_report(document, { budget: { max_entries: 100 } })?
+limited = Pdf.prepare_with_report(document, { options: options, budget: { max_entries: 100 } })?
 ----
 
 `Pdf.ReportBudget` defaults to 65,536 total entries and 4 MiB of materialized

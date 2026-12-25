@@ -2,6 +2,7 @@ import star.Fuzz
 import star.Target
 import pdf.Document
 import pdf.Pdf
+import pdf.RocFont
 
 Input := {
 	request : U8,
@@ -49,7 +50,7 @@ test = |Input.(input)| {
 		_ => Pdf.Compression.Smallest
 	}
 	document = make_document(authoring, 1 + (input.copies % 3).to_u64())
-	options = Pdf.Options.{ profile, wtpdf: if (declare) DeclareAccessibility else NoWtpdfDeclaration, compression }
+	options = Pdf.Options.{ fonts: Families(RocFont.families), profile, wtpdf: if (declare) DeclareAccessibility else NoWtpdfDeclaration, compression }
 	expected = if declare and profile != AccessibleArchive {
 		Reject({ feature: "profile.wtpdf_accessibility", path: "options.wtpdf" })
 	} else if profile == AccessibleArchive and authoring == 1 {

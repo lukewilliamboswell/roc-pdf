@@ -1,6 +1,6 @@
 app [main!] {
 	pdf: "../../package/main.roc",
-	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
+	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.29.0/9WyaGWRAjfxQYBS6Q1BkXR3F1mauDvLUzQDaQmLVAWWC.tar.zst",
 	weaver: "https://github.com/lukewilliamboswell/weaver/releases/download/0.11.0/7CdYzjBAJmprmnK45oTpmH6BXt76ZASN2Ck5uZQEoWsK.tar.zst",
 }
 
@@ -11,6 +11,7 @@ import pf.Stdout
 import weaver.Cli
 import weaver.Param
 import pdf.Pdf
+import pdf.RocFont
 import Invoice
 
 main! : List(OsStr) => Try({}, _)
@@ -27,7 +28,7 @@ main! = |args| {
 		Ok(Ok(_)) => return Err(Usage("Use archive-only, reject-static, or no argument."))
 	}
 	document = Invoice.document
-	prepared = Pdf.prepare(document, { profile: selection.profile }) ? PdfFailed
+	prepared = Pdf.prepare(document, { fonts: Families(RocFont.families), profile: selection.profile }) ? PdfFailed
 	bytes = Pdf.to_bytes_prepared(prepared) ? EmitFailed
 	output : Path
 	output = Path.utf8(selection.output)

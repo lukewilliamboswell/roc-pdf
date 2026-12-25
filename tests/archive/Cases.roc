@@ -5,6 +5,7 @@ import pdf.Layout
 import pdf.Pdf
 import pdf.Scene
 import pdf.Theme
+import pdf.RocFont
 import "../assets/CallerFont-Regular.ttf" as caller_font_bytes : List(U8)
 import "../assets/jpeg-fuzz-corpus/rgb-8x8.jpg" as jpeg_bytes : List(U8)
 
@@ -76,10 +77,10 @@ Cases :: [].{
 ## (scripts/check_pdfa4.py) and that scripts/check_pdfa4_structure.py
 ## inspects structurally.
 archive : Pdf.Options
-archive = Pdf.Options.{ profile: Pdf.Profile.Archive }
+archive = Pdf.Options.{ fonts: Families(RocFont.families), profile: Pdf.Profile.Archive }
 
 standard : Pdf.Options
-standard = Pdf.Options.{ profile: Pdf.Profile.Standard }
+standard = Pdf.Options.{ fonts: Families(RocFont.families), profile: Pdf.Profile.Standard }
 
 blank_evidence = {
 	bytes = generate(Pdf.document({ contents: [], language: "en-AU", title: "Archived blank" }), archive)
@@ -192,7 +193,7 @@ caller_bytes = |scale| {
 		Err(_) => crash "archive caller font registration failed"
 		Ok(value) => value
 	}
-	options = { ..archive, theme: Theme.{ face: registered.face }, fonts: Registered(registered.registry) }
+	options = { ..archive, theme: Theme.{ face: registered.face }, fonts: RegisteredWith({ registry: registered.registry, families: RocFont.families }) }
 	document = Pdf.document({ contents: [Pdf.paragraph("Café PDF"), Pdf.paragraph("Café PDF")], language: "en-AU", title: "Archived caller font" })
 	generate(document, options)
 }
@@ -247,7 +248,7 @@ chunked_twins = |scale, retention| {
 rejects_untagged_archive : Str -> Bool
 rejects_untagged_archive = |title| {
 	document = Pdf.document({ contents: [], language: "en-AU", title })
-	match Pdf.to_bytes_with(document, Pdf.Options.{ profile: Pdf.Profile.AccessibleArchive }) {
+	match Pdf.to_bytes_with(document, Pdf.Options.{ fonts: Families(RocFont.families), profile: Pdf.Profile.AccessibleArchive }) {
 		Err(InvalidDocument({ diagnostics: [{ code: ProfileRequirementViolated, feature: Feature("profile.accessible_archive.empty_structure"), stage: AuthoringValidation, .. }], .. })) => True
 		_ => False
 	}

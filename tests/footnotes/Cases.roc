@@ -56,12 +56,12 @@ doc : List(Document.Block) -> Document
 doc = |contents| Pdf.document({ contents, title: "Response procedures", language: "en-AU" })
 
 evidence : Document, Pdf.Options, U64 -> Try(Cases.Stats, Pdf.Error)
-evidence = |document, options, rejects| {
+evidence = |document, options, rejected| {
 	{ prepared, report } = Pdf.prepare_with_report(document, { options: options })?
 	bytes = Pdf.to_bytes_prepared(prepared)?
 	chunks = verify_chunks(bytes, Pdf.to_chunks_prepared(prepared, ShareUnchangedResources)?)
 	notes = report.facts.blocks.count_if(|block| block.role == "FENote" and block.first_page > 0 and block.first_page == block.last_page)
-	Ok({ bytes, work: [report.facts.pages.len(), notes, chunks, bytes.len(), rejects] })
+	Ok({ bytes, work: [report.facts.pages.len(), notes, chunks, bytes.len(), rejected] })
 }
 
 verify_chunks : List(U8), Pdf.Encode -> U64

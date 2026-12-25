@@ -1,6 +1,6 @@
 app [main!] {
 	pdf: "../../package/main.roc",
-	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
+	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.29.0/9WyaGWRAjfxQYBS6Q1BkXR3F1mauDvLUzQDaQmLVAWWC.tar.zst",
 	weaver: "https://github.com/lukewilliamboswell/weaver/releases/download/0.11.0/7CdYzjBAJmprmnK45oTpmH6BXt76ZASN2Ck5uZQEoWsK.tar.zst",
 }
 import pf.Path
@@ -17,6 +17,7 @@ import pdf.Layout
 import pdf.Pdf
 import pdf.Scene
 import pdf.Theme
+import pdf.RocFont
 import "fonts/SourceSans3-Regular.ttf" as regular_bytes : List(U8)
 import "fonts/SourceSans3-Bold.ttf" as bold_bytes : List(U8)
 import "fonts/SourceSans3-It.ttf" as italic_bytes : List(U8)
@@ -153,6 +154,7 @@ topology_excerpt! = |height| {
 flow_note! = |prefix| {
 	options : Pdf.Options
 	options = {
+		fonts: Families(RocFont.families),
 		page_size: Custom({ width: 254, height: 90 }),
 		theme: { page_margin: { left: 18, right: 18, top: 16, bottom: 16 }, paragraph_spacing: 4 },
 	}

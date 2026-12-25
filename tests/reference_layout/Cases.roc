@@ -1,6 +1,7 @@
 import pdf.KernelReferenceLayout
 import pdf.Layout
 import pdf.Pdf
+import pdf.RocFont
 
 ## The reference_layout family's typed cases and their dispatch, run by a fixture group app.
 Cases :: [].{
@@ -53,7 +54,7 @@ Cases :: [].{
 		## The blank PDF is only a common output carrier for this kernel's
 		## allocation/work evidence. No symbolic item is painted or presented
 		## as a resolved document reference by this focused measurement case.
-		bytes = match Pdf.to_bytes_with(Pdf.document({ contents: [], language: "en", title: "Symbolic reference measurement ${count.to_str()}" }), { profile: Archive }) {
+		bytes = match Pdf.to_bytes_with(Pdf.document({ contents: [], language: "en", title: "Symbolic reference measurement ${count.to_str()}" }), { fonts: Families(RocFont.families), profile: Archive }) {
 			Ok(value) => value
 			Err(_) => crash "CASE_CARRIER_FAILED: reference_layout"
 		}

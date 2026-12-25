@@ -8,6 +8,7 @@ import star.Star
 import star.Target
 import pdf.Document
 import pdf.Pdf
+import pdf.RocFont
 import Documents
 
 # Keep setup out of the measured region. Star holds the input and the
@@ -116,12 +117,12 @@ author = |subject, units| {
 	options = match subject {
 		WideTable => Documents.wide_table_options
 		Header => Documents.furniture_options
-		Scopes => { profile: Standard }
+		Scopes => { fonts: Families(RocFont.families), profile: Standard }
 		MixedScript => {
 			defaults = Documents.mixed_script_options() ?? crash "author: fixture font registration failed"
 			{ ..defaults, budgets: { ..defaults.budgets, max_source_script_runs: 4 * units } }
 		}
-		_ => Pdf.Options.default
+		_ => Pdf.Options.{ fonts: Families(RocFont.families) }
 	}
 	document = match subject {
 		Flow => Documents.flow(sample)

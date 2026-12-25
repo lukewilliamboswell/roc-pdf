@@ -1,13 +1,14 @@
 import pdf.Document
 import pdf.Font
 import pdf.Pdf
+import pdf.RocFont
 import "fonts/IBMPlexSansDevanagari-Regular.ttf" as hindi_bytes : List(U8)
 
 Statement :: [].{
 	options : {} -> Try(Pdf.Options, [Policy(Font.PolicyError), Registration(Font.ResourceError)])
 	options = |_| {
 		limits = Font.ValidationLimits.default
-		latin = Font.Registry.register_built_in(Font.Registry.empty, limits) ? Registration
+		latin = Font.Registry.empty.register_asset(RocFont.inter_regular, { provision: BuiltIn, scripts: ["Latn"] }) ? Registration
 		hindi = latin.registry.register({ bytes: hindi_bytes, registration: { provision: BuiltIn, scripts: [Font.Script.from_iso15924("Deva")] }, limits }) ? Registration
 		selected = hindi.registry.with_policy([latin.face, hindi.face]) ? Policy
 		Ok(

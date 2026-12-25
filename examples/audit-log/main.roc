@@ -1,6 +1,6 @@
 app [main!] {
 	pdf: "../../package/main.roc",
-	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
+	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.29.0/9WyaGWRAjfxQYBS6Q1BkXR3F1mauDvLUzQDaQmLVAWWC.tar.zst",
 	weaver: "https://github.com/lukewilliamboswell/weaver/releases/download/0.11.0/7CdYzjBAJmprmnK45oTpmH6BXt76ZASN2Ck5uZQEoWsK.tar.zst",
 }
 
@@ -12,6 +12,7 @@ import weaver.Cli
 import weaver.Param
 import pdf.Document
 import pdf.Pdf
+import pdf.RocFont
 
 main! : List(OsStr) => Try({}, _)
 main! = |args| {
@@ -38,7 +39,7 @@ main! = |args| {
 	}
 
 	# Finish and validate before opening the output file.
-	bytes = match Pdf.to_bytes_with($builder.finish(), { profile: profile }) {
+	bytes = match Pdf.to_bytes_with($builder.finish(), { fonts: Families(RocFont.families), profile: profile }) {
 		Ok(value) => value
 		Err(error) => {
 			Stderr.line!(Pdf.Error.to_inspect(error)) ? OutputFailed

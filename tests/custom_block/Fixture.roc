@@ -36,6 +36,7 @@ import pdf.Layout
 import pdf.Pdf
 import pdf.Scene
 import pdf.Theme
+import pdf.RocFont
 
 ## The custom-block seam and the preparation report
 ## (`reference-documents-v9`).
@@ -131,7 +132,7 @@ report_theme : Theme
 report_theme = Theme.{ page_margin: { bottom: 48, left: 56, right: 56, top: 48 } }
 
 options : Pdf.Options
-options = Pdf.Options.{ profile: Archive, theme: report_theme }
+options = Pdf.Options.{ fonts: Families(RocFont.families), profile: Archive, theme: report_theme }
 
 ink : Color.SourceValue
 ink = Color.srgb8({ blue: 40, green: 40, red: 40 })
@@ -309,7 +310,7 @@ evidence = |document, observe| {
 ## facts above independently cover the final fragments and custom placements.
 selected_layout : Document.NormalizedAuthoring -> Try({ lines : U64, pages : U64 }, Fixture.EvidenceError)
 selected_layout = |normalized| {
-	resolved = KernelFacadeFonts.resolve(normalized, { origin: Packaged, registry: Font.Registry.empty, theme: report_theme }) ? |_| EvidenceFailure
+	resolved = KernelFacadeFonts.resolve(normalized, { origin: NamedFamilies, families: RocFont.families, registry: Font.Registry.empty, theme: report_theme }) ? |_| EvidenceFailure
 	authoring = resolved.authoring
 	theme = resolved.theme
 	limits = pipeline_limit_fields

@@ -2,6 +2,7 @@ import star.Fuzz
 import pdf.Layout
 import pdf.Document
 import pdf.Pdf
+import pdf.RocFont
 
 TableSpanProperty :: [].{
 	target = Fuzz.target({
@@ -72,7 +73,7 @@ render = |input| {
 test : Input -> Fuzz.Outcome
 test = |input| {
 	document = render(input)
-	options = Pdf.Options.{ page_size: Custom({ height: Layout.Unit.points(300), width: Layout.Unit.points(500) }) }
+	options = Pdf.Options.{ fonts: Families(RocFont.families), page_size: Custom({ height: Layout.Unit.points(300), width: Layout.Unit.points(500) }) }
 	match (Pdf.to_bytes_with(document, options), Pdf.to_chunks_with(document, options), input.mode % 6) {
 		(Ok(bytes), Ok(chunks), 0) if matches_chunks(chunks, bytes) => Fuzz.keep
 		(Err(InvalidDocument({ diagnostics: [{ feature: Feature(left), .. }], .. })), Err(InvalidDocument({ diagnostics: [{ feature: Feature(right), .. }], .. })), mode) => {

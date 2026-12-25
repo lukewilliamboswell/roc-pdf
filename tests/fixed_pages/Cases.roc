@@ -1,6 +1,7 @@
 import pdf.Document
 import pdf.Layout
 import pdf.Pdf
+import pdf.RocFont
 import remittance.Remittance
 import Designed
 
@@ -21,9 +22,9 @@ Cases :: [].{
 				if count != 2 and count != 20 {
 					crash "CASE_SCALE_INVALID"
 				}
-				evidence(count, Pdf.Options.default)
+				evidence(count, Pdf.Options.{ fonts: Families(RocFont.families) })
 			}
-			Wtpdf => evidence(2, { wtpdf: DeclareAccessibility })
+			Wtpdf => evidence(2, { fonts: Families(RocFont.families), wtpdf: DeclareAccessibility })
 			DesignedBrief({ count }) => Designed.evidence(count)
 			DesignedNegatives => Designed.negatives({})
 			AtomicNegatives({ context }) => {
@@ -87,16 +88,16 @@ atomic_negatives = |_| {
 		(frame_document(Layout.rect({ x: 54, y: 700, width: 320, height: 1 })), "layout.fixed.text_height", "pages[0].placements[0]"),
 	]
 	for (document, feature, path) in samples {
-		if !rejects(Pdf.to_bytes(document), feature, path) {
+		if !rejects(Pdf.to_bytes(document, Families(RocFont.families)), feature, path) {
 			crash "FIXED_REMITTANCE_EXPECTED_BYTE_REJECTION: ${feature} at ${path}"
 		}
-		if !rejects(Pdf.to_chunks_with(document, {}), feature, path) {
+		if !rejects(Pdf.to_chunks_with(document, { fonts: Families(RocFont.families) }), feature, path) {
 			crash "FIXED_REMITTANCE_EXPECTED_CHUNK_REJECTION: ${feature} at ${path}"
 		}
 	}
 	flush_frame = Layout.rect({ x: 400, y: 750, width: 212, height: 42 })
-	_ = Pdf.to_bytes(frame_document(flush_frame))?
-	carrier = evidence(2, Pdf.Options.default)?
+	_ = Pdf.to_bytes(frame_document(flush_frame), Families(RocFont.families))?
+	carrier = evidence(2, Pdf.Options.{ fonts: Families(RocFont.families) })?
 	Ok({ ..carrier, work: carrier.work.append(samples.len()).append(samples.len()).append(1) })
 }
 

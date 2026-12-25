@@ -1,6 +1,6 @@
 app [main!] {
 	pdf: "../../package/main.roc",
-	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
+	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.29.0/9WyaGWRAjfxQYBS6Q1BkXR3F1mauDvLUzQDaQmLVAWWC.tar.zst",
 }
 
 import pf.OsStr
@@ -17,12 +17,13 @@ main! : List(OsStr) => Try({}, _)
 main! = |_args| {
 	options : Pdf.Options
 	options = {
+		fonts: Families(RocFont.families),
 		theme: {
-			family: BuiltIn(Sans),
+			family: Named(Sans),
 			latin_shaping: InterLatin,
 			inline: {
-				code: { font: Family(BuiltIn(Mono)) },
-				quote: { font: Family(BuiltIn(Serif)) },
+				code: { font: Family(Named(Mono)) },
+				quote: { font: Family(Named(Serif)) },
 			},
 		},
 	}
@@ -56,7 +57,7 @@ main! = |_args| {
 				Pdf.text(" and "),
 				Pdf.strong([Pdf.code("genuine mono bold")]),
 			]),
-			Pdf.source_block({ face: BuiltIn({ family: Mono, style: Regular }), text: "shortcut = \"⌘K\"\nanswer = 42" }),
+			Pdf.source_block({ face: Named({ family: Mono, style: Regular }), text: "shortcut = \"⌘K\"\nanswer = 42" }),
 			Pdf.paragraph("Unavailable styles and characters reject before PDF bytes. Merriweather has no Command symbol; Fira Code has no genuine italic face."),
 		],
 	})

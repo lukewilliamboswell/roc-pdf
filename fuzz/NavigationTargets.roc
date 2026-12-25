@@ -2,6 +2,7 @@ import OutputOracle
 import pdf.Document
 import pdf.KernelNavigation
 import pdf.Pdf
+import pdf.RocFont
 
 ## Property fuzzing for the public navigation surface: named destinations, link
 ## annotations, outlines, and page labels authored through `Pdf.*` and sealed by
@@ -45,8 +46,8 @@ NavigationTargets :: [].{
 	deterministic_navigation : Input -> Bool
 	deterministic_navigation = |input| {
 		document = generated_document(input)
-		first = Pdf.to_bytes(document)
-		second = Pdf.to_bytes(document)
+		first = Pdf.to_bytes(document, Families(RocFont.families))
+		second = Pdf.to_bytes(document, Families(RocFont.families))
 		if !results_agree(first, second) {
 			return False
 		}
@@ -55,7 +56,7 @@ NavigationTargets :: [].{
 			## The buffered entrypoint rejected the authoring, so the chunked
 			## entrypoint must refuse to hand out an encoder rather than emit a
 			## prefix of a file that navigation validation already refused.
-			Err(error) => match Pdf.to_chunks(document) {
+			Err(error) => match Pdf.to_chunks(document, Families(RocFont.families)) {
 				Err(chunked) => OutputOracle.same_rejection(error, chunked)
 				Ok(_) => False
 			}
@@ -301,7 +302,7 @@ results_agree = |first, second| match (first, second) {
 
 ## Sealing a valid authoring twice must reproduce the file byte for byte.
 accepted : Document -> Bool
-accepted = |document| match (Pdf.to_bytes(document), Pdf.to_bytes(document)) {
+accepted = |document| match (Pdf.to_bytes(document, Families(RocFont.families)), Pdf.to_bytes(document, Families(RocFont.families))) {
 	(Ok(first), Ok(second)) => first.len() > 0 and first == second
 	_ => False
 }
@@ -310,7 +311,7 @@ accepted = |document| match (Pdf.to_bytes(document), Pdf.to_bytes(document)) {
 ## expected variant and location. Repeatability is the free-form property's
 ## business; this one is about which stage speaks.
 rejected : Document, (Document.NavigationError -> Bool) -> Bool
-rejected = |document, matches| match Pdf.to_bytes(document) {
+rejected = |document, matches| match Pdf.to_bytes(document, Families(RocFont.families)) {
 	Err(InvalidNavigation(error)) => matches(error)
 	_ => False
 }
@@ -544,7 +545,7 @@ expect {
 		uri: "example.org/plain",
 	})
 
-	match Pdf.to_bytes(masked) {
+	match Pdf.to_bytes(masked, Families(RocFont.families)) {
 		Err(InvalidNavigation(error)) => error == UriMissingScheme({ annotation: 1 })
 		_ => False
 	}

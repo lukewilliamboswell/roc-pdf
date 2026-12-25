@@ -49,7 +49,7 @@ expect {
 	face = KernelInternationalShape.prepare(font)?
 	provider = KernelInternationalShape.program(face, { direction: RightToLeft, language: Language("he"), script: "Hebr" })
 	shaped = KernelInternationalShape.shape(provider, item, input, 3)?
-	logical = shaped.clusters.map(|cluster| (cluster.glyphs.start(), cluster.source.utf8_bytes.start(), cluster.source.utf8_bytes.length()))
+	logical = shaped.clusters.map(|shaped_cluster| (shaped_cluster.glyphs.start(), shaped_cluster.source.utf8_bytes.start(), shaped_cluster.source.utf8_bytes.length()))
 	visual = shaped.glyphs.map(|glyph| Some(glyph.id))
 	logical == [(2, 2, 2), (1, 4, 1), (0, 5, 2)] and
 		visual == [KernelFont.glyph_for_scalar(font, 0x5d1), KernelFont.glyph_for_scalar(font, 0x29), KernelFont.glyph_for_scalar(font, 0x5d0)]

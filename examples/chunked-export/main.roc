@@ -1,6 +1,6 @@
 app [main!] {
 	pdf: "../../package/main.roc",
-	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
+	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.29.0/9WyaGWRAjfxQYBS6Q1BkXR3F1mauDvLUzQDaQmLVAWWC.tar.zst",
 	weaver: "https://github.com/lukewilliamboswell/weaver/releases/download/0.11.0/7CdYzjBAJmprmnK45oTpmH6BXt76ZASN2Ck5uZQEoWsK.tar.zst",
 }
 import pf.File
@@ -18,6 +18,7 @@ import pdf.Layout
 import pdf.Pdf
 import pdf.Scene
 import pdf.Theme
+import pdf.RocFont
 import "fonts/SourceCodePro-Regular.ttf" as regular_bytes : List(U8)
 import "fonts/SourceCodePro-Bold.ttf" as bold_bytes : List(U8)
 
@@ -58,7 +59,7 @@ main! = |args| {
 	}
 	fonts = register_fonts({})?
 	options : Pdf.Options
-	options = { theme: theme(fonts), fonts: Registered(fonts.registry), compression }
+	options = { theme: theme(fonts), fonts: RegisteredWith({ registry: fonts.registry, families: { mono: { regular: RocFont.fira_code_regular }, sans: { italic: RocFont.inter_italic } } }), compression }
 	blocks = contents(options) ? PdfFailed
 	document = Pdf.document({
 		contents: blocks,
@@ -153,7 +154,7 @@ theme = |faces| {
 	headings: { all: { color: spruce, face: Face(faces.bold), size: 13, leading: 18 } },
 	inline: {
 		strong: { color: Themed(alarm), font: Face(faces.bold) },
-		emphasis: { color: Themed(spruce), font: Family(BuiltIn(Sans)) },
+		emphasis: { color: Themed(spruce), font: Family(Named(Sans)) },
 		code: { color: Themed(spruce) },
 	},
 	page_margin: { top: 44, right: 50, bottom: 40, left: 50 },

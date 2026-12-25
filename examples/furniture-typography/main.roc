@@ -1,11 +1,12 @@
 app [main!] {
 	pdf: "../../package/main.roc",
-	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
+	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.29.0/9WyaGWRAjfxQYBS6Q1BkXR3F1mauDvLUzQDaQmLVAWWC.tar.zst",
 }
 
 import pdf.Color
 import pdf.Pdf
 import pdf.Theme
+import pdf.RocFont
 import pf.OsStr
 import pf.Path
 import pf.Stdout
@@ -14,7 +15,7 @@ import pf.Stdout
 main! : List(OsStr) => Try({}, _)
 main! = |_args| {
 	options : Pdf.Options
-	options = { theme: theme }
+	options = { fonts: Families(RocFont.families), theme: theme }
 	bytes = Pdf.to_bytes_with(document, options) ? PdfFailed
 	output : Path
 	output = "furniture-typography.pdf"

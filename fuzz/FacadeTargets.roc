@@ -1,6 +1,7 @@
 import OutputOracle
 import pdf.Document
 import pdf.Pdf
+import pdf.RocFont
 
 FacadeTargets :: [].{
 	Block : { items : List(Str), kind : U8, level : U8, text : Str }
@@ -27,8 +28,8 @@ FacadeTargets :: [].{
 			title: input.title,
 		})
 		compression = compression_for(input.compression)
-		shared = Pdf.Options.{ chunk_retention: ShareUnchangedResources, compression }
-		owned = Pdf.Options.{ chunk_retention: OwnChunks, compression }
+		shared = Pdf.Options.{ fonts: Families(RocFont.families), chunk_retention: ShareUnchangedResources, compression }
+		owned = Pdf.Options.{ fonts: Families(RocFont.families), chunk_retention: OwnChunks, compression }
 
 		match (Pdf.to_bytes_with(document, shared), Pdf.to_bytes_with(document, shared)) {
 
