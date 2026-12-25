@@ -179,9 +179,9 @@ matches_output = |want, navigation, semantic| {
 	}
 	var $node_index = 0
 	while $node_index < semantic.nodes.len() {
-		node = get(semantic.nodes, $node_index)
+		semantic_node = get(semantic.nodes, $node_index)
 		var $own_ids = []
-		for item in items(semantic.content_spine, node.content) {
+		for item in items(semantic.content_spine, semantic_node.content) {
 			match item {
 				AnnotationOccurrence(id) => {
 					$own_ids = $own_ids.append(id.index())

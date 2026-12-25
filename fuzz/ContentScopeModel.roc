@@ -53,9 +53,9 @@ check = |streams| {
 					if $stack.is_empty() {
 						return Err(UnexpectedClose({ operator: $index, scope, stream: $stream }))
 					}
-					expected = get($stack, $stack.len() - 1)
-					if scope != expected {
-						return Err(Crossed({ actual: scope, expected, operator: $index, stream: $stream }))
+					innermost = get($stack, $stack.len() - 1)
+					if scope != innermost {
+						return Err(Crossed({ actual: scope, expected: innermost, operator: $index, stream: $stream }))
 					}
 					$stack = $stack.drop_last(1)
 				}

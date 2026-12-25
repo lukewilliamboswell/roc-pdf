@@ -568,7 +568,7 @@ Logical requests preserve authored text and semantic ownership across line wrapp
 [#contributor-international-text-hebrew-and-latin]
 ==== Hebrew and Latin
 
-The bilingual invoice uses Unicode 18.0.0 analysis from Unicode 4.4.0
+The bilingual invoice uses Unicode 18.0.0 analysis from Unicode 4.4.1
 (UAX #9 revision 52, UAX #14 revision 57 and UAX #29 revision 49) and
 roc-font shaping. Earlier checked-in Unicode vectors continue to
 exercise their pinned cases. UAX #24 script facts are intersected with
@@ -647,7 +647,7 @@ and paint facts through the public compiler and archived PDF.
 [#contributor-international-text-thai-and-latin]
 ==== Thai and Latin
 
-The Thai notice uses Unicode 4.4.0 ThaiDictionaryV1 over the case's authored
+The Thai notice uses Unicode 4.4.1 ThaiDictionaryV1 over the case's authored
 five words, with the dictionary revision supplied in the public options.
 Independently expected scalar cuts 5, 9, 13 and 18 map to bytes 15, 27, 39
 and 54. The production shaper and fitter consume the same decisions.

@@ -98,8 +98,8 @@ Report :: [].{
 	## The report's frame, templates, and metadata around arbitrary
 	## contents, without the outline (placement controls and probes).
 	framed : List(Document.Block) -> Document
-	framed = |contents| Pdf.document({
-		contents,
+	framed = |blocks| Pdf.document({
+		contents: blocks,
 		language: "en-AU",
 		title: "Harbour & Finch quarterly operations report, Q1 FY2027",
 		page_templates: Templates(templates(50)),

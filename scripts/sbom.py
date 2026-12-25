@@ -15,8 +15,8 @@ DEPENDENCIES = {
         ("118df2c7b371e8e65afc32220acca6cdb781e56b721d26cba72436c80b908f9a", "Apache-2.0"),
     "https://github.com/lukewilliamboswell/roc-font/releases/download/0.3.0/2ofTgesjS6payq9QQBJF3azSxoDW4EEjmvLVYDC8xJN8.tar.zst":
         ("7f007de06031413bb02f1fb33b50f1c3d80fe29611827e1976899fbfca95fdcc", "UPL-1.0"),
-    "https://github.com/roc-lang/unicode/releases/download/4.4.0/9qGDBYdjWTJFMhauxdUMpWHDQuzRd4E4E2dtBDHNffnS.tar.zst":
-        ("73a7d30b8e93e08bab73b9f548df3416bda3a06c6358ba020e12c2d4d5eaddbc", "UPL-1.0"),
+    "https://github.com/roc-lang/unicode/releases/download/4.4.1/7aDTnWAtMcnE4fwtFAbRDehuW4NTSBXZmQD73WdEMG4C.tar.zst":
+        ("c5e1c0dfc0ed95755dc043a31a71f1caf7ac8a87db34f8ab4e0892dd82d39c3f", "UPL-1.0"),
 }
 ASSETS = {"RocPdfSans-Regular.ttf": "OFL-1.1", "sRGB2014.icc": "LicenseRef-ICC"}
 PROGRAMS = ("zig", "rg", "roc-docs", "release-package", "roc-policy")
