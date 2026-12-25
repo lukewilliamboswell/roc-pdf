@@ -1,0 +1,16 @@
+[#unreleased]
+= Unreleased
+
+The package and its examples check without errors or warnings on Roc 0.1.0
+and on current Roc nightlies. Authoring calls and PDF output are unchanged.
+
+[#unreleased-compiler-compatibility]
+== Compiler compatibility
+
+* Text analysis uses `roc-lang/unicode` 4.4.1. Version 4.4.0 fails
+  `roc check` with a missing `is_eq` method on nightlies from
+  `nightly-2026-12-21-7b8f42a`.
+* The runnable examples use basic-cli 0.29.0. With 0.28.1, `roc check`
+  reports a duplicate definition and exits with a warning status on
+  nightlies from `nightly-2026-12-13-baadc6a`. If your application uses
+  basic-cli 0.28.1 with one of these nightlies, update its platform URL.
