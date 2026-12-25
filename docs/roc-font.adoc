@@ -24,7 +24,7 @@ bytes = Pdf.to_bytes(example, Families(RocFont.families))?
 
 `Families` gives the fonts behind the family names of the theme. Body text and
 headings use `sans`. Inline code and source blocks use `mono`.
-`RocFont.families` has all ten faces and adds about 5 MB to the application.
+`RocFont.families` has all ten faces and adds about 7 MB to the application.
 The compiled application contains only the faces that it names, so name only
 the necessary ones:
 
