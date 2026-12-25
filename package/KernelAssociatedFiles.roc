@@ -1,3 +1,4 @@
+import KernelSort
 import KernelSha256
 import KernelTimestamp
 
@@ -110,7 +111,8 @@ KernelAssociatedFiles :: [].{
 				$entries = $entries.append(entry)
 				$index = $index + 1
 			}
-			sorted = $entries.sort_with(
+			sorted = KernelSort.sort_with(
+				$entries,
 				|left, right| {
 					match compare_keys(left.key, right.key) {
 						Same => if (left.position < right.position) Before else if (left.position > right.position) After else Same

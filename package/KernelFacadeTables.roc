@@ -1,4 +1,5 @@
 import Document
+import KernelSort
 import KernelFacadeShape
 import KernelFacadeSources
 import KernelFacadeTableGrid
@@ -582,7 +583,8 @@ rank_share_minima = |columns, minima, settled| {
 		}
 		$column = $column + 1
 	}
-	$shares.sort_with(
+	KernelSort.sort_with(
+		$shares,
 		|left, right| {
 			left_product = left.minimum.to_u128() * right.weight.to_u128()
 			right_product = right.minimum.to_u128() * left.weight.to_u128()

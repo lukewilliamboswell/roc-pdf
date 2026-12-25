@@ -1,3 +1,4 @@
+import KernelSort
 import KernelFont
 import KernelPdfFont
 import KernelSpan
@@ -243,7 +244,8 @@ check_unique_ids = |fields| {
 		$identities = $identities.append({ bytes: Str.to_utf8(field.id), location: field.location, order: $order, kind: field_kind(field.value) })
 		$order = $order + 1
 	}
-	sorted = $identities.sort_with(
+	sorted = KernelSort.sort_with(
+		$identities,
 		|left, right| match compare_ids(left.bytes, right.bytes) {
 			Same => if (left.order < right.order) Before else if (left.order > right.order) After else Same
 			order => order

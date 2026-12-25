@@ -1,5 +1,6 @@
 import Color
 import Image
+import KernelSort
 import KernelImage
 import KernelResourceRadix
 
@@ -169,7 +170,8 @@ share_sources = |sources, policy, budgets, limits| {
 		}
 		$ordinal = $ordinal + 1
 	}
-	ordered = $candidates.sort_with(
+	ordered = KernelSort.sort_with(
+		$candidates,
 		|left, right| {
 			order = compare_fields(left.key.fields, right.key.fields)
 			if (order == Same) left.ordinal.order_relative_to(right.ordinal) else order
@@ -288,7 +290,8 @@ fingerprint_bucket = |sources, ordered, start, end, policy| {
 		$fingerprints = $fingerprints.append({ ordinal, value })
 		$position = $position + 1
 	}
-	$fingerprints.sort_with(
+	KernelSort.sort_with(
+		$fingerprints,
 		|left, right| {
 			order = left.value.order_relative_to(right.value)
 			if (order == Same) left.ordinal.order_relative_to(right.ordinal) else order

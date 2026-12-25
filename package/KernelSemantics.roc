@@ -1,3 +1,4 @@
+import KernelSort
 import KernelLex
 import KernelSpan
 import Semantics
@@ -877,7 +878,7 @@ unique_language_variants = |variants| {
 	if variants.len() < 2 {
 		return True
 	}
-	sorted = variants.sort_with(|left, right| if (left < right) Before else if (left > right) After else Same)
+	sorted = KernelSort.sort_with(variants, |left, right| if (left < right) Before else if (left > right) After else Same)
 	var $previous = 0
 	for variant in sorted {
 		if variant == $previous {

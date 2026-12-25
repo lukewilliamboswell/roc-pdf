@@ -1,3 +1,4 @@
+import KernelSort
 import Document
 
 ## Resolve names before measurement. Dense targets retain one binding per
@@ -57,7 +58,8 @@ KernelFootnoteGraph :: [].{
 			$keys = $keys.append({ bytes: Str.to_utf8(note.id), id: $index })
 			$index = $index + 1
 		}
-		sorted = $keys.sort_with(
+		sorted = KernelSort.sort_with(
+			$keys,
 			|a, b| match key_order(a.bytes, b.bytes) {
 				Same => if (a.id < b.id) Before else if (a.id > b.id) After else Same
 				order => order

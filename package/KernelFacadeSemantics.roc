@@ -1,3 +1,4 @@
+import KernelSort
 import KernelDrawingGroups
 import KernelDrawingPath
 import Document
@@ -1690,7 +1691,7 @@ spanning_row_headers = |cells, grid, row| match grid {
 		if $headers.len() < 2 {
 			$headers
 		} else {
-			$headers.sort_with(compare_cell_ordinals)
+			KernelSort.sort_with($headers, compare_cell_ordinals)
 		}
 	}
 }
@@ -1726,7 +1727,8 @@ table_keys = |authoring, start, end, limit| {
 	if $keys.len() < 2 {
 		return Ok($keys)
 	}
-	sorted = $keys.sort_with(
+	sorted = KernelSort.sort_with(
+		$keys,
 		|left, right| {
 			match compare_table_keys(left.bytes, right.bytes) {
 				Same => compare_cell_ordinals(left.cell, right.cell)
@@ -1825,7 +1827,7 @@ resolve_header_targets = |keys, target_keys, cell, ordinal, limit| {
 		$resolved = $resolved.append(entry.cell)
 	}
 	if $resolved.len() > 1 {
-		sorted = $resolved.sort_with(compare_cell_ordinals)
+		sorted = KernelSort.sort_with($resolved, compare_cell_ordinals)
 		var $index = 1
 		while $index < sorted.len() {
 			if list_at(sorted, $index) == list_at(sorted, $index - 1) {
@@ -1859,7 +1861,7 @@ append_spanned_headers = |headers, covering_first, starting, column, span| {
 		$merged = append_all($merged, list_at(starting, $index))
 		$index = $index + 1
 	}
-	sorted = $merged.sort_with(|left, right| if (left < right) Before else if (left > right) After else Same)
+	sorted = KernelSort.sort_with($merged, |left, right| if (left < right) Before else if (left > right) After else Same)
 	append_all(headers, sorted)
 }
 
@@ -2987,7 +2989,8 @@ bibliography_links = |authoring, ownership, planning, nodes, relationships, limi
 		}
 		$block = $block + 1
 	}
-	entry_ids = $entry_ids.sort_with(
+	entry_ids = KernelSort.sort_with(
+		$entry_ids,
 		|left, right| match compare_bibliography_names(left.bytes, right.bytes) {
 			Same => if (left.block < right.block) Before else if (left.block > right.block) After else Same
 			order => order

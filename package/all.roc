@@ -97,6 +97,7 @@ package
 		KernelSemantics,
 		KernelSha256,
 		KernelShape,
+		KernelSort,
 		KernelSourceText,
 		KernelSpan,
 		KernelSrgbProfile,

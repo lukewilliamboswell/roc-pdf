@@ -1,3 +1,4 @@
+import KernelSort
 import KernelDrawingGroups
 import KernelDrawingPath
 import KernelAssociatedFiles
@@ -6524,7 +6525,7 @@ leaf_paths = |normalized| {
 		}
 		$group_index = $group_index + 1
 	}
-	ends = $closed.sort_with(|left, right| if (left.end < right.end) Before else if (left.end > right.end) After else Same)
+	ends = KernelSort.sort_with($closed, |left, right| if (left.end < right.end) Before else if (left.end > right.end) After else Same)
 	var $siblings = List.repeat(0, slots)
 	var $leaves = List.repeat(0, slots)
 	var $lists = List.repeat(U64.highest, slots)
